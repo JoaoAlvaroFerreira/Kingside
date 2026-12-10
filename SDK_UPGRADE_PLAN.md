@@ -7,20 +7,22 @@ which the Stockfish wrapper was written for. A further upgrade will be needed la
 
 Branch: `release` (`master` stays on SDK 52 until the first release is finalized)
 
-## Where we left off (2026-11-26)
+## Where we left off (2026-12-10)
 
-**Start here:** the release build fails (Metaspace) — item 0 under "Next session".
+**Start here:** the 16 KB-page emulator and the physical phone — "Next session" below.
 
-- Done: SDK 54 upgrade and edge-to-edge insets, pushed to `release`; `master` unchanged.
-  `tsc` clean, 537/537 tests. Debug APK targets API 36, 64-bit libraries 16 KB aligned.
-  On the emulator: installed over beta.2 keeping data, loaded, engine started, training header
-  and move arrows clear the system bars.
-- Do not install `app-release.apk` from the build folder: stale 22 Nov build targeting API 34.
-- Not checked: landscape, modals, game review, PGN and `.kbook` import, backup/restore, engine
-  output, 16 KB-page emulator, physical phone. **Export a phone backup before installing.**
-- Machine: the builds installed SDK 36 and NDK 27 components. The emulator has the new build,
-  engine analysis switched on and a test move played; its storage is nearly full (see the
-  run skill). `issues.txt` is untracked.
+- Release build works. The APK targets API 36, 64-bit libraries are 16 KB aligned, signed with the release key.
+- Emulator checks (API 36.1, 4 KB pages, x86_64 debug) pass: engine output, drill, chapter picker,
+  Back, PGN import, `.kbook` import, backup and restore, game review.
+- `master` unchanged. `issues.txt` is untracked.
+
+Known issues, none caused by the upgrade, none fixed:
+
+- Phone landscape: on Analysis Board the game lists cover the board and move arrows (the wide layout
+  reserves a fixed 180 dp). Game Review is cramped but scrolls. Worth fixing before a public release.
+- The import screen header reads `ImportPGN`; the "Both colors" label runs off the right edge.
+- A restore can log one "Query failed for book" warning: a book query is still in flight while the
+  connections close. It recovers on the next search.
 
 ## Progress
 
@@ -32,7 +34,7 @@ Branch: `release` (`master` stays on SDK 52 until the first release is finalized
       remove `react-native-paper` and `@react-navigation/bottom-tabs` if confirmed unused
 - [x] **4. Native project** — generate a fresh SDK 54 template outside the repo, merge into `android/` by hand.
       Never run `prebuild` on the real folder
-- [ ] **5. Edge-to-edge** — insets added (root, headerless screens, chapter picker); **landscape, modals and game review not yet checked**
+- [x] **5. Edge-to-edge** — insets added (root, headerless screens, chapter picker); checked; phone-landscape layout issues listed above predate it
 - [ ] **6. Verify** — API 36 emulator with 16 KB pages, then phone
 
 ## Keep during the native merge
@@ -43,24 +45,19 @@ Release signing, ABI filters, `StockfishChessEngine_*SdkVersion` overrides (set 
 ## Verification checklist
 
 - [ ] Engine starts, analyses, stops, restarts
-- [ ] Install over the current version keeps all data
-- [ ] Backup, restore, PGN import, `.kbook` import
-- [ ] Back button / gesture in modals and mid-drill
+- [x] Install over the current version keeps all data
+- [x] Backup, restore, PGN import, `.kbook` import
+- [x] Back button / gesture in modals and mid-drill
 - [ ] Startup with a large repertoire still fast
 - [ ] Nothing under system bars, portrait and landscape
 
 ## Next session
 
-0. **Release build is broken**: out of Metaspace in `minifyReleaseWithR8` and
-   `lintVitalAnalyzeRelease` (plus a lint crash in `expo-modules-core`, possibly a knock-on).
-   Try raising `-XX:MaxMetaspaceSize` (now 512m) in `android/gradle.properties`, then recheck
-   target SDK and 16 KB alignment on the release APK
-1. Phase 6: landscape, chapter picker, game review, other modals, back button/gesture
-2. PGN import, `.kbook` import, backup and restore (the file-system code changed import path)
-3. Engine: confirm analysis output, stop and restart
-4. Run on a 16 KB-page emulator image (needs downloading)
-5. Phone: **export a database backup first**, then install the release APK
-6. Update the rest of `CLAUDE.md` if behaviour differs, then merge `release` into `master`
+1. Engine: confirm stop and restart
+2. Run on a 16 KB-page emulator image (needs downloading)
+3. Phone: **export a database backup first**, then install the release APK; check startup time with
+   the large repertoire
+4. Update the rest of `CLAUDE.md` if behaviour differs, then merge `release` into `master`
 
 Other Play Store work is listed in `PLAYSTORE_TODO.md`.
 
@@ -93,3 +90,6 @@ Other Play Store work is listed in `PLAYSTORE_TODO.md`.
 - 2026-11-26: `assembleRelease` failed (Metaspace); not fixed yet. The `app-release.apk` on disk
   dated 22 Nov is a stale SDK 52 build (targets 34) — do not install or publish it.
   After the doc updates: `tsc` clean, 537/537 tests.
+- 2026-12-10: release build fixed (`-Xmx4096m -XX:MaxMetaspaceSize=1024m`). Phase 6 emulator checks
+  run. Fixed: after the Analysis Board's focus reset, game counts stayed at 0 until the position
+  changed (`useGameSearch`). 537/537 tests.

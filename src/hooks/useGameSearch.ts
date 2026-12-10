@@ -29,6 +29,9 @@ export function useGameSearch(fen: string, opponentBookId?: string, opponentColo
   // Importing or deleting a book changes the answer for a position already searched.
   const [bookRevision, setBookRevision] = useState(BookService.revision);
 
+  // Clearing the results has to re-run the search even when the position is unchanged.
+  const [resetCount, setResetCount] = useState(0);
+
   useEffect(() => BookService.subscribe(() => {
     lastSearchedRef.current = null;
     setBookRevision(BookService.revision);
@@ -86,10 +89,11 @@ export function useGameSearch(fen: string, opponentBookId?: string, opponentColo
       }
     })();
     return () => { cancelled = true; };
-  }, [fen, bookRevision, playerMovesOnly, opponentBookId, opponentColor]);
+  }, [fen, bookRevision, playerMovesOnly, opponentBookId, opponentColor, resetCount]);
 
   const reset = useCallback(() => {
     lastSearchedRef.current = null;
+    setResetCount(n => n + 1);
     setUserGames([]);
     setMasterGames([]);
     setUserHasMore(false);
