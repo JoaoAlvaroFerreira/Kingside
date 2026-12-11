@@ -5,9 +5,12 @@ Goal: target API 36 and 16 KB page size support (Play requirements).
 SDK 54, not latest: it reaches API 36 and is the last SDK with the legacy architecture,
 which the Stockfish wrapper was written for. A further upgrade will be needed later.
 
-Branch: `release` (`master` stays on SDK 52 until the first release is finalized)
+Branch: `release` (merged into `master` for v1.0.0-beta.11)
 
 ## Where we left off (2026-12-10)
+
+`master` includes this upgrade from v1.0.0-beta.11 on (merged for phone testing); the branch
+stays for further release work.
 
 **Start here:** the 16 KB-page emulator and the physical phone — "Next session" below.
 
