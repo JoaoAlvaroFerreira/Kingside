@@ -381,6 +381,9 @@ One automatic path, no format checkboxes: `parsePgn` -> `buildChapters` (`servic
   a book gives trees, where every opponent reply is drilled and own alternatives are only
   accepted.
 - Games starting mid-line are joined to the moves that lead there.
+- Nothing is written until the preview (`ImportPreview`) is saved. Adding a file to an
+  existing repertoire folds same-named chapters into the old ones, which keeps their ids and
+  so their training history (`importDraft.ts`).
 - `Phone PGNs/` holds copyrighted samples, never committed; `corpus*.test.ts` run only
   where it exists.
 

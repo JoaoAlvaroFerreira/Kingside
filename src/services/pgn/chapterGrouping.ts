@@ -109,8 +109,8 @@ export function groupByAuthor<T extends GroupableGame>(games: T[]): Grouping<T> 
   const header = findChapterHeader(games, CLEAR_REPEAT) ?? findChapterHeader(games, LOOSE_REPEAT);
   if (header) return { source: 'header', chapters: groupBy(games, header) };
 
-  if (games.length <= LARGE_FILE_GAMES
-    && median(games.map(game => countLines(game.moves))) >= LARGE_GAME_LINES) {
+  if (games.length === 1 || (games.length <= LARGE_FILE_GAMES
+    && median(games.map(game => countLines(game.moves))) >= LARGE_GAME_LINES)) {
     return {
       source: 'each-game',
       chapters: games.map((game, i) => ({

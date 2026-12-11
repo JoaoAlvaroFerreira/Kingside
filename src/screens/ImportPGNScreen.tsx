@@ -1,10 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, Platform, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { PGNService } from '@services/pgn/PGNService';
 import { decodeCp1252, isMisdecoded } from '@services/pgn/decodePgn';
 import { buildChapters } from '@services/pgn/buildChapters';
+import { addChapters, matchingChapter, suggestColor } from '@services/pgn/importDraft';
+import { ImportPreview, DraftRepertoire } from '@components/ImportPreview';
 import { OpeningClassifier } from '@services/openings/OpeningClassifier';
 import { LichessService } from '@services/lichess/LichessService';
 import { useStore } from '@store';
@@ -57,6 +59,9 @@ class ImportAbortedError extends Error {
   }
 }
 
+type ParsedGames = ReturnType<typeof PGNService.parseMultipleGames>;
+type ColorGroup = { color: RepertoireColor; games: ParsedGames };
+
 function reportUnreadable(skippedGames: number, truncatedGames: number): void {
   const parts = [
     skippedGames > 0 && `${skippedGames} game(s) could not be read and were skipped.`,
@@ -80,7 +85,14 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const [lichessStudyUrl, setLichessStudyUrl] = useState('');
   const [bothColors, setBothColors] = useState(false);
   const [isImportingBook, setIsImportingBook] = useState(false);
+  const [addToId, setAddToId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ groups: ColorGroup[]; drafts: DraftRepertoire[] } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const savedRef = useRef(false);
+  const repertoires = useStore(s => s.repertoires);
   const addRepertoire = useStore(s => s.addRepertoire);
+  const updateRepertoire = useStore(s => s.updateRepertoire);
+  const addTo = repertoires.find(r => r.id === addToId);
   const addUserGames = useStore(s => s.addUserGames);
   const addMasterGames = useStore(s => s.addMasterGames);
   const cancelRequestedRef = useRef(false);
@@ -164,7 +176,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
           await handleImport(content);
         } else if (target === 'repertoire') {
           // For repertoire, check if name is filled
-          if (name.trim()) {
+          if (name.trim() || addToId) {
             await handleImport(content);
           } else {
             // Name not filled, show the text (if small enough) and wait
@@ -288,6 +300,106 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     setProgress(p => ({ ...p, phase: 'Cancelling...' }));
   };
 
+  const buildDrafts = async (groups: ColorGroup[]): Promise<DraftRepertoire[]> => {
+    const drafts: DraftRepertoire[] = [];
+    for (const group of groups) {
+      setProgress({ current: 0, total: group.games.length, phase: 'Grouping chapters...' });
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      const chapters = await buildChapters(group.games, group.color, async (current, total) => {
+        setProgress({ current, total, phase: 'Building chapters...' });
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        throwIfAborted();
+      });
+      if (chapters.length === 0) continue;
+      drafts.push({
+        color: group.color,
+        chapters: chapters.map(chapter => ({ ...chapter, key: generateId() })),
+      });
+    }
+    if (drafts.length === 0) throw new Error('No moves found to build a repertoire from');
+    throwIfAborted();
+    return drafts;
+  };
+
+  // Leaving with a built import would throw away minutes of work on a stray Back
+  useEffect(() => {
+    if (!preview) return;
+    return navigation.addListener('beforeRemove', (event: any) => {
+      if (savedRef.current) return;
+      event.preventDefault();
+      Alert.alert('Discard this import?', 'Nothing has been saved yet.', [
+        { text: 'Keep', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => setPreview(null) },
+      ]);
+    });
+  }, [navigation, preview]);
+
+  const switchColor = async () => {
+    if (!preview) return;
+    const [group] = preview.groups;
+    const groups: ColorGroup[] = [{ ...group, color: group.color === 'white' ? 'black' : 'white' }];
+
+    setIsImporting(true);
+    cancelRequestedRef.current = false;
+    deadlineRef.current = Date.now() + IMPORT_TIMEOUT_MS;
+    try {
+      const drafts = await buildDrafts(groups);
+      setColor(groups[0].color);
+      setPreview({ groups, drafts });
+    } catch (error: any) {
+      if (!(error instanceof ImportAbortedError)) Alert.alert('Rebuild Failed', error?.message || String(error));
+    } finally {
+      setIsImporting(false);
+      cancelRequestedRef.current = false;
+      deadlineRef.current = 0;
+    }
+  };
+
+  const savePreview = async () => {
+    if (!preview) return;
+    setIsSaving(true);
+    try {
+      if (addTo) {
+        await updateRepertoire({
+          ...addTo,
+          chapters: addChapters(addTo.chapters, preview.drafts[0].chapters, generateId),
+          updatedAt: new Date(),
+        });
+      } else {
+        for (const { color: side, chapters } of preview.drafts) {
+          const classification = OpeningClassifier.classifyRepertoire(
+            preview.groups.find(group => group.color === side)!.games,
+            g => PGNService.toUserGame(g).moves,
+            g => PGNService.getECO(g),
+          );
+          await addRepertoire({
+            id: generateId(),
+            name,
+            color: side,
+            openingType: classification.openingType,
+            eco: classification.eco,
+            chapters: chapters.map(({ key: _key, ...chapter }, order) => ({
+              ...chapter,
+              id: generateId(),
+              pgn: '',
+              order,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            })),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+      }
+      savedRef.current = true;
+      navigation.goBack();
+    } catch (error: any) {
+      Alert.alert('Save Failed', error?.message || String(error));
+      setIsSaving(false);
+    }
+  };
+
   const handleImport = async (textOverride?: string): Promise<boolean> => {
     // Ensure textOverride is a string (not an event object from button press)
     const text = (typeof textOverride === 'string' ? textOverride : pgnText);
@@ -321,7 +433,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       }
 
       if (target === 'repertoire') {
-        if (!name.trim()) {
+        if (!addTo && !name.trim()) {
           Alert.alert('Error', 'Please enter a repertoire name');
           setIsImporting(false);
           setFileSelected(false);
@@ -331,63 +443,21 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
         // With "both colors" the games are split by orientation first and each side becomes
         // its own repertoire, so every colour-based feature (tabs, training, review) keeps
         // seeing a repertoire with one colour.
-        const groups: Array<{ color: RepertoireColor; games: typeof games }> = [];
-        if (bothColors) {
+        let groups: ColorGroup[];
+        if (addTo) {
+          groups = [{ color: addTo.color, games }];
+        } else if (bothColors) {
           const split = splitByOrientation(games, color);
-          if (split.white.length > 0) groups.push({ color: 'white', games: split.white });
-          if (split.black.length > 0) groups.push({ color: 'black', games: split.black });
+          groups = (['white', 'black'] as const)
+            .map(side => ({ color: side, games: split[side] }))
+            .filter(group => group.games.length > 0);
         } else {
-          groups.push({ color, games });
+          groups = [{ color, games }];
         }
 
-        const repertoires = [];
-        for (const group of groups) {
-          setProgress({ current: 0, total: group.games.length, phase: 'Grouping chapters...' });
-          await new Promise(resolve => requestAnimationFrame(resolve));
-
-          const chapters = await buildChapters(group.games, group.color, async (current, total) => {
-            setProgress({ current, total, phase: 'Building chapters...' });
-            await new Promise(resolve => requestAnimationFrame(resolve));
-            throwIfAborted();
-          });
-          if (chapters.length === 0) continue;
-
-          const classification = OpeningClassifier.classifyRepertoire(
-            group.games,
-            g => PGNService.toUserGame(g).moves,
-            g => PGNService.getECO(g),
-          );
-
-          repertoires.push({
-            id: generateId(),
-            name,
-            color: group.color,
-            openingType: classification.openingType,
-            eco: classification.eco,
-            chapters: chapters.map((chapter, order) => ({
-              ...chapter,
-              id: generateId(),
-              pgn: '',
-              order,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            })),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          });
-        }
-
-        if (repertoires.length === 0) {
-          throw new Error('No moves found to build a repertoire from');
-        }
-
-        throwIfAborted();
-        setProgress({ current: repertoires.length, total: repertoires.length, phase: 'Saving repertoire...' });
-        for (const repertoire of repertoires) await addRepertoire(repertoire);
-
+        setPreview({ groups, drafts: await buildDrafts(groups) });
         setIsImporting(false);
         setFileSelected(false);
-        navigation.goBack();
 
       } else if (target === 'my-games') {
         // Process user games in batches
@@ -506,6 +576,26 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       Alert.alert('Import Failed', message);
     }
   };
+
+  if (preview && !isImporting) {
+    const canSwitch = !addTo && preview.drafts.length === 1 && !bothColors;
+    const suggestion = canSwitch ? suggestColor(preview.drafts[0].chapters) : undefined;
+    return (
+      <ImportPreview
+        drafts={preview.drafts}
+        onChange={(index, chapters) => setPreview(current => current && {
+          ...current,
+          drafts: current.drafts.map((draft, i) => (i === index ? { ...draft, chapters } : draft)),
+        })}
+        joinsExisting={chapter => !!addTo && !!matchingChapter(addTo.chapters, chapter)}
+        onSwitchColor={canSwitch ? switchColor : undefined}
+        suggested={suggestion === preview.drafts[0].color ? undefined : suggestion}
+        isSaving={isSaving}
+        onSave={savePreview}
+        onDiscard={() => setPreview(null)}
+      />
+    );
+  }
 
   return (
     <ScrollView style={styles.container}>
@@ -682,51 +772,72 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
           {/* Repertoire-specific fields */}
           {target === 'repertoire' && (
             <>
-              <TextInput
-                style={styles.input}
-                placeholder="Repertoire name"
-                placeholderTextColor="#888"
-                value={name}
-                onChangeText={setName}
-                editable={!isImporting && !fileSelected}
-              />
+              {repertoires.length > 0 && (
+                <ScrollView horizontal style={styles.destinations} keyboardShouldPersistTaps="handled">
+                  {[{ id: null, name: 'New repertoire' }, ...repertoires].map(option => (
+                    <TouchableOpacity
+                      key={option.id ?? 'new'}
+                      style={[styles.destination, addToId === option.id && styles.colorBtnActive]}
+                      onPress={() => setAddToId(option.id)}
+                      disabled={isImporting || fileSelected}
+                    >
+                      <Text style={[styles.colorBtnText, addToId === option.id && styles.colorBtnTextActive]}>
+                        {option.id ? `Add to ${option.name}` : option.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
 
-              {/* Color toggle */}
-              <View style={styles.colorToggle}>
-                <Text style={styles.label}>Playing as:</Text>
-                <View style={styles.colorButtons}>
+              {!addTo && (
+                <>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Repertoire name"
+                    placeholderTextColor="#888"
+                    value={name}
+                    onChangeText={setName}
+                    editable={!isImporting && !fileSelected}
+                  />
+
+                  {/* Color toggle */}
+                  <View style={styles.colorToggle}>
+                    <Text style={styles.label}>Playing as:</Text>
+                    <View style={styles.colorButtons}>
+                      <TouchableOpacity
+                        style={[styles.colorBtn, color === 'white' && styles.colorBtnActive]}
+                        onPress={() => setColor('white')}
+                      >
+                        <Text style={[styles.colorBtnText, color === 'white' && styles.colorBtnTextActive]}>
+                          White
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.colorBtn, color === 'black' && styles.colorBtnActive]}
+                        onPress={() => setColor('black')}
+                      >
+                        <Text style={[styles.colorBtnText, color === 'black' && styles.colorBtnTextActive]}>
+                          Black
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Both colors: split a Lichess study by its chapter orientation */}
                   <TouchableOpacity
-                    style={[styles.colorBtn, color === 'white' && styles.colorBtnActive]}
-                    onPress={() => setColor('white')}
+                    style={styles.optionToggle}
+                    onPress={() => setBothColors(!bothColors)}
+                    activeOpacity={0.7}
                   >
-                    <Text style={[styles.colorBtnText, color === 'white' && styles.colorBtnTextActive]}>
-                      White
+                    <View style={[styles.checkbox, bothColors && styles.checkboxActive]}>
+                      {bothColors && <Text style={styles.checkmark}>✓</Text>}
+                    </View>
+                    <Text style={styles.optionLabel}>
+                      Both colors (split by chapter orientation; untagged chapters use &quot;Playing as&quot;)
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.colorBtn, color === 'black' && styles.colorBtnActive]}
-                    onPress={() => setColor('black')}
-                  >
-                    <Text style={[styles.colorBtnText, color === 'black' && styles.colorBtnTextActive]}>
-                      Black
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* Both colors: split a Lichess study by its chapter orientation */}
-              <TouchableOpacity
-                style={styles.optionToggle}
-                onPress={() => setBothColors(!bothColors)}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.checkbox, bothColors && styles.checkboxActive]}>
-                  {bothColors && <Text style={styles.checkmark}>✓</Text>}
-                </View>
-                <Text style={styles.optionLabel}>
-                  Both colors (split by chapter orientation; untagged chapters use &quot;Playing as&quot;)
-                </Text>
-              </TouchableOpacity>
+                </>
+              )}
             </>
           )}
 
@@ -985,6 +1096,16 @@ const styles = StyleSheet.create({
   },
   inlineField: {
     flex: 1,
+  },
+  destinations: {
+    marginBottom: 12,
+  },
+  destination: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginRight: 8,
+    borderRadius: 8,
+    backgroundColor: '#3a3a3a',
   },
   optionToggle: {
     flexDirection: 'row',

@@ -48,6 +48,10 @@ describe('groupByAuthor', () => {
     expect(names(games)).toBeUndefined();
   });
 
+  it('keeps a single game as its own chapter', () => {
+    expect(names([game({}, '1. e4 e5')])).toEqual(['Game 1:1']);
+  });
+
   it('makes each of a few large games a chapter', () => {
     const games = [game({ White: 'x', Black: 'y' }, BRANCHY), game({ White: '?' }, BRANCHY)];
     expect(names(games)).toEqual(['x - y:1', 'Game 2:1']);
