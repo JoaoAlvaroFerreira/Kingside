@@ -55,6 +55,11 @@ Release signing, ABI filters, `StockfishChessEngine_*SdkVersion` overrides (set 
 
 ## Next session
 
+**First (requested by the user):** on the import screen, replace the sideways row of
+"Add to X" buttons with two choices, "New repertoire" and "Add to existing repertoire". The
+second unfolds a vertically scrolling list of repertoires (`ImportPGNScreen.tsx`, the
+`destinations` selector). Then:
+
 Finish verifying what is shipped:
 
 1. Phone feedback on beta.12: **export a database backup first**; check startup time with a large
