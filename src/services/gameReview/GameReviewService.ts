@@ -360,6 +360,8 @@ export const GameReviewService = {
     const combined: PositionMap = new Map();
     for (const rep of repertoires.filter(r => r.color === userColor)) {
       for (const chapter of rep.chapters) {
+        // Chapters kept only for reading (model games, introductions) are not the repertoire
+        if (chapter.lines?.length === 0) continue;
         mergePositionMaps(combined, extractChapterPositions(chapter));
       }
     }

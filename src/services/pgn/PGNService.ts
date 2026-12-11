@@ -8,12 +8,22 @@ import { UserGame } from '@types';
 import { MoveTree, MoveNode } from '@utils/MoveTree';
 import { CAL_COLORS } from '@/types/annotation.types';
 
-interface ParsedGame {
+export interface ParsedGame {
   headers: Record<string, string>;
   moves: any[];
   gameComment?: string;
   /** Set when an illegal move cut the main line short while building the tree. */
   truncated?: boolean;
+}
+
+/** Whether a drill line may run through a move; the first move of a variation is an alternative. */
+export type Drills = (node: MoveNode, startsVariation: boolean) => boolean;
+
+export interface MergeOptions {
+  /** Where the game starts in the tree; the root when absent. */
+  anchor?: MoveNode | null;
+  drills?: Drills;
+  onNode?: (node: MoveNode) => void;
 }
 
 export interface ParsedPgn {
@@ -294,7 +304,7 @@ export class PGNService {
     }
 
     // Process the moves with variations
-    this.addParsedMoves(parsed, parsed.moves, moveTree, true);
+    this.addParsedMoves(parsed, parsed.moves, moveTree, {});
 
     // Reset to start position
     moveTree.goToStart();
@@ -309,14 +319,23 @@ export class PGNService {
   /**
    * Add a parsed move sequence at the tree's current position. A sequence stops at the
    * first move that cannot be played: anything after it belongs to a different position.
+   * Returns where the drill lines end, in the order the text completes them: at each
+   * split the variations come before the continuation, as printed.
    */
   private static addParsedMoves(
     parsed: ParsedGame,
     moves: any[],
     moveTree: MoveTree,
-    withVariations: boolean,
-    isMainLine = true,
-  ): void {
+    options: MergeOptions,
+    inVariation = false,
+    drilled = true,
+  ): MoveNode[] {
+    const start = moveTree.getCurrentNode();
+    const ends: MoveNode[] = [];
+    let end = start;
+    let open = drilled;
+    let first = true;
+
     for (const move of moves ?? []) {
       const san = typeof move?.notation === 'string' ? move.notation : move?.notation?.notation;
       if (!san) continue;
@@ -324,21 +343,31 @@ export class PGNService {
       const before = moveTree.getCurrentNode();
       const played = !NULL_MOVES.has(san) && moveTree.addMove(san);
       const node = played ? moveTree.getCurrentNode() : null;
-      if (node) this.annotate(node, move);
-      // Broken sidelines are usually prose; only a cut main line loses training material
-      else if (isMainLine && !NULL_MOVES.has(san)) parsed.truncated = true;
-
-      // Variations replace this move, so they are sound even when the move itself is not
-      if (withVariations && move.variations?.length) {
-        for (const variation of move.variations) {
-          moveTree.navigateToNode(before?.id ?? null);
-          this.addParsedMoves(parsed, variation, moveTree, true, false);
-        }
-        moveTree.navigateToNode((node ?? before)?.id ?? null);
+      if (node) {
+        this.annotate(node, move);
+        options.onNode?.(node);
+      } else if (!inVariation && !NULL_MOVES.has(san)) {
+        // Broken sidelines are usually prose; only a cut main line loses training material
+        parsed.truncated = true;
       }
 
-      if (!played) return;
+      // Variations replace this move, so they are sound even when the move itself is not
+      if (move.variations?.length) {
+        for (const variation of move.variations) {
+          moveTree.select(before);
+          ends.push(...this.addParsedMoves(parsed, variation, moveTree, options, true, open));
+        }
+        moveTree.select(node ?? before);
+      }
+
+      if (!node) break;
+      open = open && (options.drills?.(node, inVariation && first) ?? true);
+      if (open) end = node;
+      first = false;
     }
+
+    if (end && end !== start) ends.push(end);
+    return ends;
   }
 
   private static annotate(node: MoveNode, move: any): void {
@@ -434,57 +463,14 @@ export class PGNService {
   }
 
   /**
-   * Process a Chessable-exported PGN where each variation is a separate game.
-   * Groups games by White header (Chessable's chapter/section name),
-   * filters out quickstarter guides and model games.
-   *
-   * @returns chapters map (group name → games to merge) and model games array
+   * Merge a parsed game's moves (with annotations) into an existing MoveTree and return
+   * where its drill lines end. Leaves the tree at its start position.
    */
-  static processChessableRepertoire(
-    games: ParsedGame[]
-  ): { chapters: Map<string, ParsedGame[]>; modelGames: ParsedGame[] } {
-    const chapters = new Map<string, ParsedGame[]>();
-    const modelGames: ParsedGame[] = [];
-
-    for (const game of games) {
-      const event = (game.headers.Event || '').toLowerCase();
-      const white = (game.headers.White || '').toLowerCase();
-
-      // Collect model games separately
-      if (event.includes('model game') || white.includes('model game')) {
-        modelGames.push(game);
-        continue;
-      }
-
-      // Group by White header (Chessable's section name)
-      const groupKey = game.headers.White || 'Unknown Chapter';
-      const group = chapters.get(groupKey);
-      if (group) {
-        group.push(game);
-      } else {
-        chapters.set(groupKey, [game]);
-      }
-    }
-
-    return { chapters, modelGames };
-  }
-
-  /**
-   * Merge a parsed game's moves (with annotations) into an existing MoveTree.
-   * Resets the tree to start position after merging.
-   */
-  static mergeGameIntoTree(parsed: ParsedGame, moveTree: MoveTree): void {
-    this.addParsedMoves(parsed, parsed.moves, moveTree, true);
+  static mergeGameIntoTree(parsed: ParsedGame, moveTree: MoveTree, options: MergeOptions = {}): MoveNode[] {
+    moveTree.select(options.anchor ?? null);
+    const ends = this.addParsedMoves(parsed, parsed.moves, moveTree, options);
     moveTree.goToStart();
-  }
-
-  /**
-   * Merge only the mainline of a parsed game into a MoveTree (no variations).
-   * Used for chessable direct mode to keep one chapter per group with only trainable lines.
-   */
-  static mergeMainlineIntoTree(parsed: ParsedGame, moveTree: MoveTree): void {
-    this.addParsedMoves(parsed, parsed.moves, moveTree, false);
-    moveTree.goToStart();
+    return ends;
   }
 
   /**

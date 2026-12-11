@@ -22,6 +22,8 @@ export interface LineMove {
   isBlack: boolean;
   isCritical?: boolean;
   comment?: string;
+  /** Other moves the repertoire also gives here; accepted, but not what is drilled. */
+  alternatives?: string[];
 }
 
 /**

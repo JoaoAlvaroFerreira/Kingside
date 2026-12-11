@@ -37,10 +37,9 @@ export const TrainingService = {
 
     let allLines: Line[] = [];
     for (const chapter of chapters) {
-      const lines = LineExtractor.extractLines(
-        chapter.moveTree,
+      const lines = LineExtractor.fromChapter(
+        chapter,
         repertoire.id,
-        chapter.id,
         repertoire.color,
         config.maxDepth,
         config.opponentBranchingOnly
@@ -151,9 +150,8 @@ export const TrainingService = {
     const seen = new Set<string>();
     const alternatives: Line[] = [];
     for (const chapter of chapters) {
-      const lines = LineExtractor.extractLines(
-        chapter.moveTree, repertoire.id, chapter.id, repertoire.color,
-        session.maxDepth ?? undefined
+      const lines = LineExtractor.fromChapter(
+        chapter, repertoire.id, repertoire.color, session.maxDepth ?? undefined
       );
       for (const candidate of lines) {
         const tail = this.trimLineToPosition(candidate, anchor);
@@ -258,12 +256,12 @@ export const TrainingService = {
     const isCorrect = move.san === currentUserMove.san;
 
     if (!isCorrect) {
-      session.totalMistakes++;
-      // Check if the played move is a valid alternative in another line at this position
-      const isAlternative = session.lines.some(line => {
+      // A move the repertoire also gives here, in this chapter or another line, is not a mistake
+      const isAlternative = currentUserMove.alternatives?.includes(move.san) || session.lines.some(line => {
         if (line.id === currentLine.id) return false;
         return line.moves.some(m => m.isUserMove && m.preFen === currentUserMove.preFen && m.san === move.san);
       });
+      if (!isAlternative) session.totalMistakes++;
       return {
         isCorrect: false,
         expectedMove: currentUserMove.san,

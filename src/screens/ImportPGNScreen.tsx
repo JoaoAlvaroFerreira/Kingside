@@ -4,13 +4,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { PGNService } from '@services/pgn/PGNService';
 import { decodeCp1252, isMisdecoded } from '@services/pgn/decodePgn';
+import { buildChapters } from '@services/pgn/buildChapters';
 import { OpeningClassifier } from '@services/openings/OpeningClassifier';
 import { LichessService } from '@services/lichess/LichessService';
 import { useStore } from '@store';
 import { RepertoireColor, BookImportError } from '@types';
 import { splitByOrientation } from '@services/pgn/splitByOrientation';
 import { BookService } from '@services/books/BookService';
-import { MoveTree } from '@utils/MoveTree';
 
 // Three import types: repertoire, user games, master games
 type ImportType = 'repertoire' | 'my-games' | 'master-games';
@@ -79,8 +79,6 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const [isImportingLichess, setIsImportingLichess] = useState(false);
   const [lichessStudyUrl, setLichessStudyUrl] = useState('');
   const [bothColors, setBothColors] = useState(false);
-  const [chessableMode, setChessableMode] = useState(false);
-  const [chessableDirectMode, setChessableDirectMode] = useState(false);
   const [isImportingBook, setIsImportingBook] = useState(false);
   const addRepertoire = useStore(s => s.addRepertoire);
   const addUserGames = useStore(s => s.addUserGames);
@@ -330,226 +328,66 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
           return false;
         }
 
-        if (chessableMode) {
-          // Chessable import: merge variations into chapters
-          setProgress({ current: 0, total: 0, phase: 'Grouping chapters...' });
-          const { chapters: grouped, modelGames } = PGNService.processChessableRepertoire(games);
+        // With "both colors" the games are split by orientation first and each side becomes
+        // its own repertoire, so every colour-based feature (tabs, training, review) keeps
+        // seeing a repertoire with one colour.
+        const groups: Array<{ color: RepertoireColor; games: typeof games }> = [];
+        if (bothColors) {
+          const split = splitByOrientation(games, color);
+          if (split.white.length > 0) groups.push({ color: 'white', games: split.white });
+          if (split.black.length > 0) groups.push({ color: 'black', games: split.black });
+        } else {
+          groups.push({ color, games });
+        }
 
-          // Built now, written only once the chapter loop below has finished:
-          // an abort partway through must not leave these behind.
-          const modelMasterGames = modelGames.map(g => ({
-            id: generateId(),
-            ...PGNService.toUserGame(g),
-            pgn: PGNService.toPGNString(g),
-            importedAt: new Date(),
-          }));
+        const repertoires = [];
+        for (const group of groups) {
+          setProgress({ current: 0, total: group.games.length, phase: 'Grouping chapters...' });
+          await new Promise(resolve => requestAnimationFrame(resolve));
 
-          const groupEntries = Array.from(grouped.entries());
-          const chapters = [];
-          let chapterOrder = 0;
-
-          if (chessableDirectMode) {
-            // Direct mode: merge mainlines per group (one chapter per white name),
-            // keeping only the intended trainable line without sub-variations.
-            for (let gi = 0; gi < groupEntries.length; gi++) {
-              const [groupName, groupGames] = groupEntries[gi];
-              setProgress({
-                current: gi + 1,
-                total: groupEntries.length,
-                phase: `Processing group ${gi + 1} of ${groupEntries.length}...`,
-              });
-
-              throwIfAborted();
-              const standardGames = groupGames.filter(g => !g.headers.FEN);
-              const customFenGames = groupGames.filter(g => g.headers.FEN);
-
-              if (standardGames.length > 0) {
-                const tree = new MoveTree();
-                for (const game of standardGames) {
-                  PGNService.mergeMainlineIntoTree(game, tree);
-                }
-                chapters.push({
-                  id: generateId(),
-                  name: groupName,
-                  pgn: '',
-                  moveTree: tree.toJSON(),
-                  order: chapterOrder++,
-                  createdAt: new Date(),
-                  updatedAt: new Date(),
-                });
-              }
-
-              const fenGroups = new Map<string, typeof customFenGames>();
-              for (const game of customFenGames) {
-                const fen = game.headers.FEN!;
-                const group = fenGroups.get(fen);
-                if (group) { group.push(game); } else { fenGroups.set(fen, [game]); }
-              }
-              for (const [fen, fenGames] of fenGroups) {
-                const tree = new MoveTree(fen);
-                for (const game of fenGames) {
-                  PGNService.mergeMainlineIntoTree(game, tree);
-                }
-                chapters.push({
-                  id: generateId(),
-                  name: groupName,
-                  pgn: '',
-                  moveTree: tree.toJSON(),
-                  order: chapterOrder++,
-                  createdAt: new Date(),
-                  updatedAt: new Date(),
-                });
-              }
-
-              await new Promise(resolve => requestAnimationFrame(resolve));
-            }
-          } else {
-            // Merge mode: merge variations into chapters, splitting by starting FEN.
-            // Games with standard starting position merge together;
-            // games with a custom FEN become separate chapters.
-            for (let gi = 0; gi < groupEntries.length; gi++) {
-              const [groupName, groupGames] = groupEntries[gi];
-              setProgress({
-                current: gi + 1,
-                total: groupEntries.length,
-                phase: `Merging chapter ${gi + 1} of ${groupEntries.length}...`,
-              });
-
-              throwIfAborted();
-              // Split into standard-start games and custom-FEN games
-              const standardGames = groupGames.filter(g => !g.headers.FEN);
-              const customFenGames = groupGames.filter(g => g.headers.FEN);
-
-              // Merge standard-start games into one chapter
-              if (standardGames.length > 0) {
-                const tree = new MoveTree();
-                for (const game of standardGames) {
-                  PGNService.mergeGameIntoTree(game, tree);
-                }
-                chapters.push({
-                  id: generateId(),
-                  name: groupName,
-                  pgn: '',
-                  moveTree: tree.toJSON(),
-                  order: chapterOrder++,
-                  createdAt: new Date(),
-                  updatedAt: new Date(),
-                });
-              }
-
-              // Group custom-FEN games by their FEN, merge games sharing the same start position
-              const fenGroups = new Map<string, typeof customFenGames>();
-              for (const game of customFenGames) {
-                const fen = game.headers.FEN!;
-                const group = fenGroups.get(fen);
-                if (group) { group.push(game); } else { fenGroups.set(fen, [game]); }
-              }
-              for (const [fen, fenGames] of fenGroups) {
-                const tree = new MoveTree(fen);
-                for (const game of fenGames) {
-                  PGNService.mergeGameIntoTree(game, tree);
-                }
-                chapters.push({
-                  id: generateId(),
-                  name: groupName,
-                  pgn: '',
-                  moveTree: tree.toJSON(),
-                  order: chapterOrder++,
-                  createdAt: new Date(),
-                  updatedAt: new Date(),
-                });
-              }
-
-              // Yield to UI between groups
-              await new Promise(resolve => requestAnimationFrame(resolve));
-            }
-          }
+          const chapters = await buildChapters(group.games, group.color, async (current, total) => {
+            setProgress({ current, total, phase: 'Building chapters...' });
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            throwIfAborted();
+          });
+          if (chapters.length === 0) continue;
 
           const classification = OpeningClassifier.classifyRepertoire(
-            games,
+            group.games,
             g => PGNService.toUserGame(g).moves,
             g => PGNService.getECO(g),
           );
 
-          const repertoire = {
+          repertoires.push({
             id: generateId(),
             name,
-            color,
+            color: group.color,
             openingType: classification.openingType,
             eco: classification.eco,
-            chapters,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
-
-          throwIfAborted();
-          setProgress({ current: chapters.length, total: chapters.length, phase: 'Saving repertoire...' });
-          if (modelMasterGames.length > 0) await addMasterGames(modelMasterGames);
-          await addRepertoire(repertoire);
-
-          setIsImporting(false);
-          setFileSelected(false);
-          navigation.goBack();
-
-        } else {
-          // Standard import: 1 game = 1 chapter. With "both colors" the games are split by
-          // orientation first and each side becomes its own repertoire, so every colour-based
-          // feature (tabs, training, review) keeps seeing a repertoire with one colour.
-          const groups: Array<{ color: RepertoireColor; games: typeof games }> = [];
-          if (bothColors) {
-            const split = splitByOrientation(games, color);
-            if (split.white.length > 0) groups.push({ color: 'white', games: split.white });
-            if (split.black.length > 0) groups.push({ color: 'black', games: split.black });
-          } else {
-            groups.push({ color, games });
-          }
-
-          const repertoires = [];
-          for (const group of groups) {
-            const chapters = await processBatch(group.games, 50, (parsed, index) => {
-              const moveTree = PGNService.toMoveTree(parsed);
-              const classification = OpeningClassifier.classify(
-                PGNService.toUserGame(parsed).moves,
-                PGNService.getECO(parsed)
-              );
-
-              return {
-                id: generateId(),
-                name: PGNService.getOpeningName(parsed) || classification.name || `Chapter ${index + 1}`,
-                pgn: PGNService.toPGNString(parsed),
-                moveTree: moveTree.toJSON(),
-                order: index,
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              };
-            }, 'Processing chapters');
-
-            const classification = OpeningClassifier.classifyRepertoire(
-              group.games,
-              g => PGNService.toUserGame(g).moves,
-              g => PGNService.getECO(g),
-            );
-
-            repertoires.push({
+            chapters: chapters.map((chapter, order) => ({
+              ...chapter,
               id: generateId(),
-              name,
-              color: group.color,
-              openingType: classification.openingType,
-              eco: classification.eco,
-              chapters,
+              pgn: '',
+              order,
               createdAt: new Date(),
               updatedAt: new Date(),
-            });
-          }
-
-          throwIfAborted();
-          setProgress({ current: repertoires.length, total: repertoires.length, phase: 'Saving repertoire...' });
-          for (const repertoire of repertoires) await addRepertoire(repertoire);
-
-          setIsImporting(false);
-          setFileSelected(false);
-          navigation.goBack();
+            })),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
         }
+
+        if (repertoires.length === 0) {
+          throw new Error('No moves found to build a repertoire from');
+        }
+
+        throwIfAborted();
+        setProgress({ current: repertoires.length, total: repertoires.length, phase: 'Saving repertoire...' });
+        for (const repertoire of repertoires) await addRepertoire(repertoire);
+
+        setIsImporting(false);
+        setFileSelected(false);
+        navigation.goBack();
 
       } else if (target === 'my-games') {
         // Process user games in batches
@@ -877,48 +715,18 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
               </View>
 
               {/* Both colors: split a Lichess study by its chapter orientation */}
-              {!chessableMode && (
-                <TouchableOpacity
-                  style={styles.chessableToggle}
-                  onPress={() => setBothColors(!bothColors)}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.checkbox, bothColors && styles.checkboxActive]}>
-                    {bothColors && <Text style={styles.checkmark}>✓</Text>}
-                  </View>
-                  <Text style={styles.chessableLabel}>
-                    Both colors (split by chapter orientation; untagged chapters use &quot;Playing as&quot;)
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {/* Chessable mode toggle */}
               <TouchableOpacity
-                style={styles.chessableToggle}
-                onPress={() => {
-                  if (chessableMode) setChessableDirectMode(false);
-                  setChessableMode(!chessableMode);
-                }}
+                style={styles.optionToggle}
+                onPress={() => setBothColors(!bothColors)}
                 activeOpacity={0.7}
               >
-                <View style={[styles.checkbox, chessableMode && styles.checkboxActive]}>
-                  {chessableMode && <Text style={styles.checkmark}>✓</Text>}
+                <View style={[styles.checkbox, bothColors && styles.checkboxActive]}>
+                  {bothColors && <Text style={styles.checkmark}>✓</Text>}
                 </View>
-                <Text style={styles.chessableLabel}>Chessable import (merge variations)</Text>
+                <Text style={styles.optionLabel}>
+                  Both colors (split by chapter orientation; untagged chapters use &quot;Playing as&quot;)
+                </Text>
               </TouchableOpacity>
-
-              {chessableMode && (
-                <TouchableOpacity
-                  style={[styles.chessableToggle, { marginTop: 8, marginLeft: 32 }]}
-                  onPress={() => setChessableDirectMode(!chessableDirectMode)}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.checkbox, chessableDirectMode && styles.checkboxActive]}>
-                    {chessableDirectMode && <Text style={styles.checkmark}>✓</Text>}
-                  </View>
-                  <Text style={styles.chessableLabel}>Direct variations (mainlines only, merged by name)</Text>
-                </TouchableOpacity>
-              )}
             </>
           )}
 
@@ -1178,7 +986,7 @@ const styles = StyleSheet.create({
   inlineField: {
     flex: 1,
   },
-  chessableToggle: {
+  optionToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 10,
@@ -1203,7 +1011,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
-  chessableLabel: {
+  optionLabel: {
+    flexShrink: 1,
     color: '#e0e0e0',
     fontSize: 14,
   },

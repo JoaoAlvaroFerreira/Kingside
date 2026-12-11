@@ -11,9 +11,69 @@
 
 import { MoveTree, MoveNode, SerializedMoveTree } from '@/utils/MoveTree';
 import { Line, LineMove } from '@types';
-import type { RepertoireColor } from '@types';
+import type { Chapter, RepertoireColor } from '@types';
+
+/** NAGs for ?, ?? and ?!: moves nobody should be told are fine. */
+const BAD_MOVE_NAGS = [2, 4, 6];
 
 export const LineExtractor = {
+  /**
+   * The lines of a chapter: the ones saved at import, in their saved order, or every
+   * branch of the tree for a chapter that has none saved.
+   */
+  fromChapter(
+    chapter: Chapter,
+    repertoireId: string,
+    color: RepertoireColor,
+    maxDepth?: number,
+    opponentBranchingOnly?: boolean
+  ): Line[] {
+    if (!chapter.lines) {
+      return this.extractLines(
+        chapter.moveTree, repertoireId, chapter.id, color, maxDepth, opponentBranchingOnly
+      );
+    }
+
+    const tree = MoveTree.fromJSON(chapter.moveTree);
+    const nodes = new Map<string, MoveNode>();
+    const queue = [...tree.getRootMoves()];
+    while (queue.length > 0) {
+      const node = queue.pop()!;
+      nodes.set(node.id, node);
+      queue.push(...node.children);
+    }
+
+    const lines = new Map<string, Line>();
+    let first: LineMove[] | undefined;
+    for (const leafId of chapter.lines) {
+      const path: MoveNode[] = [];
+      for (let node = nodes.get(leafId) ?? null; node; node = node.parent) path.unshift(node);
+      if (path.length === 0) continue;
+
+      const moves = path.slice(0, maxDepth ?? path.length).map(node => {
+        const preFen = node.parent?.fen ?? tree.getStartFen();
+        const move = this.createLineMove(node, preFen, color);
+        if (move.isUserMove) {
+          const siblings = node.parent ? node.parent.children : tree.getRootMoves();
+          const others = siblings.filter(
+            other => other !== node && !other.nags?.some(nag => BAD_MOVE_NAGS.includes(nag))
+          );
+          if (others.length > 0) move.alternatives = others.map(other => other.san);
+        }
+        return move;
+      });
+
+      first ??= moves;
+      const branch = moves.findIndex((move, i) => move.nodeId !== first![i]?.nodeId);
+      const line = this.createLine(
+        moves, repertoireId, chapter.id, lines.size === 0, branch === -1 ? null : branch
+      );
+      // A depth limit can cut two lines down to the same one
+      if (!lines.has(line.id)) lines.set(line.id, line);
+    }
+    return [...lines.values()];
+  },
+
   /**
    * Extract all lines from a MoveTree
    * Returns lines in depth-first order (main line first, then variations)

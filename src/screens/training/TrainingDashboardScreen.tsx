@@ -136,10 +136,9 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
 
     let allLines = 0;
     for (const chapter of chapters) {
-      const lines = LineExtractor.extractLines(
-        chapter.moveTree,
+      const lines = LineExtractor.fromChapter(
+        chapter,
         selectedRepertoire.id,
-        chapter.id,
         selectedRepertoire.color,
         maxDepth ? parseInt(maxDepth, 10) * 2 : undefined,
         opponentBranchingOnly

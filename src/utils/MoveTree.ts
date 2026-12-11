@@ -179,6 +179,11 @@ export class MoveTree {
     return null;
   }
 
+  /** Jump to a node already in hand, without searching the tree for its id. */
+  select(node: MoveNode | null): void {
+    this.currentNode = node;
+  }
+
   /**
    * Navigate back one move
    */

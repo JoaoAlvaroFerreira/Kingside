@@ -355,7 +355,6 @@ They stay for now, but **1.0.0 is a public release and must not ship them visibl
   one, and the only way to produce one is the generator in `D:\Projects\MyLands`. Shipping
   the button without shipping MyLands offers the public a file they cannot obtain.
   **Build From Account… stays** — that path needs no desktop step and is the public story.
-- **Chessable import** (Import Repertoire → the Chessable modes). Personal workflow.
 
 Hide, do not delete: they are still how the maintainer works. A build-time flag or a
 hidden/debug settings toggle is enough — the underlying `BookService.importBook` is also
@@ -366,6 +365,24 @@ public path too.
 From Account. Note that `BuildBookScreen` is now reached from two entry points — Import
 Master Games and Prepare Against's *Add Opponent* — so hiding the `.kbook` button must not
 touch the screen or the route, only that one button in `ImportPGNScreen`.
+
+## Repertoire import
+
+One automatic path, no format checkboxes: `parsePgn` -> `buildChapters` (`services/pgn`).
+
+- **Chapters are the author's** (`chapterGrouping.ts`): `ChapterName`, else a header whose
+  values repeat over neighbouring games, else one game per chapter; Lichess opening names
+  (`openingNames.json`, rebuilt by `scripts/build-opening-names.js`) only as a last resort.
+  No rule may name a particular author or title format.
+- **Lines are saved at import** (`Chapter.lines`, end-node ids in book order). Absent means
+  every branch is a line; empty means reading only (model games, introductions) and Game
+  Review ignores that chapter.
+- **Course vs book** (`isCourse`): a course gives a line per game, so variations are notes;
+  a book gives trees, where every opponent reply is drilled and own alternatives are only
+  accepted.
+- Games starting mid-line are joined to the moves that lead there.
+- `Phone PGNs/` holds copyrighted samples, never committed; `corpus*.test.ts` run only
+  where it exists.
 
 ## Prepare Against
 

@@ -41,6 +41,11 @@ export interface Chapter {
   pgn: string;                    // Full PGN for this chapter
   moveTree: any;                  // Serialized MoveTree (MoveTree.toJSON())
   order: number;                  // Display order within sub-variation
+  /**
+   * Lines to drill, in the author's order, each as the id of the node it ends on.
+   * Empty means the chapter is for reading only; absent means every branch is a line.
+   */
+  lines?: string[];
   createdAt: Date;
   updatedAt: Date;
   lastStudiedAt?: Date;
