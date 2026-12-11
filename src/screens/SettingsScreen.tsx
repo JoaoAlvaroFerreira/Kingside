@@ -18,6 +18,7 @@ import {
 import { useStore } from '@store';
 import { BackupService } from '@services/backup/BackupService';
 import { BookService } from '@services/books/BookService';
+import { AboutSection } from '@components/settings/AboutSection';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
 
@@ -653,6 +654,8 @@ ${msg}`)) void runRestore();
             Settings are saved locally and persist across sessions.
           </Text>
         </View>
+
+        <AboutSection />
       </ScrollView>
     </View>
   );

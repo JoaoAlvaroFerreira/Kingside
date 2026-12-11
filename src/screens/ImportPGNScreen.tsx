@@ -86,6 +86,8 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const [lichessStudyUrl, setLichessStudyUrl] = useState('');
   const [bothColors, setBothColors] = useState(false);
   const [isImportingBook, setIsImportingBook] = useState(false);
+  // .kbook is a private format with no public generator, so its button is not advertised
+  const [showBookFile, setShowBookFile] = useState(false);
   const [addToExisting, setAddToExisting] = useState(false);
   const [addToId, setAddToId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ groups: ColorGroup[]; drafts: DraftRepertoire[] } | null>(null);
@@ -689,7 +691,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
 
               {/* A book is a prebuilt frequency index, not games to parse — a corpus far
                   too large to import as PGN arrives this way instead. */}
-              <Text style={styles.sectionTitle}>Opening Book</Text>
+              <Text style={styles.sectionTitle} onLongPress={() => setShowBookFile(true)}>Opening Book</Text>
               <Text style={styles.bookHint}>
                 A book is a move-frequency index over a whole account — far more games than
                 can be imported one by one. Its moves join the Master arrows on the board.
@@ -700,15 +702,17 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
               >
                 <Text style={styles.buttonText}>Build From Account…</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.secondaryButton, isImportingBook && styles.buttonDisabled]}
-                onPress={handleBookImport}
-                disabled={isImportingBook}
-              >
-                <Text style={styles.buttonText}>
-                  {isImportingBook ? 'Importing book…' : 'Import .kbook File'}
-                </Text>
-              </TouchableOpacity>
+              {showBookFile && (
+                <TouchableOpacity
+                  style={[styles.secondaryButton, isImportingBook && styles.buttonDisabled]}
+                  onPress={handleBookImport}
+                  disabled={isImportingBook}
+                >
+                  <Text style={styles.buttonText}>
+                    {isImportingBook ? 'Importing book…' : 'Import .kbook File'}
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               <View style={styles.divider}>
                 <View style={styles.dividerLine} />
