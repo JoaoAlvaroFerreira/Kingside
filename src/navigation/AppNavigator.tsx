@@ -151,6 +151,7 @@ export default function AppNavigator() {
               headerStyle: { backgroundColor: '#2c2c2c' },
               headerTintColor: '#e0e0e0',
               presentation: 'modal',
+              title: 'Import',
             }}
           />
           <Stack.Screen

@@ -7,6 +7,7 @@ import { decodeCp1252, isMisdecoded } from '@services/pgn/decodePgn';
 import { buildChapters } from '@services/pgn/buildChapters';
 import { addChapters, matchingChapter, suggestColor } from '@services/pgn/importDraft';
 import { ImportPreview, DraftRepertoire } from '@components/ImportPreview';
+import { ImportDestination } from '@components/repertoire/ImportDestination';
 import { OpeningClassifier } from '@services/openings/OpeningClassifier';
 import { LichessService } from '@services/lichess/LichessService';
 import { useStore } from '@store';
@@ -85,6 +86,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const [lichessStudyUrl, setLichessStudyUrl] = useState('');
   const [bothColors, setBothColors] = useState(false);
   const [isImportingBook, setIsImportingBook] = useState(false);
+  const [addToExisting, setAddToExisting] = useState(false);
   const [addToId, setAddToId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ groups: ColorGroup[]; drafts: DraftRepertoire[] } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -92,7 +94,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const repertoires = useStore(s => s.repertoires);
   const addRepertoire = useStore(s => s.addRepertoire);
   const updateRepertoire = useStore(s => s.updateRepertoire);
-  const addTo = repertoires.find(r => r.id === addToId);
+  const addTo = addToExisting ? repertoires.find(r => r.id === addToId) : undefined;
   const addUserGames = useStore(s => s.addUserGames);
   const addMasterGames = useStore(s => s.addMasterGames);
   const cancelRequestedRef = useRef(false);
@@ -175,13 +177,14 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
           // Import immediately
           await handleImport(content);
         } else if (target === 'repertoire') {
-          // For repertoire, check if name is filled
-          if (name.trim() || addToId) {
+          if (addTo || (!addToExisting && name.trim())) {
             await handleImport(content);
           } else {
-            // Name not filled, show the text (if small enough) and wait
+            // No destination yet: show the text (if small enough) and wait
             setFileSelected(false);
-            Alert.alert('Info', 'Please enter a repertoire name and click Import');
+            Alert.alert('Info', addToExisting
+              ? 'Please choose a repertoire and click Import'
+              : 'Please enter a repertoire name and click Import');
           }
         }
       }
@@ -433,8 +436,8 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       }
 
       if (target === 'repertoire') {
-        if (!addTo && !name.trim()) {
-          Alert.alert('Error', 'Please enter a repertoire name');
+        if (!addTo && (addToExisting || !name.trim())) {
+          Alert.alert('Error', addToExisting ? 'Please choose a repertoire' : 'Please enter a repertoire name');
           setIsImporting(false);
           setFileSelected(false);
           return false;
@@ -773,23 +776,17 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
           {target === 'repertoire' && (
             <>
               {repertoires.length > 0 && (
-                <ScrollView horizontal style={styles.destinations} keyboardShouldPersistTaps="handled">
-                  {[{ id: null, name: 'New repertoire' }, ...repertoires].map(option => (
-                    <TouchableOpacity
-                      key={option.id ?? 'new'}
-                      style={[styles.destination, addToId === option.id && styles.colorBtnActive]}
-                      onPress={() => setAddToId(option.id)}
-                      disabled={isImporting || fileSelected}
-                    >
-                      <Text style={[styles.colorBtnText, addToId === option.id && styles.colorBtnTextActive]}>
-                        {option.id ? `Add to ${option.name}` : option.name}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+                <ImportDestination
+                  repertoires={repertoires}
+                  addToExisting={addToExisting}
+                  selectedId={addToId}
+                  onModeChange={setAddToExisting}
+                  onSelect={setAddToId}
+                  disabled={isImporting || fileSelected}
+                />
               )}
 
-              {!addTo && (
+              {!addToExisting && (
                 <>
                   <TextInput
                     style={styles.input}
@@ -1096,16 +1093,6 @@ const styles = StyleSheet.create({
   },
   inlineField: {
     flex: 1,
-  },
-  destinations: {
-    marginBottom: 12,
-  },
-  destination: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginRight: 8,
-    borderRadius: 8,
-    backgroundColor: '#3a3a3a',
   },
   optionToggle: {
     flexDirection: 'row',
