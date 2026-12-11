@@ -345,10 +345,10 @@ Further options, if size still matters:
 - ABI splits (`splits.abi`) to publish one APK per ABI instead of a fat one; this
   changes `release.bat`, which assumes a single `app-release.apk`.
 
-## Before a public 1.0.0: hide the personal-use features
+## Personal-use features are hidden
 
-The app is currently built for one user, and some features only make sense to that user.
-They stay for now, but **1.0.0 is a public release and must not ship them visible**:
+Some features only make sense to the maintainer. **1.0.0 is a public release and must not
+show them**:
 
 - **`.kbook` import** (Import Master Games → *Import .kbook File*). The format is a private
   SQLite schema invented for this app — it is not a standard, nothing else reads or writes
@@ -356,8 +356,7 @@ They stay for now, but **1.0.0 is a public release and must not ship them visibl
   the button without shipping MyLands offers the public a file they cannot obtain.
   **Build From Account… stays** — that path needs no desktop step and is the public story.
 
-Hide, do not delete: they are still how the maintainer works. A build-time flag or a
-hidden/debug settings toggle is enough — the underlying `BookService.importBook` is also
+Hidden, not deleted: a long press on the *Opening Book* heading reveals the button. The underlying `BookService.importBook` is also
 what `registerBuiltBook` validates through, so removing the *service* would break the
 public path too.
 
@@ -365,6 +364,13 @@ public path too.
 From Account. Note that `BuildBookScreen` is now reached from two entry points — Import
 Master Games and Prepare Against's *Add Opponent* — so hiding the `.kbook` button must not
 touch the screen or the route, only that one button in `ImportPGNScreen`.
+
+## Short landscape layout
+
+A landscape phone is about 411dp tall: nothing fits under the board. `useCompactLandscape`
+(landscape, height < 600) moves the tabs (`ChessAnalysisLayout`) or move list (Game Review)
+into `ChessWorkspace`'s `sidePanel`, and sizes the board from the measured container.
+Tablets keep the wide layout.
 
 ## Repertoire import
 

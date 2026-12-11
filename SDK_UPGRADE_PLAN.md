@@ -16,15 +16,9 @@ v1.0.0-beta.12, which has this upgrade and the new PGN import.
 
 - Release build works. The APK targets API 36, 64-bit libraries are 16 KB aligned, signed with the release key.
 - Emulator checks of the upgrade (API 36.1, 4 KB pages, x86_64 debug) pass.
-- The release APKs of beta.11 and beta.12 have not been run by anyone yet.
+- 2026-12-11: release (R8) build run on a 16 KB-page emulator: engine, import, restart, drill pass.
 
-Known issues, none caused by the upgrade, none fixed:
-
-- Phone landscape: on Analysis Board the game lists cover the board and move arrows (the wide layout
-  reserves a fixed 180 dp). Game Review is cramped but scrolls. Worth fixing before a public release.
-- The import screen header reads `ImportPGN`.
-- A restore can log one "Query failed for book" warning: a book query is still in flight while the
-  connections close. It recovers on the next search.
+Known issue: a restore can log one "Query failed for book" warning; it recovers on the next search.
 
 ## Progress
 
@@ -46,38 +40,37 @@ Release signing, ABI filters, `StockfishChessEngine_*SdkVersion` overrides (set 
 
 ## Verification checklist
 
-- [ ] Engine starts, analyses, stops, restarts
+- [x] Engine starts, analyses, stops, restarts
 - [x] Install over the current version keeps all data
 - [x] Backup, restore, PGN import, `.kbook` import
 - [x] Back button / gesture in modals and mid-drill
 - [ ] Startup with a large repertoire still fast
-- [ ] Nothing under system bars, portrait and landscape
+- [x] Nothing under system bars, portrait and landscape
 
 ## Next session
 
-**First (requested by the user):** on the import screen, replace the sideways row of
-"Add to X" buttons with two choices, "New repertoire" and "Add to existing repertoire". The
-second unfolds a vertically scrolling list of repertoires (`ImportPGNScreen.tsx`, the
-`destinations` selector). Then:
+The import destination drop-down and phone-landscape layout are done (v1.0.0-beta.13).
 
-Finish verifying what is shipped:
+Needs the user:
 
-1. Phone feedback on beta.12: **export a database backup first**; check startup time with a large
-   repertoire, a drill on newly imported lines, and how long import and save take
-2. Engine: confirm stop and restart; run on a 16 KB-page emulator image (needs downloading)
+1. Phone feedback: **export a database backup first**; check startup time with a large repertoire,
+   a drill on newly imported lines, and how long import and save take
+2. **Decide licensing** (Stockfish is GPLv3, `LICENSE` is MIT). It bears on paid subscriptions
+3. First-run experience: sample repertoire or guided import
+4. Design accounts and subscription levels (wanted in the first store release)
 
-Then the blockers in `PLAYSTORE_TODO.md`, in this order:
+Then: privacy policy, Data safety form, content rating, store listing (after the auth design,
+which decides what data is collected); accessibility labels; crash reporting.
 
-3. **Decide licensing** (Stockfish is GPLv3, `LICENSE` is MIT). The user's call, ask first
-4. Remove the unused permissions; build an AAB and check its size
-5. About screen with licences and credits (cburnett pieces, Stockfish; the opening names are CC0)
-6. Hide `.kbook` import; phone-landscape layout; first-run experience
-7. Privacy policy, Data safety form, content rating, store listing
+Left over, not blockers: Settings shows a second header with "← Back"; the drill's line list
+shows each line's moves even with guidance "None"; separate model games tab; "train this
+alternative too"; indexing only changed chapters; "(position N)" chapters.
 
-Import work left over, not release blockers: a separate model games tab, a "train this
-alternative too" switch, indexing only changed chapters when adding to a repertoire (~80 s
-on the emulator for a large one), and positions that cannot be joined to their opening
-(extra "(position N)" chapters). The import header still reads `ImportPGN`.
+## Testing on a 16 KB-page image
+
+AVD `Kingside_16KB` (android-36 `google_apis_ps16k`, x86_64). A release APK there needs
+`x86_64` added to the release `abiFilters` for the test build only: with arm libraries under
+translation, React Native's loader fails to find `libreactnative.so`.
 
 ## Risks / open points
 
@@ -111,3 +104,6 @@ on the emulator for a large one), and positions that cannot be joined to their o
 - 2026-12-10: release build fixed (`-Xmx4096m -XX:MaxMetaspaceSize=1024m`). Phase 6 emulator checks
   run. Fixed: after the Analysis Board's focus reset, game counts stayed at 0 until the position
   changed (`useGameSearch`). 537/537 tests.
+- 2026-12-11: release readiness pass. Unused permissions removed (release manifest now asks for
+  internet, vibrate, network state). `bundleRelease` succeeds; arm64 download is about 80 MB.
+  576/576 tests.
