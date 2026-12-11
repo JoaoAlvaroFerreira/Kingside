@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert,
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { PGNService } from '@services/pgn/PGNService';
+import { decodeCp1252, isMisdecoded } from '@services/pgn/decodePgn';
 import { OpeningClassifier } from '@services/openings/OpeningClassifier';
 import { LichessService } from '@services/lichess/LichessService';
 import { useStore } from '@store';
@@ -56,6 +57,14 @@ class ImportAbortedError extends Error {
   }
 }
 
+function reportUnreadable(skippedGames: number, truncatedGames: number): void {
+  const parts = [
+    skippedGames > 0 && `${skippedGames} game(s) could not be read and were skipped.`,
+    truncatedGames > 0 && `${truncatedGames} game(s) contain a move that cannot be played; the main line stops there.`,
+  ].filter(Boolean);
+  if (parts.length > 0) Alert.alert('Some content could not be read', parts.join('\n\n'));
+}
+
 export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenProps) {
   const { target } = route.params;
   const [pgnText, setPgnText] = useState('');
@@ -89,9 +98,12 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   };
 
   const readFileWithTimeout = async (uri: string, timeoutMs: number = 15000): Promise<string> => {
-    const fileReadPromise = Platform.OS === 'web'
-      ? fetch(uri).then(r => r.text())
-      : FileSystem.readAsStringAsync(uri);
+    const readNative = async () => {
+      const text = await FileSystem.readAsStringAsync(uri);
+      if (!isMisdecoded(text)) return text;
+      return decodeCp1252(await FileSystem.readAsStringAsync(uri, { encoding: 'base64' }));
+    };
+    const fileReadPromise = Platform.OS === 'web' ? fetch(uri).then(r => r.text()) : readNative();
 
     const timeoutPromise = new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error('File read timeout after 15 seconds')), timeoutMs)
@@ -292,11 +304,14 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     cancelRequestedRef.current = false;
     deadlineRef.current = Date.now() + IMPORT_TIMEOUT_MS;
 
+    let games: ReturnType<typeof PGNService.parseMultipleGames> = [];
+    let skipped = 0;
+
     try {
       console.log('Starting PGN import, target:', target);
       console.log('PGN text length:', text.length);
 
-      const games = PGNService.parseMultipleGames(text);
+      ({ games, skipped } = PGNService.parsePgn(text));
       console.log('Parsed games:', games.length);
 
       setProgress({ current: 0, total: games.length, phase: `Processing ${games.length} games...` });
@@ -600,6 +615,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       cancelRequestedRef.current = false;
       deadlineRef.current = 0;
     }
+    reportUnreadable(skipped, games.filter(g => g.truncated).length);
     return true;
   };
 

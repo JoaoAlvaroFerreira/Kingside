@@ -3,6 +3,7 @@
  */
 
 import { parse } from '@mliebelt/pgn-parser';
+import { Chess } from 'chess.js';
 import { UserGame } from '@types';
 import { MoveTree, MoveNode } from '@utils/MoveTree';
 import { CAL_COLORS } from '@/types/annotation.types';
@@ -11,6 +12,39 @@ interface ParsedGame {
   headers: Record<string, string>;
   moves: any[];
   gameComment?: string;
+  /** Set when an illegal move cut the main line short while building the tree. */
+  truncated?: boolean;
+}
+
+export interface ParsedPgn {
+  games: ParsedGame[];
+  skipped: number;
+}
+
+const NULL_MOVES = new Set(['--', 'Z0']);
+
+/** The parser rejects a whole game over any one of these publisher habits. */
+function normalizeMovetext(pgn: string): string {
+  return pgn
+    .split('\n')
+    .filter(line => !line.startsWith('%'))
+    .map(line => /^\s*\[\s*\w+\s+"/.test(line)
+      ? line.replace(/\\([[\]])/g, '$1')
+      : line
+        .replace(/\b0-0(-0)?(?![-\d])/g, (_, long) => (long ? 'O-O-O' : 'O-O'))
+        .replace(/(O-O(?:-O)?)N\b/g, '$1')
+        .replace(/(\$\d+)(?:N\b|[+=-]+)/g, '$1'))
+    .join('\n');
+}
+
+function hasUsableStart(game: ParsedGame): boolean {
+  if (!game.headers.FEN) return true;
+  try {
+    new Chess(game.headers.FEN);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -110,8 +144,13 @@ export class PGNService {
    * Resilient: parses each game individually, skipping unparseable ones.
    */
   static parseMultipleGames(pgnString: string): ParsedGame[] {
+    return this.parsePgn(pgnString).games;
+  }
+
+  /** As parseMultipleGames, also saying how many games could not be read. */
+  static parsePgn(pgnString: string): ParsedPgn {
     // Clean input: strip BOM and trim
-    let cleanPgn = pgnString.replace(/^\uFEFF/, '').trim();
+    let cleanPgn = normalizeMovetext(pgnString.replace(/^\uFEFF/, '')).trim();
 
     // Sanitize Chessable-specific tokens
     cleanPgn = this.sanitizeChessablePgn(cleanPgn);
@@ -129,14 +168,14 @@ export class PGNService {
 
     for (const gameText of gameTexts) {
       const parsed = this.parseSingleGameText(gameText);
-      if (parsed) results.push(parsed);
+      if (parsed && hasUsableStart(parsed)) results.push(parsed);
     }
 
     if (results.length === 0) {
       throw new Error('No valid games found in PGN');
     }
 
-    return results;
+    return { games: results, skipped: gameTexts.length - results.length };
   }
 
   /**
@@ -255,7 +294,7 @@ export class PGNService {
     }
 
     // Process the moves with variations
-    this.buildMoveTree(parsed.moves, moveTree);
+    this.addParsedMoves(parsed, parsed.moves, moveTree, true);
 
     // Reset to start position
     moveTree.goToStart();
@@ -268,73 +307,51 @@ export class PGNService {
   }
 
   /**
-   * Recursively build MoveTree from parsed moves (including variations)
+   * Add a parsed move sequence at the tree's current position. A sequence stops at the
+   * first move that cannot be played: anything after it belongs to a different position.
    */
-  private static buildMoveTree(movesArray: any[], moveTree: MoveTree, _startFromCurrent: boolean = false): void {
-    if (!movesArray || movesArray.length === 0) return;
+  private static addParsedMoves(
+    parsed: ParsedGame,
+    moves: any[],
+    moveTree: MoveTree,
+    withVariations: boolean,
+    isMainLine = true,
+  ): void {
+    for (const move of moves ?? []) {
+      const san = typeof move?.notation === 'string' ? move.notation : move?.notation?.notation;
+      if (!san) continue;
 
-    // Track where we started for this sequence
-    const _startingNode = moveTree.getCurrentNode();
+      const before = moveTree.getCurrentNode();
+      const played = !NULL_MOVES.has(san) && moveTree.addMove(san);
+      const node = played ? moveTree.getCurrentNode() : null;
+      if (node) this.annotate(node, move);
+      // Broken sidelines are usually prose; only a cut main line loses training material
+      else if (isMainLine && !NULL_MOVES.has(san)) parsed.truncated = true;
 
-    const processMoveSequence = (move: any) => {
-      if (!move) return;
-
-      // Extract and add the move
-      if (move.notation) {
-        const san = typeof move.notation === 'string'
-          ? move.notation
-          : move.notation.notation;
-
-        if (san) {
-          moveTree.addMove(san);
-
-          const currentNode = moveTree.getCurrentNode();
-          if (currentNode) {
-            if (move.commentAfter) {
-              const trimmed = move.commentAfter.trim();
-              currentNode.comment = trimmed || undefined;
-            }
-            if (move.commentDiag) {
-              this.parseCommentDiag(currentNode, move.commentDiag);
-            }
-            if (move.nag) {
-              currentNode.nags = Array.isArray(move.nag)
-                ? move.nag.map((n: string) => parseInt(String(n).replace('$', ''), 10))
-                : [parseInt(String(move.nag).replace('$', ''), 10)];
-            }
-          }
-        }
-      }
-
-      // Process variations (RAVs) at this point
-      if (move.variations && Array.isArray(move.variations)) {
+      // Variations replace this move, so they are sound even when the move itself is not
+      if (withVariations && move.variations?.length) {
         for (const variation of move.variations) {
-          // Save current position
-          const currentNode = moveTree.getCurrentNode();
-
-          // Go back to the position before this move to add variation
-          if (currentNode?.parent) {
-            moveTree.navigateToNode(currentNode.parent.id);
-          }
-
-          // Process the variation
-          this.buildMoveTree(variation, moveTree, true);
-
-          // Return to the main line position
-          if (currentNode) {
-            moveTree.navigateToNode(currentNode.id);
-          }
+          moveTree.navigateToNode(before?.id ?? null);
+          this.addParsedMoves(parsed, variation, moveTree, true, false);
         }
+        moveTree.navigateToNode((node ?? before)?.id ?? null);
       }
 
-      // Continue to next move in main line
-      if (move.next) {
-        processMoveSequence(move.next);
-      }
-    };
+      if (!played) return;
+    }
+  }
 
-    // Process all moves in the array
-    movesArray.forEach(move => processMoveSequence(move));
+  private static annotate(node: MoveNode, move: any): void {
+    if (move.commentAfter) {
+      node.comment = move.commentAfter.trim() || undefined;
+    }
+    if (move.commentDiag) {
+      this.parseCommentDiag(node, move.commentDiag);
+    }
+    if (move.nag) {
+      const nags = Array.isArray(move.nag) ? move.nag : [move.nag];
+      node.nags = nags.map((n: string) => parseInt(String(n).replace('$', ''), 10));
+    }
   }
 
   /**
@@ -454,11 +471,10 @@ export class PGNService {
 
   /**
    * Merge a parsed game's moves (with annotations) into an existing MoveTree.
-   * Uses buildMoveTree internally so comments, eval, and clock are preserved.
    * Resets the tree to start position after merging.
    */
   static mergeGameIntoTree(parsed: ParsedGame, moveTree: MoveTree): void {
-    this.buildMoveTree(parsed.moves, moveTree);
+    this.addParsedMoves(parsed, parsed.moves, moveTree, true);
     moveTree.goToStart();
   }
 
@@ -467,37 +483,7 @@ export class PGNService {
    * Used for chessable direct mode to keep one chapter per group with only trainable lines.
    */
   static mergeMainlineIntoTree(parsed: ParsedGame, moveTree: MoveTree): void {
-    const processMainline = (move: any) => {
-      if (!move) return;
-      if (move.notation) {
-        const san = typeof move.notation === 'string'
-          ? move.notation
-          : move.notation.notation;
-        if (san) {
-          moveTree.addMove(san);
-          const currentNode = moveTree.getCurrentNode();
-          if (currentNode) {
-            if (move.commentAfter) {
-              const trimmed = move.commentAfter.trim();
-              currentNode.comment = trimmed || undefined;
-            }
-            if (move.commentDiag) {
-              this.parseCommentDiag(currentNode, move.commentDiag);
-            }
-            if (move.nag) {
-              currentNode.nags = Array.isArray(move.nag)
-                ? move.nag.map((n: string) => parseInt(String(n).replace('$', ''), 10))
-                : [parseInt(String(move.nag).replace('$', ''), 10)];
-            }
-          }
-        }
-      }
-      if (move.next) processMainline(move.next);
-    };
-
-    if (Array.isArray(parsed.moves)) {
-      parsed.moves.forEach(move => processMainline(move));
-    }
+    this.addParsedMoves(parsed, parsed.moves, moveTree, false);
     moveTree.goToStart();
   }
 
