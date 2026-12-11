@@ -12,7 +12,7 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 
 ## Before launch
 - [ ] About screen: licences and credits (cburnett pieces are CC BY-SA)
-- [ ] Hide `.kbook` and Chessable import (see `CLAUDE.md`)
+- [ ] Hide `.kbook` import (see `CLAUDE.md`)
 - [ ] First-run experience (sample repertoire or guided import)
 - [ ] Lichess "restricted resource" error (`issues.txt`; need exact wording)
 - [ ] Verify on device: Stockfish, move-history arrows, startup time

@@ -7,23 +7,22 @@ which the Stockfish wrapper was written for. A further upgrade will be needed la
 
 Branch: `release` (merged into `master` for v1.0.0-beta.11)
 
-## Where we left off (2026-12-10)
+## Where we left off (2026-12-11)
 
-`master` includes this upgrade from v1.0.0-beta.11 on (merged for phone testing); the branch
-stays for further release work.
+**The priority is now the public release.** Work on `release`; it was level with `master` at
+v1.0.0-beta.12, which has this upgrade and the new PGN import.
 
-**Start here:** the 16 KB-page emulator and the physical phone — "Next session" below.
+**Start here:** "Next session" below.
 
 - Release build works. The APK targets API 36, 64-bit libraries are 16 KB aligned, signed with the release key.
-- Emulator checks (API 36.1, 4 KB pages, x86_64 debug) pass: engine output, drill, chapter picker,
-  Back, PGN import, `.kbook` import, backup and restore, game review.
-- `master` unchanged. `issues.txt` is untracked.
+- Emulator checks of the upgrade (API 36.1, 4 KB pages, x86_64 debug) pass.
+- The release APKs of beta.11 and beta.12 have not been run by anyone yet.
 
 Known issues, none caused by the upgrade, none fixed:
 
 - Phone landscape: on Analysis Board the game lists cover the board and move arrows (the wide layout
   reserves a fixed 180 dp). Game Review is cramped but scrolls. Worth fixing before a public release.
-- The import screen header reads `ImportPGN`; the "Both colors" label runs off the right edge.
+- The import screen header reads `ImportPGN`.
 - A restore can log one "Query failed for book" warning: a book query is still in flight while the
   connections close. It recovers on the next search.
 
@@ -56,13 +55,24 @@ Release signing, ABI filters, `StockfishChessEngine_*SdkVersion` overrides (set 
 
 ## Next session
 
-1. Engine: confirm stop and restart
-2. Run on a 16 KB-page emulator image (needs downloading)
-3. Phone: **export a database backup first**, then install the release APK; check startup time with
-   the large repertoire
-4. Update the rest of `CLAUDE.md` if behaviour differs, then merge `release` into `master`
+Finish verifying what is shipped:
 
-Other Play Store work is listed in `PLAYSTORE_TODO.md`.
+1. Phone feedback on beta.12: **export a database backup first**; check startup time with a large
+   repertoire, a drill on newly imported lines, and how long import and save take
+2. Engine: confirm stop and restart; run on a 16 KB-page emulator image (needs downloading)
+
+Then the blockers in `PLAYSTORE_TODO.md`, in this order:
+
+3. **Decide licensing** (Stockfish is GPLv3, `LICENSE` is MIT). The user's call, ask first
+4. Remove the unused permissions; build an AAB and check its size
+5. About screen with licences and credits (cburnett pieces, Stockfish; the opening names are CC0)
+6. Hide `.kbook` import; phone-landscape layout; first-run experience
+7. Privacy policy, Data safety form, content rating, store listing
+
+Import work left over, not release blockers: a separate model games tab, a "train this
+alternative too" switch, indexing only changed chapters when adding to a repertoire (~80 s
+on the emulator for a large one), and positions that cannot be joined to their opening
+(extra "(position N)" chapters). The import header still reads `ImportPGN`.
 
 ## Risks / open points
 
