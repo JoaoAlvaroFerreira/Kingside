@@ -80,6 +80,10 @@ interface ChessWorkspaceProps {
   // Hard cap on board size (px). Used when ChessWorkspace is placed inside a
   // constrained container whose width is smaller than what useWindowDimensions reports.
   maxBoardSize?: number;
+
+  // Content for a column beside the board, under the engine lines. Forces the side-by-side
+  // arrangement: for screens too short to stack anything below the board.
+  sidePanel?: React.ReactNode;
 }
 
 export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
@@ -111,6 +115,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   currentMoveIndexOverride,
   verticalOffset = 0,
   maxBoardSize,
+  sidePanel,
 }) => {
   const { width, height } = useWindowDimensions();
   const screenSettings = useStore(s => s.screenSettings);
@@ -134,7 +139,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   const hasPrecomputedEval = currentEval !== undefined;
   const evalBarVisible = engineEnabled || hasPrecomputedEval;
 
-  const isWideScreen = width > 700 && width > height;
+  const isWideScreen = Boolean(sidePanel) || (width > 700 && width > height);
 
   // Board fills available width, capped by height so it stays on screen.
   // The eval bar occupies 10px + 3px gap to the left of the board.
@@ -151,7 +156,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   // whole column at large board sizes and a long comment pushes the history's nav arrows off
   // screen. Narrow mode stacks into a flexible tab area, so it absorbs the comment on its own.
   const COMMENT_BOX_RESERVED = COMMENT_BOX_MAX_HEIGHT + 4; // maxHeight + marginTop
-  const commentReserved = isWideScreen && currentComment ? COMMENT_BOX_RESERVED : 0;
+  const commentReserved = isWideScreen && !sidePanel && currentComment ? COMMENT_BOX_RESERVED : 0;
 
   const availableForBoard = isWideScreen
     ? Math.min(width * 0.5 - evalBarReserved - boardBorder, height - 80 - verticalOffset - commentReserved)
@@ -204,6 +209,22 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
 
   // MoveHistory renders only when visible AND has required props
   const isMoveHistoryRendered = Boolean(moveHistoryVisible && moveTree && onNavigate);
+
+  const commentBox = Boolean(currentComment) && (
+    <View style={[
+      styles.commentBox,
+      isWideScreen ? styles.commentBoxWide : styles.commentBoxNarrow,
+    ]}>
+      <ScrollView
+        style={[styles.commentScroll, Boolean(sidePanel) && styles.commentScrollCompact]}
+        contentContainerStyle={{ paddingBottom: 8 }}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={true}
+      >
+        <Text style={styles.commentText}>{currentComment}</Text>
+      </ScrollView>
+    </View>
+  );
 
   return (
     // Wide: flex:1 to fill parent. Narrow: no flex so it sizes to content (works in ScrollViews).
@@ -268,6 +289,8 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
                 />
               </View>
             )}
+            {sidePanel && commentBox}
+            {sidePanel}
           </View>
         )}
 
@@ -308,22 +331,8 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
         </TouchableOpacity>
       )}
 
-      {/* Comment — spans full width in both modes */}
-      {currentComment && (
-        <View style={[
-          styles.commentBox,
-          isWideScreen ? styles.commentBoxWide : styles.commentBoxNarrow,
-        ]}>
-          <ScrollView
-            style={styles.commentScroll}
-            contentContainerStyle={{ paddingBottom: 8 }}
-            nestedScrollEnabled
-            showsVerticalScrollIndicator={true}
-          >
-            <Text style={styles.commentText}>{currentComment}</Text>
-          </ScrollView>
-        </View>
-      )}
+      {/* Comment — spans full width, except beside a side panel */}
+      {!sidePanel && commentBox}
 
       <SettingsModal
         visible={settingsVisible}
@@ -381,6 +390,9 @@ const styles = StyleSheet.create({
   commentScroll: {
     maxHeight: COMMENT_BOX_MAX_HEIGHT,
     padding: 6,
+  },
+  commentScrollCompact: {
+    maxHeight: 56,
   },
   commentText: {
     color: '#e0e0e0',

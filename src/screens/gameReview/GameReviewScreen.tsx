@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '@store';
 import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace';
+import { useCompactLandscape } from '@hooks/useCompactLandscape';
 import { EvalGraph } from '@components/chess/EvalGraph';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame, MasterGame, MoveAnalysis } from '@types';
@@ -37,6 +38,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
   const advanceReviewMove = useStore(s => s.advanceReviewMove);
   const completeGameReview = useStore(s => s.completeGameReview);
   const { width } = useWindowDimensions();
+  const compact = useCompactLandscape();
   const [completing, setCompleting] = useState(false);
   const [activeTab, setActiveTab] = useState<ReviewTab>('keyMoves');
 
@@ -207,6 +209,44 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
     </View>
   );
 
+  const movePanel = (
+    <View style={compact.isCompact ? styles.moveHistoryCompact : styles.moveHistoryPanel}>
+      <Text style={styles.panelTitle}>Moves</Text>
+      <ScrollView
+        style={compact.isCompact ? undefined : styles.moveList}
+        showsVerticalScrollIndicator={true}
+        nestedScrollEnabled
+      >
+        {currentReviewSession.moves.map((move, index) => {
+          const isCurrent = index === currentReviewSession.currentMoveIndex;
+          const moveColor = move.isKeyMove ? getKeyMoveColor(move.keyMoveReason) : '#fff';
+
+          return (
+            <TouchableOpacity
+              key={index}
+              style={[
+                styles.moveItem,
+                isCurrent && styles.moveItemCurrent,
+                move.isKeyMove && styles.moveItemKey,
+              ]}
+              onPress={() => handleMoveSelect(index)}
+            >
+              <Text style={[styles.moveNumber, { color: moveColor }]}>
+                {Math.floor(index / 2) + 1}{index % 2 === 0 ? '.' : '...'}
+              </Text>
+              <Text style={[styles.moveSan, { color: moveColor }]}>{move.san}</Text>
+              {move.isKeyMove && (
+                <View style={[styles.keyMoveBadge, { backgroundColor: moveColor }]}>
+                  <Text style={styles.keyMoveBadgeText}>!</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
@@ -240,9 +280,10 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
       <ScrollView
         style={styles.scrollContainer}
         contentContainerStyle={styles.scrollContent}
+        onLayout={compact.onLayout}
       >
         {/* Main Content */}
-        <View style={[styles.mainContent, isWideScreen && styles.mainContentWide]}>
+        <View style={[styles.mainContent, isWideScreen && !compact.isCompact && styles.mainContentWide]}>
           {/* Board with evaluation via ChessWorkspace */}
           <View style={styles.boardSection}>
             <ChessWorkspace
@@ -261,43 +302,12 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
                 } as KeyMoveMarker))}
               currentMoveIndexOverride={currentReviewSession.currentMoveIndex}
               orientationOverride={currentReviewSession.userColor}
+              maxBoardSize={compact.isCompact ? compact.maxBoardSize : undefined}
+              sidePanel={compact.isCompact ? movePanel : undefined}
             />
           </View>
 
-          {/* Move History (wide screen) */}
-          {isWideScreen && (
-            <View style={styles.moveHistoryPanel}>
-              <Text style={styles.panelTitle}>Moves</Text>
-              <ScrollView style={styles.moveList} showsVerticalScrollIndicator={true}>
-                {currentReviewSession.moves.map((move, index) => {
-                  const isCurrent = index === currentReviewSession.currentMoveIndex;
-                  const moveColor = move.isKeyMove ? getKeyMoveColor(move.keyMoveReason) : '#fff';
-
-                  return (
-                    <TouchableOpacity
-                      key={index}
-                      style={[
-                        styles.moveItem,
-                        isCurrent && styles.moveItemCurrent,
-                        move.isKeyMove && styles.moveItemKey,
-                      ]}
-                      onPress={() => handleMoveSelect(index)}
-                    >
-                      <Text style={[styles.moveNumber, { color: moveColor }]}>
-                        {Math.floor(index / 2) + 1}{index % 2 === 0 ? '.' : '...'}
-                      </Text>
-                      <Text style={[styles.moveSan, { color: moveColor }]}>{move.san}</Text>
-                      {move.isKeyMove && (
-                        <View style={[styles.keyMoveBadge, { backgroundColor: moveColor }]}>
-                          <Text style={styles.keyMoveBadgeText}>!</Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          )}
+          {isWideScreen && !compact.isCompact && movePanel}
         </View>
 
         {/* Navigation Controls */}
@@ -569,6 +579,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     marginBottom: 4,
+  },
+  moveHistoryCompact: {
+    flex: 1,
+    backgroundColor: '#2a2a2a',
+    borderRadius: 8,
+    padding: 8,
   },
   moveList: {
     maxHeight: 350,

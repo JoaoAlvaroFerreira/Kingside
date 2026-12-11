@@ -30,6 +30,7 @@ import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame, MasterGame, ScreenKey, HeroColor, normalizeFen } from '@types';
 import { useStore } from '@store';
 import { CandidateSource } from '@hooks/useCandidateMoves';
+import { useCompactLandscape } from '@hooks/useCompactLandscape';
 
 const WIDE_GAME_LIST_HEIGHT = 180;
 const EMPTY_MATCHES: ChapterFenMatch[] = [];
@@ -124,6 +125,7 @@ export function ChessAnalysisLayout({
   const screenSettings = useStore(s => s.screenSettings);
   const repertoires = useStore(s => s.repertoires);
   const isWide = width > 700 && width > height;
+  const compact = useCompactLandscape();
 
   const [activeTab, setActiveTab] = useState<AnalysisTab>('moves');
   const [settingsVisible, setSettingsVisible] = useState(false);
@@ -210,75 +212,8 @@ export function ChessAnalysisLayout({
     : effectiveActiveTab === 'masterGames' ? 'master'
     : 'none';
 
-  // ── Wide layout: board + inline MoveHistory, game lists below ──
-  if (isWide) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.wideRow}>
-          {wideLeftPanel}
-          <View style={styles.wideMain}>
-            <ChessWorkspace
-              {...workspaceProps}
-              showMoveHistory={true}
-              showSettingsGear={true}
-              verticalOffset={WIDE_GAME_LIST_HEIGHT}
-            />
-            <View style={styles.wideBottomSection}>
-              {visibleTabs.yourGames && (
-                <View style={styles.gameListHalf}>
-                  <GameList
-                    title="Your Games"
-                    games={userGames}
-                    hasMore={userHasMore}
-                    onSelect={onSelectGame}
-                    defaultCollapsed={false}
-                    loading={loadingGames}
-                  />
-                </View>
-              )}
-              {visibleTabs.masterGames && (
-                <View style={styles.gameListHalf}>
-                  <GameList
-                    title="Master Games"
-                    games={masterGames}
-                    hasMore={masterHasMore}
-                    total={masterTotal}
-                    onSelect={onSelectGame}
-                    defaultCollapsed={false}
-                    loading={loadingGames}
-                  />
-                </View>
-              )}
-              {visibleTabs.findPosition && (
-                <View style={styles.gameListHalf}>
-                  <RepertoireMatchList
-                    matches={repertoireMatches}
-                    onSelect={onSelectRepertoireMatch}
-                    defaultCollapsed={false}
-                  />
-                </View>
-              )}
-            </View>
-          </View>
-        </View>
-      </View>
-    );
-  }
-
-  // ── Narrow / portrait layout: tabbed ──
-  return (
-    <View style={styles.container}>
-      {narrowHeader}
-
-      <ChessWorkspace
-        {...workspaceProps}
-        showMoveHistory={false}
-        showSettingsGear={false}
-        candidateSource={candidateSource}
-        opponentBookId={opponentBookId}
-        opponentColor={opponentColor}
-      />
-
+  const tabbedSection = (
+    <>
       {/* Tab Bar */}
       <View style={styles.tabBar}>
         {TABS.map(tab => (
@@ -399,13 +334,111 @@ export function ChessAnalysisLayout({
           </View>
         )}
       </View>
+    </>
+  );
 
-      <SettingsModal
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-        screenKey={screenKey}
-        currentSettings={screenSettings[screenKey]}
-      />
+  const boardProps = {
+    ...workspaceProps,
+    showMoveHistory: false,
+    showSettingsGear: false,
+    candidateSource,
+    opponentBookId,
+    opponentColor,
+  };
+
+  const settingsModal = (
+    <SettingsModal
+      visible={settingsVisible}
+      onClose={() => setSettingsVisible(false)}
+      screenKey={screenKey}
+      currentSettings={screenSettings[screenKey]}
+    />
+  );
+
+  // ── Short landscape (a phone on its side): board left, tabs beside it ──
+  if (compact.isCompact) {
+    return (
+      <View style={styles.container} onLayout={compact.onLayout}>
+        <View style={styles.wideRow}>
+          {wideLeftPanel}
+          <View style={styles.wideMain}>
+            <ChessWorkspace
+              {...boardProps}
+              maxBoardSize={compact.maxBoardSize}
+              sidePanel={<View style={styles.sidePanel}>{tabbedSection}</View>}
+            />
+          </View>
+        </View>
+        {settingsModal}
+      </View>
+    );
+  }
+
+  // ── Wide layout: board + inline MoveHistory, game lists below ──
+  if (isWide) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.wideRow}>
+          {wideLeftPanel}
+          <View style={styles.wideMain}>
+            <ChessWorkspace
+              {...workspaceProps}
+              showMoveHistory={true}
+              showSettingsGear={true}
+              verticalOffset={WIDE_GAME_LIST_HEIGHT}
+            />
+            <View style={styles.wideBottomSection}>
+              {visibleTabs.yourGames && (
+                <View style={styles.gameListHalf}>
+                  <GameList
+                    title="Your Games"
+                    games={userGames}
+                    hasMore={userHasMore}
+                    onSelect={onSelectGame}
+                    defaultCollapsed={false}
+                    loading={loadingGames}
+                  />
+                </View>
+              )}
+              {visibleTabs.masterGames && (
+                <View style={styles.gameListHalf}>
+                  <GameList
+                    title="Master Games"
+                    games={masterGames}
+                    hasMore={masterHasMore}
+                    total={masterTotal}
+                    onSelect={onSelectGame}
+                    defaultCollapsed={false}
+                    loading={loadingGames}
+                  />
+                </View>
+              )}
+              {visibleTabs.findPosition && (
+                <View style={styles.gameListHalf}>
+                  <RepertoireMatchList
+                    matches={repertoireMatches}
+                    onSelect={onSelectRepertoireMatch}
+                    defaultCollapsed={false}
+                  />
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // ── Narrow / portrait layout: tabbed ──
+  return (
+    <View style={styles.container}>
+      {narrowHeader}
+
+      <ChessWorkspace {...boardProps} />
+
+      {tabbedSection}
+
+      {settingsModal}
     </View>
   );
 }
@@ -436,7 +469,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  // ── Tabbed layout (narrow / portrait) ──
+  // ── Tabbed layout (narrow / portrait, and beside the board when compact) ──
+  sidePanel: {
+    flex: 1,
+  },
   tabBar: {
     flexDirection: 'row',
     marginHorizontal: 8,
