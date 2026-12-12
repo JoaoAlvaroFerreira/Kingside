@@ -20,7 +20,7 @@ export default function DrawerContent(props: any) {
         <DrawerItemList {...props} />
         <View style={styles.footer}>
           <Text style={styles.version}>v{APP_VERSION}</Text>
-          <Text style={styles.credit}>Pieces: cburnett by Colin M.L. Burnett, CC BY-SA 3.0</Text>
+          <Text style={styles.credit}>Pieces: cburnett by Colin M.L. Burnett, GPLv2+</Text>
         </View>
       </DrawerContentScrollView>
     </SafeAreaView>

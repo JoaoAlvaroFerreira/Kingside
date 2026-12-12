@@ -7,7 +7,7 @@
  * square until the request resolved (the "blink" on every move) and an
  * unusable board with no network.
  *
- * Artwork: "cburnett" by Colin M.L. Burnett, CC BY-SA 3.0.
+ * Artwork: "cburnett" by Colin M.L. Burnett, GPLv2+ (as distributed by lichess-org/lila).
  * https://en.wikipedia.org/wiki/User:Cburnett/GFDL_images/Chess
  */
 

@@ -4,7 +4,7 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 
 ## Blockers
 - [x] Target API 36 and 16 KB pages — see `SDK_UPGRADE_PLAN.md`
-- [ ] Licensing: Stockfish is GPLv3, `LICENSE` is MIT. Decide before designing the cloud system
+- [x] Licensing: GPLv3-or-later (LICENSE, package.json, About). cburnett pieces are the Lichess GPLv2+ files, so compatible
 - [x] Build an App Bundle (AAB), check download size (`gradlew bundleRelease`; about 80 MB on arm64)
 - [ ] Enrol in Play App Signing
 - [x] Remove `SYSTEM_ALERT_WINDOW` (main manifest) and `READ`/`WRITE_EXTERNAL_STORAGE`

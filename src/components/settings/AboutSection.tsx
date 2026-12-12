@@ -2,7 +2,14 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import Constants from 'expo-constants';
 
+const SOURCE_URL = 'https://github.com/JoaoAlvaroFerreira/Kingside';
+
 const CREDITS = [
+  {
+    name: 'Kingside source code',
+    licence: 'GNU General Public License v3 or later',
+    url: SOURCE_URL,
+  },
   {
     name: 'Stockfish chess engine',
     licence: 'GNU General Public License v3',
@@ -10,8 +17,8 @@ const CREDITS = [
   },
   {
     name: 'cburnett chess pieces, by Colin M.L. Burnett',
-    licence: 'CC BY-SA 3.0',
-    url: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    licence: 'GPL v2 or later',
+    url: 'https://github.com/lichess-org/lila/tree/master/public/piece/cburnett',
   },
   {
     name: 'Opening names from lichess-org/chess-openings',

@@ -1,0 +1,18 @@
+[x] Alternative training UI is going out of bounds with 3 digit lines
+    -> header row could not shrink; headerLeft now flexShrink:1 + numberOfLines, buttons flexShrink:0
+[x] "prepare against" Delete is out of bounds
+    -> four actions in one non-wrapping row; cardActions now flexWrap
+[ ] Fetching from lichess after first prepare searches the last 7 months and then gives error with restricted resource, there are a few timeouts with lichess API
+    -> fetch had no timeout at all, so a stalled month hung the build: httpGet now aborts and
+       retries after 120s, and a non-ok response carries the server's own message.
+       STILL OPEN: nothing in the app prints "restricted resource" - need the exact wording.
+[x] Can't delete imported kbook, now have duplicate games after importing book twice.
+    -> delete was never broken - it lives in Settings > Opening Books.
+       duplicates fixed: importing a book already installed is now refused (same source file,
+       player, game count, depth and byte size).
+[x] Re-add the textbox option on the import game screen
+    -> paste-PGN box + "Import Pasted PGN" restored below Select PGN File, all import targets
+[x] Found the width-first issue, it's going deep into a line before showing all side options.
+    -> two causes: the active batch was the head of a depth-first pool (so 100 lines of the
+       first reply), and the cursor scanned forward by array position instead of taking the
+       least-drilled line, which skipped moves outright. Both fixed, both pinned by tests.

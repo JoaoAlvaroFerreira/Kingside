@@ -47,3 +47,6 @@ lichess-api.json
 
 # Large PGN corpora — sample/test data, not source
 example_pgns/naroditsky.pgn
+
+# Copyrighted sample files, never committed
+Phone PGNs/

@@ -1,29 +1,74 @@
 # Accounts and subscriptions: design
 
-Status: **proposal, 2026-12-11.** Nothing is built. Decisions taken with the maintainer:
+Status: **proposal, revised 2026-12-12.** Nothing is built. Decisions taken with the maintainer:
 
-- **Licence:** the app is open-sourced under GPLv3 (Stockfish forces the choice). Paid tiers sell a *service*, not code.
-- **What tiers gate:** cloud sync and online features. Never the offline app.
+- **Licence:** GPLv3-or-later (done: `LICENSE`, About). Stockfish forces the choice; cburnett pieces are the Lichess GPLv2+ files, so they are compatible. **The repo will be public.**
+- **What tiers gate:** online features (sync, backup) *and* some offline features and limits. The offline gates are a convenience for non-technical users, not protection: anyone can rebuild the app without them.
 - **Backend:** managed (Supabase), no server of our own to run.
+- **Sign-in:** Google first, email code as fallback. No Facebook (Meta app review and business verification for little gain).
 
 ## Principles
 
 1. **Offline-first stays true.** The app is fully usable with no account. Nobody hits a login wall on first launch. The local SQLite file remains the source of truth; the server holds a replica.
-2. **The paywall is a server.** With GPLv3 source, any client-side lock can be removed by a rebuild. So a tier may only unlock things that need *our* servers: storage, sync, hosted queries. Client checks exist only to show or hide UI.
+2. **Two kinds of gate, honestly labelled.** *Server gates* (sync, backup) are real: they need our servers and are re-checked there. *Local gates* (limits, advanced drill modes) are soft: with the source public, a rebuild removes them. We accept that; most users will not rebuild, and those who do were not going to pay.
+   Local gates never touch the user's own data: a lapsed subscriber keeps, can open and can export everything they made. A limit stops *adding*, never *reading*.
 3. **Least data.** We hold chess data and an email. No analytics SDK, no ad ID. This keeps the Play Data safety form and privacy policy short.
 4. **Buy through Google Play.** Digital subscriptions sold in an Android app must use Play Billing; we cannot take cards ourselves.
 
-## Tiers (proposal, names and prices open)
+## Tiers (names fixed, prices open)
 
-| | Free | Plus | Pro |
-|---|---|---|---|
-| Everything offline today (repertoires, training, review, engine, import, local backup) | yes | yes | yes |
-| Account | optional | required | required |
-| Cloud backup and sync across devices (repertoires, training progress, settings) | – | yes | yes |
-| Lichess opening explorer and tablebase through our proxy (cached, rate-limited) | – | – | yes |
-| Hosted opponent books: build from an account on our server, so the phone does not do the 2 minutes of work | – | – | yes |
+| | Free | Pro | Premium | VIP |
+|---|---|---|---|---|
+| Repertoires | 2 per colour | unlimited | unlimited | unlimited |
+| Find Position | until the 5th ply | full | full | full |
+| Drill guidance `semi-learn`, order `width-first` | – | yes | yes | yes |
+| Alternatives (mid-drill detour) | – | yes | yes | yes |
+| Opening books (import, Build From Account) | – | yes | yes | yes |
+| Ads | yes | – | – | – |
+| Cloud backup and sync across devices | – | – | yes | yes |
+| Prepare Against | – | – | yes | yes |
+| Account | optional | required | required | required |
 
-Two paid tiers is a guess. If only sync is worth paying for, ship **Free and Plus** and add Pro when an online feature exists. Building an empty tier is YAGNI.
+- **Pro** is deliberately very cheap: it removes limits and ads. **Premium** is Pro plus everything that costs us server money or is the headline feature. Premium therefore includes Pro's entitlements.
+- **VIP** is a row in `entitlements` with `source = 'manual'` and the Premium tier, written by the maintainer in the Supabase dashboard. No code path of its own, no payment, no expiry unless set.
+- Everything not listed stays free and unlimited: import, the board, the engine, game review, drilling in the other modes, local backup/restore.
+- **Find Position limit (decided):** the tab works for positions reached in 4 plies or fewer and locks from the 5th ply on (1. e4 e5 2. Nf3 Nc6 3. Bb5 is locked). The tab then shows the upgrade prompt. Stateless, no counter.
+- **Pro needs an account (decided)**, so there is a single entitlement path: sign in, RevenueCat links the Play subscription to the user, the `entitlements` row says what they get. Subscriptions only, no one-time purchase.
+- **At the Free cap** a third repertoire shows the paywall. No replace-one flow.
+- **Prices:** Pro about 30 EUR a year (decided in principle); Premium not set, see Costs.
+- Implementation: one `canUse(feature)` function and a `useEntitlement` hook, with the feature list and limits as data in one file, so changing what a tier gets is a one-line edit. Limits are checked where something is *created* (add repertoire, start drill), never on read.
+
+### Ads (deferred; decide after the tiers work)
+
+Banners earn little. A video or interstitial shown *between* sessions earns more per view, and the training flow has a natural gap: before a session starts, or after it ends, never mid-line. Rewarded video ("watch to unlock one extra repertoire for a day") earns best per view and annoys least, because it is opt-in.
+
+Costs to weigh before building:
+- **GPL and the ad SDK.** AdMob's SDK is proprietary and would sit in the same app as GPL Stockfish. Many GPL apps do ship ads, but the combination is legally contested and F-Droid refuses it. Needs a decision, ideally legal advice, before any ad SDK is added.
+- **Consent and data.** An EU user base (the maintainer is in Portugal) needs Google's consent form, the `AD_ID` permission, and a longer Data safety form. This undoes principle 3.
+- **Scale.** Ad income is per active user per day. A niche chess-training app may earn little; a cheap Pro subscription may out-earn it. Measure with real numbers from the closed test before committing.
+
+Recommendation: launch Free/Pro/Premium with **no ads**, and add one ad format later only if the numbers justify the SDK.
+
+## Costs (estimates, verify current terms before launch)
+
+Fixed costs, per year: Play developer account 25 USD once. A domain for the privacy-policy page, account-deletion page and sign-in email sender, about 10-15 EUR (GitHub Pages hosts the pages free). Google OAuth, RevenueCat (free below roughly 2,500 USD/month tracked revenue) and Supabase's free tier cost nothing.
+
+**Supabase Pro (about 25 USD a month, roughly 275 EUR a year) is the cost to plan around.** The free tier pauses a project after about a week without activity, which is unacceptable once people pay for sync. So: stay on free while only you and VIP friends use it, and upgrade the day the first Premium subscriber is expected.
+
+Net per subscription: price includes VAT (Portugal 23%, Play collects and remits it as merchant of record), then Play takes about 15%.
+
+| Price / year | after 23% VAT | after Play 15% |
+|---|---|---|
+| Pro 30 EUR | 24.4 | **about 20.7** |
+| Premium 45 EUR | 36.6 | **about 31.1** |
+| Premium 60 EUR | 48.8 | **about 41.5** |
+
+Break-even, counting income tax separately:
+- Year one with no Premium users: about 40 EUR (account plus domain) = **2 Pro subscribers**.
+- Once Supabase Pro is needed (about 275 EUR plus 40): **about 10 Premium subscribers at 45 EUR, or 8 at 60 EUR**, or a mix with Pro.
+- Free users cost almost nothing: they never touch the server.
+
+Premium should be priced to cover Supabase, because it is the only tier that causes server cost. Pro is nearly pure margin. Not modelled: income tax and self-employment registration for selling an app; ask an accountant before the first payout.
 
 ## Architecture
 
@@ -83,28 +128,30 @@ Schema impact: a new SQLite schema version adds the three columns to the synced 
 
 ## GPLv3 consequences to settle (not legal advice)
 
-- Publish the full source, including the build scripts, and put the GPLv3 text in the repo and the app. `LICENSE` is currently MIT and must change. Stockfish's own licence and a source offer belong in Settings > About (credits already there; add the texts).
+- Done: `LICENSE` is GPLv3, About links the source repo. The repo must be public by the time the store build ships, and each released version needs a tag (the release script already tags).
 - Every contributor's code must be licensable under GPLv3. Today it is one author, which is the easy case.
-- **Check the asset licences.** cburnett pieces are **CC BY-SA 3.0**, which is *not* listed as compatible with GPLv3 (BY-SA 4.0 is, one way). Pieces shipped as separate image assets are usually treated as an aggregate rather than part of the program, but this is exactly what a lawyer, or the Lichess project's own handling of the same set, should confirm. Alternative: swap to a CC0/GPL-compatible set.
+- **Asset licences:** resolved. The cburnett SVGs are the Lichess files, distributed as GPLv2+. Fallback if that ever changes: Lichess's `chessnut` set (Apache 2.0).
+- **A third-party ad SDK is the open licensing question** (see Ads).
 - A GPL app can charge money and sell subscriptions. Anyone may rebuild the client; they still cannot use our servers without an entitlement. That is the model working as intended.
 - Our **server** code (edge functions) is not distributed to users, so GPL does not force publishing it, but nothing in it needs to be secret, and publishing it reassures sync users.
 
 ## Build order
 
-1. **Licence and repo:** switch to GPLv3, add texts, resolve the piece-set question. Needed before any paid launch, independent of auth.
-2. **Supabase project + schema + RLS**, with tests that user A cannot read user B's rows.
-3. **AuthService + Settings > Account** screen (sign in, sign out, delete account). App still works with no account.
-4. **Sync v1:** `line_stats` and settings first (small, exercises the merge rule), then repertoires.
-5. **Billing:** Play Console subscription products, RevenueCat, webhook function, `EntitlementService`, paywall screen shown only where a gated feature is tapped.
-6. **Pro features** (explorer proxy, hosted book building), only once someone wants them.
+1. **Licence and repo:** GPLv3 done; make the repo public.
+2. **Tier gating, local only:** `canUse`/`useEntitlement` with the tier hard-wired from a debug setting, limits and locks in place. Testable with no server at all, and the gating UI (paywall prompt where a locked thing is tapped) gets designed before billing exists.
+3. **Supabase project + schema + RLS**, with tests that user A cannot read user B's rows.
+4. **AuthService + Settings > Account** (Google, email code, sign out, delete account).
+5. **Sync v1:** `line_stats` and settings first (small, exercises the merge rule), then repertoires. Premium only.
+6. **Billing:** Play Console products for Pro and Premium, RevenueCat, webhook function, real `EntitlementService`. VIP rows by hand.
 7. Privacy policy, Data safety, closed test.
+8. Ads, only if the numbers justify them.
 
-Steps 3 and 4 can ship in a beta behind a hidden toggle, as `.kbook` import did, so the sync model is tried on real devices before billing exists.
+Steps 4 and 5 can ship in a beta behind a hidden toggle, as `.kbook` import did, so sync is tried on real devices before billing exists.
 
 ## Open questions for the maintainer
 
-- Price points, trial length, and whether to offer an annual plan.
-- Is a Pro tier wanted in launch 1.0, or Free and Plus only?
+- Price points for Pro and Premium, trial length, annual plan. Needs the cost math: Play takes about 15% of subscription revenue, so a very cheap Pro nets little. Check current RevenueCat and Supabase terms before fixing numbers.
+- Final prices. Monthly and yearly billing are both wanted; Pro gets a one-month free trial (a Play offer on the base plan, one trial per Google account).
 - Should imported games ever sync (storage cost grows with every user)?
-- Who owns support for sync problems: is a "reset my cloud data" button enough?
-- Email sender identity and domain for sign-in codes (Supabase's default sender is rate-limited; a custom SMTP is needed for real use).
+- "Reset my cloud data" button as the only sync support tool?
+- Email sender identity and domain for sign-in codes (Supabase's default sender is rate-limited).
