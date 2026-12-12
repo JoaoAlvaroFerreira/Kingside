@@ -243,3 +243,42 @@ describe('book refresh', () => {
     expect(db.closeAsync).toHaveBeenCalled();
   });
 });
+
+describe('interrupted work', () => {
+  const month = (m: number) => ({ id: `2025-0${m}`, year: 2025, month: m });
+
+  it('resumes a build after its last whole month', async () => {
+    const db = fakeBook({ donePeriods: ['2025-03'] });
+    (db.getFirstAsync as jest.Mock).mockImplementation(async (s: string) => {
+      if (s.includes('last_game_id')) return { value: '40' };
+      return s.includes('COUNT(*)') ? { n: 500 } : null;
+    });
+    mockSQLite.openDatabaseAsync.mockResolvedValue(db);
+    mockSource.listPeriods.mockResolvedValue([month(2), month(3)]);
+    mockSource.fetchPeriod.mockResolvedValue(['1. e4 e5 *']);
+
+    const result = await BookBuilder.build(JSON.parse(SPEC), 'Test', noop, never, 'book_1.kbook');
+
+    // Game ids carry on; restarting at 1 collided with the games already stored.
+    const insert = db.runAsync.mock.calls.find(([s]) => s.includes('INSERT INTO book_games'));
+    expect(insert![1]![0]).toBe(41);
+    expect(result.games).toBe(41);
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM book_games WHERE id > ?', [40]);
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM staging WHERE game_id > ?', [40]);
+  });
+
+  it('merges the finished months when a refresh is paused', async () => {
+    const db = fakeBook();
+    mockSQLite.openDatabaseAsync.mockResolvedValue(db);
+    mockSource.listPeriods.mockResolvedValue([month(2), month(3)]);
+    mockSource.fetchPeriod
+      .mockResolvedValueOnce(['1. e4 e5 *'])
+      .mockRejectedValueOnce(new Error('paused'));
+
+    await expect(BookBuilder.refresh(record, noop, never)).rejects.toThrow('paused');
+
+    expect(db.sql.some(s => s.includes('ON CONFLICT (fen, move)'))).toBe(true);
+    expect(db.runAsync).toHaveBeenCalledWith(expect.any(String), ['game_count', '101']);
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM book_games WHERE id > ?', [101]);
+  });
+});

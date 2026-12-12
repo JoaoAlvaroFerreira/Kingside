@@ -167,6 +167,11 @@ class BookBuilderClass {
     let remaining = 0;
 
     try {
+      if (resumeFileName) {
+        gameId = await this.rollBackToLastMonth(db);
+        games = gameId;
+      }
+
       onProgress({ phase: 'Listing months…', periodsDone: 0, periodsTotal: 0, games, plies });
 
       // Every account's months, newest first. A build that runs out of budget must leave
@@ -225,7 +230,7 @@ class BookBuilderClass {
           }
         }
         await this.flushStaging(db, staging);
-        await this.markPeriodDone(db, account, period);
+        await this.markPeriodDone(db, account, period, gameId);
         await yieldToUi();
 
         if (Date.now() - started >= BUILD_BUDGET_MS && i < work.length - 1) {
@@ -357,51 +362,59 @@ class BookBuilderClass {
       `);
 
       const maxRow = await db.getFirstAsync('SELECT COALESCE(MAX(id), 0) AS id FROM book_games') as any;
-      let gameId = maxRow?.id ?? 0;
+      const startId: number = maxRow?.id ?? 0;
+      let committed = startId;
+      let gameId = startId;
       let games = 0;
       let plies = 0;
 
-      for (let i = 0; i < work.length; i++) {
-        const { account, period } = work[i];
-        if (signal.aborted) throw new FetchCancelled();
-        const label = spec.accounts.length > 1
-          ? `${account.username} ${period.id}`
-          : period.id;
-
-        onProgress({ phase: `Fetching ${label}…`, periodsDone: i, periodsTotal: work.length, games, plies });
-        const pgns = await getGameSource(account.source).fetchPeriod(spec, account, period, signal);
-
-        const staging: StagingRow[] = [];
-        for (const pgn of pgns) {
+      try {
+        for (let i = 0; i < work.length; i++) {
+          const { account, period } = work[i];
           if (signal.aborted) throw new FetchCancelled();
-          gameId += 1;
-          const outcome = this.ingestGame(pgn, names, gameId, staging);
-          plies += outcome.plies;
-          games += 1;
-          await this.insertGameRow(db, gameId, outcome);
-          if (staging.length >= FLUSH_THRESHOLD) {
-            await this.flushStaging(db, staging);
-            await yieldToUi();
-            onProgress({ phase: `Reading ${label}…`, periodsDone: i, periodsTotal: work.length, games, plies });
+          const label = spec.accounts.length > 1
+            ? `${account.username} ${period.id}`
+            : period.id;
+
+          onProgress({ phase: `Fetching ${label}…`, periodsDone: i, periodsTotal: work.length, games, plies });
+          const pgns = await getGameSource(account.source).fetchPeriod(spec, account, period, signal);
+
+          const staging: StagingRow[] = [];
+          for (const pgn of pgns) {
+            if (signal.aborted) throw new FetchCancelled();
+            gameId += 1;
+            const outcome = this.ingestGame(pgn, names, gameId, staging);
+            plies += outcome.plies;
+            games += 1;
+            await this.insertGameRow(db, gameId, outcome);
+            if (staging.length >= FLUSH_THRESHOLD) {
+              await this.flushStaging(db, staging);
+              await yieldToUi();
+              onProgress({ phase: `Reading ${label}…`, periodsDone: i, periodsTotal: work.length, games, plies });
+            }
+          }
+          await this.flushStaging(db, staging);
+          await this.markPeriodDone(db, account, period, gameId);
+          committed = gameId;
+          await yieldToUi();
+
+          if (Date.now() - started >= BUILD_BUDGET_MS && i < work.length - 1) {
+            remaining = work.length - 1 - i;
+            break;
           }
         }
-        await this.flushStaging(db, staging);
-        await this.markPeriodDone(db, account, period);
-        await yieldToUi();
-
-        if (Date.now() - started >= BUILD_BUDGET_MS && i < work.length - 1) {
-          remaining = work.length - 1 - i;
-          break;
+      } catch (error) {
+        // Finished months are never fetched again, so a pause has to merge their positions now
+        await this.mergeRefresh(db, meta, committed, committed - startId);
+        if (committed > startId) {
+          await db.closeAsync();
+          await BookService.reregisterBook(record);
         }
+        throw error;
       }
 
       onProgress({ phase: 'Merging positions…', periodsDone: work.length, periodsTotal: work.length, games, plies });
-      const newPositions = await this.mergeStaging(db, Number(meta.full_ply) || FULL_PLY);
-
-      await db.runAsync(
-        'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)',
-        ['game_count', String((Number(meta.game_count) || 0) + games)]
-      );
+      const newPositions = await this.mergeRefresh(db, meta, committed, games);
       await db.execAsync('DROP TABLE IF EXISTS staging');
       await db.execAsync('VACUUM');
       await db.closeAsync();
@@ -833,13 +846,43 @@ class BookBuilderClass {
     }
   }
 
+  /** One statement, so a month is never marked done without the id its games end at. */
   private async markPeriodDone(
-    db: any, account: FetchAccount, period: FetchPeriod
+    db: any, account: FetchAccount, period: FetchPeriod, lastGameId: number
   ): Promise<void> {
     await db.runAsync(
-      'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)',
-      [`period:${periodKey(account, period)}`, '1']
+      'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?), (?, ?)',
+      [`period:${periodKey(account, period)}`, '1', 'last_game_id', String(lastGameId)]
     );
+  }
+
+  /** An interrupted month is fetched again whole, so what it had stored has to go. */
+  private async discardGamesAfter(db: any, lastGameId: number): Promise<void> {
+    await db.runAsync('DELETE FROM staging WHERE game_id > ?', [lastGameId]);
+    await db.runAsync('DELETE FROM book_games WHERE id > ?', [lastGameId]);
+  }
+
+  private async rollBackToLastMonth(db: any): Promise<number> {
+    const row = await db.getFirstAsync(
+      "SELECT value FROM book_meta WHERE key = 'last_game_id'"
+    ) as { value: string } | null;
+    const lastGameId = Number(row?.value) || 0;
+    // Without a checkpoint nothing says which stored games belong to a finished month
+    if (!lastGameId) await db.runAsync("DELETE FROM book_meta WHERE key LIKE 'period:%'");
+    await this.discardGamesAfter(db, lastGameId);
+    return lastGameId;
+  }
+
+  private async mergeRefresh(
+    db: any, meta: Record<string, string>, lastGameId: number, added: number
+  ): Promise<number> {
+    await this.discardGamesAfter(db, lastGameId);
+    const newPositions = await this.mergeStaging(db, Number(meta.full_ply) || FULL_PLY);
+    await db.runAsync(
+      'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)',
+      ['game_count', String((Number(meta.game_count) || 0) + added)]
+    );
+    return newPositions;
   }
 
   /**
