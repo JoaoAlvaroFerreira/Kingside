@@ -69,6 +69,7 @@ class BookServiceClass {
   private isWeb = Platform.OS === 'web';
   /** Open connections, keyed by book id. Opened lazily, closed on delete. */
   private connections = new Map<string, any>();
+  private opening = new Map<string, Promise<any | null>>();
   /** Registry cache so board queries don't hit the main DB on every position change. */
   private records: BookRecord[] | null = null;
 
@@ -158,9 +159,23 @@ class BookServiceClass {
     this.listeners.forEach(listener => listener());
   }
 
-  private async connect(book: BookRecord): Promise<any | null> {
+  /**
+   * One open per book, however many queries ask at once. expo-sqlite shares the native
+   * database between opens of a file, so a second handle that is opened and then dropped
+   * takes the one in use down with it, and every later query fails.
+   */
+  private connect(book: BookRecord): Promise<any | null> {
     const existing = this.connections.get(book.id);
-    if (existing) return existing;
+    if (existing) return Promise.resolve(existing);
+    let pending = this.opening.get(book.id);
+    if (!pending) {
+      pending = this.open(book).finally(() => this.opening.delete(book.id));
+      this.opening.set(book.id, pending);
+    }
+    return pending;
+  }
+
+  private async open(book: BookRecord): Promise<any | null> {
     try {
       // Opened by bare name: expo-sqlite resolves it inside the SQLite directory, which
       // is where importBook put the file.

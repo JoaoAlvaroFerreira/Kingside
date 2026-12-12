@@ -216,6 +216,22 @@ describe('getMoveCandidates', () => {
   });
 });
 
+describe('connections', () => {
+  it('opens a book once when several queries arrive together', async () => {
+    mockDb.getBookRecords.mockResolvedValue([record()]);
+    mockSQLite.openDatabaseAsync.mockResolvedValue(fakeBook({ moves: [] }));
+
+    await Promise.all([
+      BookService.getMoveCandidates(START),
+      BookService.getMoveCandidates(START),
+      BookService.getMoveCandidates(START),
+    ]);
+
+    // A second handle, once dropped, closes the database the first is still using.
+    expect(mockSQLite.openDatabaseAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('book isolation', () => {
   it('keeps opponent books out of the Master arrows', async () => {
     // An opponent book is one player's blitz history. Letting it join the unscoped query
