@@ -185,6 +185,21 @@ describe('useStore', () => {
     });
   });
 
+  describe('screen introductions', () => {
+    it('remembers what has been seen across launches, until reset', async () => {
+      (DatabaseService.getSetting as jest.Mock).mockImplementation(async (key: string) =>
+        key === 'seenIntros' ? ['Training'] : null);
+      await useStore.getState().initialize();
+
+      await useStore.getState().markIntroSeen('Games');
+      expect(DatabaseService.saveSetting).toHaveBeenLastCalledWith('seenIntros', ['Training', 'Games']);
+
+      await useStore.getState().resetIntros();
+      expect(useStore.getState().seenIntros).toEqual([]);
+      expect(DatabaseService.saveSetting).toHaveBeenLastCalledWith('seenIntros', []);
+    });
+  });
+
   describe('repertoire actions', () => {
     it('addRepertoire adds to array and persists', async () => {
       const rep = makeRepertoire({ name: 'My Rep' });

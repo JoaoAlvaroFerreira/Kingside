@@ -19,6 +19,7 @@ import GameReviewDashboardScreen from '@screens/gameReview/GameReviewDashboardSc
 import GameReviewScreen from '@screens/gameReview/GameReviewScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import DrawerContent from '@components/navigation/DrawerContent';
+import { withScreenIntro } from '@components/intro/ScreenIntro';
 
 export type RootStackParamList = {
   Main: undefined;
@@ -55,6 +56,13 @@ export type RootStackParamList = {
 const Drawer = createDrawerNavigator();
 const Stack = createStackNavigator<RootStackParamList>();
 
+const AnalysisTab = withScreenIntro(AnalysisBoardScreen, 'Analysis');
+const RepertoireTab = withScreenIntro(RepertoireScreen, 'Repertoire');
+const TrainingTab = withScreenIntro(TrainingDashboardScreen, 'Training');
+const PrepareAgainstTab = withScreenIntro(PrepareAgainstScreen, 'PrepareAgainst');
+const GamesTab = withScreenIntro(GameListScreen, 'Games');
+const ReviewTab = withScreenIntro(GameReviewDashboardScreen, 'GameReviewDashboard');
+
 function DrawerNavigator() {
   return (
     <Drawer.Navigator
@@ -73,32 +81,32 @@ function DrawerNavigator() {
     >
       <Drawer.Screen
         name="Analysis"
-        component={AnalysisBoardScreen}
+        component={AnalysisTab}
         options={{ title: 'Analysis Board' }}
       />
       <Drawer.Screen
         name="Repertoire"
-        component={RepertoireScreen}
+        component={RepertoireTab}
         options={{ title: 'Repertoire' }}
       />
       <Drawer.Screen
         name="Training"
-        component={TrainingDashboardScreen}
+        component={TrainingTab}
         options={{ title: 'Training' }}
       />
       <Drawer.Screen
         name="PrepareAgainst"
-        component={PrepareAgainstScreen}
+        component={PrepareAgainstTab}
         options={{ title: 'Prepare Against' }}
       />
       <Drawer.Screen
         name="Games"
-        component={GameListScreen}
+        component={GamesTab}
         options={{ title: 'Game List' }}
       />
       <Drawer.Screen
         name="GameReviewDashboard"
-        component={GameReviewDashboardScreen}
+        component={ReviewTab}
         options={{ title: 'Game Review' }}
       />
       <Drawer.Screen

@@ -31,6 +31,7 @@ interface SettingsScreenProps {
 export default function SettingsScreen({ navigation }: SettingsScreenProps) {
   const reviewSettings = useStore(s => s.reviewSettings);
   const saveReviewSettings = useStore(s => s.saveReviewSettings);
+  const resetIntros = useStore(s => s.resetIntros);
   const [saving, setSaving] = useState(false);
   const reloadDatabase = useStore(s => s.reloadDatabase);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -658,6 +659,23 @@ ${msg}`)) void runRestore();
           <Text style={styles.footerText}>
             Settings are saved locally and persist across sessions.
           </Text>
+        </View>
+
+        {/* Help */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Help</Text>
+          <Text style={styles.sectionDescription}>
+            Each feature screen explains itself the first time you open it.
+          </Text>
+          <TouchableOpacity
+            style={styles.backupButton}
+            onPress={async () => {
+              await resetIntros();
+              Alert.alert('Introductions Reset', 'They will appear again as you open each screen.');
+            }}
+          >
+            <Text style={styles.backupButtonText}>Show Introductions Again</Text>
+          </TouchableOpacity>
         </View>
 
         <AboutSection />

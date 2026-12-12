@@ -9,13 +9,16 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 - [ ] Enrol in Play App Signing
 - [x] Remove `SYSTEM_ALERT_WINDOW` (main manifest) and `READ`/`WRITE_EXTERNAL_STORAGE`
 - [ ] Privacy policy, Data safety form, content rating, store listing assets
-- [ ] With accounts: in-app and web account deletion
+- [ ] With accounts (1.1): in-app and web account deletion
+- [ ] Declare the `dataSync` foreground service in the Play Console
+- [ ] Pro subscription: local gating and paywall, then Play Billing through RevenueCat (`AUTH_DESIGN.md`)
 
 ## Before launch
 - [x] Credits in Settings > About (cburnett pieces are CC BY-SA)
 - [ ] Full licence texts and source offer, once licensing is decided
 - [x] Hide `.kbook` import (long press on "Opening Book" reveals it)
-- [ ] First-run experience (sample repertoire or guided import)
+- [x] First-run explainers on each feature screen
+- [ ] Decide whether a sample repertoire is also wanted
 - [ ] Lichess "restricted resource" error (`issues.txt`; need exact wording)
 - [ ] Verify on device: Stockfish, move-history arrows, startup time
 - [ ] Crash reporting (Play Vitals may be enough at first)
@@ -25,6 +28,9 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 ## Process
 - [ ] New personal accounts (after 13 Nov 2023): closed test, 12 testers, 14 consecutive days
 - [ ] Check developer identity verification in Play Console (unconfirmed third-party claim)
+
+## After release
+- [ ] Take the APKs off GitHub releases (keep the version tags)
 
 ## Later
 - [ ] `Use NNUE value false` while the network ships: enable it, or drop it to shrink the APK

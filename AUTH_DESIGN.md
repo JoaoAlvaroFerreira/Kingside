@@ -1,6 +1,6 @@
 # Accounts and subscriptions: design
 
-Status: **proposal, revised 2026-12-12.** Nothing is built. Decisions taken with the maintainer:
+Status: **revised 2026-12-12.** Nothing is built. **1.0 ships Free and Pro with no accounts; accounts, sync and Premium are 1.1.** Sections on Supabase, sign-in, entitlement rows and sync describe 1.1. Decisions taken with the maintainer:
 
 - **Licence:** GPLv3-or-later (done: `LICENSE`, About). Stockfish forces the choice; cburnett pieces are the Lichess GPLv2+ files, so they are compatible. **The repo will be public.**
 - **What tiers gate:** online features (sync, backup) *and* some offline features and limits. The offline gates are a convenience for non-technical users, not protection: anyone can rebuild the app without them.
@@ -15,6 +15,14 @@ Status: **proposal, revised 2026-12-12.** Nothing is built. Decisions taken with
 3. **Least data.** We hold chess data and an email. No analytics SDK, no ad ID. This keeps the Play Data safety form and privacy policy short.
 4. **Buy through Google Play.** Digital subscriptions sold in an Android app must use Play Billing; we cannot take cards ourselves.
 
+## 1.0: what ships
+
+- **Free and Pro only.** Pro is a Google Play subscription, checked and restored through RevenueCat with anonymous users. Play ties it to the Google account, so a new phone gets it back with no account of ours. RevenueCat can alias the purchase to a Supabase user in 1.1, so nobody pays twice.
+- **Prepare Against is in Pro**, so Premium later adds only sync and backup and no subscriber loses a feature.
+- **VIP** (maintainer and friends) is a Play promo code or a RevenueCat promotional entitlement.
+- Build order: local gating and paywall; Play products and RevenueCat with the one-month trial; privacy policy, Data safety, closed test.
+- After release: take the APKs off GitHub releases. It only adds a step for someone avoiding Pro, since the source stays public (and each shipped version must stay tagged, for the GPL).
+
 ## Tiers (names fixed, prices open)
 
 | | Free | Pro | Premium | VIP |
@@ -26,14 +34,14 @@ Status: **proposal, revised 2026-12-12.** Nothing is built. Decisions taken with
 | Opening books (import, Build From Account) | – | yes | yes | yes |
 | Ads | yes | – | – | – |
 | Cloud backup and sync across devices | – | – | yes | yes |
-| Prepare Against | – | – | yes | yes |
-| Account | optional | required | required | required |
+| Prepare Against | – | yes | yes | yes |
+| Account (from 1.1) | optional | optional | required | required |
 
 - **Pro** is deliberately very cheap: it removes limits and ads. **Premium** is Pro plus everything that costs us server money or is the headline feature. Premium therefore includes Pro's entitlements.
 - **VIP** is a row in `entitlements` with `source = 'manual'` and the Premium tier, written by the maintainer in the Supabase dashboard. No code path of its own, no payment, no expiry unless set.
 - Everything not listed stays free and unlimited: import, the board, the engine, game review, drilling in the other modes, local backup/restore.
 - **Find Position limit (decided):** the tab works for positions reached in 4 plies or fewer and locks from the 5th ply on (1. e4 e5 2. Nf3 Nc6 3. Bb5 is locked). The tab then shows the upgrade prompt. Stateless, no counter.
-- **Pro needs an account (decided)**, so there is a single entitlement path: sign in, RevenueCat links the Play subscription to the user, the `entitlements` row says what they get. Subscriptions only, no one-time purchase.
+- **Pro needs no account** (reversed for 1.0): Play restores it. Subscriptions only, no one-time purchase.
 - **At the Free cap** a third repertoire shows the paywall. No replace-one flow.
 - **Prices:** Pro about 30 EUR a year (decided in principle); Premium not set, see Costs.
 - Implementation: one `canUse(feature)` function and a `useEntitlement` hook, with the feature list and limits as data in one file, so changing what a tier gets is a one-line edit. Limits are checked where something is *created* (add repertoire, start drill), never on read.
@@ -131,7 +139,7 @@ Schema impact: a new SQLite schema version adds the three columns to the synced 
 - Done: `LICENSE` is GPLv3, About links the source repo. The repo must be public by the time the store build ships, and each released version needs a tag (the release script already tags).
 - Every contributor's code must be licensable under GPLv3. Today it is one author, which is the easy case.
 - **Asset licences:** resolved. The cburnett SVGs are the Lichess files, distributed as GPLv2+. Fallback if that ever changes: Lichess's `chessnut` set (Apache 2.0).
-- **A third-party ad SDK is the open licensing question** (see Ads).
+- **Proprietary SDKs beside GPL Stockfish are the open licensing question.** This covers an ad SDK (see Ads) and also the Play Billing library that Pro needs in 1.0. Worth settling before billing is built.
 - A GPL app can charge money and sell subscriptions. Anyone may rebuild the client; they still cannot use our servers without an entitlement. That is the model working as intended.
 - Our **server** code (edge functions) is not distributed to users, so GPL does not force publishing it, but nothing in it needs to be secret, and publishing it reassures sync users.
 

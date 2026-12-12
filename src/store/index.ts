@@ -36,6 +36,10 @@ interface AppState {
   reviewSettings: ReviewSettings;
   screenSettings: AllScreenSettings;
   gameReviewStatuses: GameReviewStatus[];
+  /** Screens whose first-time introduction has been dismissed. */
+  seenIntros: string[];
+  markIntroSeen: (id: string) => Promise<void>;
+  resetIntros: () => Promise<void>;
   currentReviewSession: GameReviewSession | null;
   isLoading: boolean;
   initStatus: string | null;   // Human-readable progress text shown on the startup loading screen
@@ -97,6 +101,7 @@ export const useStore = create<AppState>((set, get) => ({
   reviewSettings: SettingsService.getDefaults(),
   screenSettings: ScreenSettingsService.getDefaults(),
   gameReviewStatuses: [],
+  seenIntros: [],
   currentReviewSession: null,
   isLoading: true,
   initStatus: null,
@@ -116,7 +121,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -124,6 +129,7 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getSetting<ReviewSettings>('reviewSettings'),
         ScreenSettingsService.loadSettings(),
         DatabaseService.getAllGameReviewStatuses(),
+        DatabaseService.getSetting<string[]>('seenIntros'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -143,7 +149,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -157,6 +163,17 @@ export const useStore = create<AppState>((set, get) => ({
         set({ isLoading: false, initStatus: null });
       }
     }
+  },
+
+  markIntroSeen: async (id) => {
+    const seenIntros = [...get().seenIntros, id];
+    set({ seenIntros });
+    await DatabaseService.saveSetting('seenIntros', seenIntros);
+  },
+
+  resetIntros: async () => {
+    set({ seenIntros: [] });
+    await DatabaseService.saveSetting('seenIntros', []);
   },
 
   resetDatabase: async () => {

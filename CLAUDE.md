@@ -494,6 +494,13 @@ inside `runInBackground`** (`services/background`) and report with `reportBackgr
 - A JS reload destroys the work, so the module's `invalidate` stops the service with it.
 - The Play Console needs a foreground service (`dataSync`) declaration before release.
 
+## Screen introductions
+
+The six drawer feature screens explain themselves on first open: text in
+`components/intro/screenIntros.ts`, wrapped on in `AppNavigator` with `withScreenIntro`, dismissed
+ids kept in the `seenIntros` setting. **A change to what a screen does should be checked against
+its text.** Settings > Help shows them again.
+
 ## Versioning
 
 The app is pre-1.0 on purpose: **1.0.0 is reserved for the Play Store release.**
