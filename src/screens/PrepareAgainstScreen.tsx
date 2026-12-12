@@ -18,6 +18,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { BookRecord, FetchError, HeroColor } from '@types';
 import { BookService } from '@services/books/BookService';
 import { BookBuilder } from '@services/books/BookBuilder';
+import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 interface Props {
   navigation: any;
@@ -26,6 +28,7 @@ interface Props {
 export default function PrepareAgainstScreen({ navigation }: Props) {
   const [opponents, setOpponents] = useState<BookRecord[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  useKeepAwakeWhile(busy !== null);
 
   const load = useCallback(() => {
     BookService.listBooks('opponent').then(setOpponents);
@@ -72,7 +75,9 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
       setBusy(book.id);
       const pgn = await FileSystem.readAsStringAsync(picked.assets[0].uri);
       const controller = new AbortController();
-      const result = await BookBuilder.addGamesFromPgn(book, pgn, () => {}, controller.signal);
+      const result = await runInBackground('Adding games', () => BookBuilder.addGamesFromPgn(
+        book, pgn, p => reportBackgroundProgress(p.phase, p.periodsDone, p.periodsTotal), controller.signal
+      ));
       setBusy(null);
       load();
 
@@ -107,7 +112,9 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
             setBusy(book.id);
             try {
               const controller = new AbortController();
-              const result = await BookBuilder.rebuildIndex(book, () => {}, controller.signal);
+              const result = await runInBackground('Rebuilding index', () => BookBuilder.rebuildIndex(
+                book, p => reportBackgroundProgress(p.phase, p.periodsDone, p.periodsTotal), controller.signal
+              ));
               setBusy(null);
               load();
               Alert.alert(

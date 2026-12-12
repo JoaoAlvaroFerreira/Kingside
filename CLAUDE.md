@@ -467,6 +467,10 @@ months** of a streamer's bullet output and **over 130 months** of a casual playe
 fixed month count that suited one would be absurd for the other. Time also self-corrects
 for a slower phone, which a game count would not.
 
+A month is also the unit of recovery: `last_game_id` in `book_meta` marks where the last
+whole month ended. Resuming a build, or a refresh that stops early, discards the games past
+it, and a stopped refresh still merges the months before it.
+
 Two consequences:
 
 - **Months are walked newest-first.** A budgeted run has to leave behind the months a
@@ -475,6 +479,20 @@ Two consequences:
 - **The budget is only checked at month boundaries**, because a month is the resume unit
   and a partial month cannot be marked complete without risking its games being fetched
   twice. Overshoot is bounded by one month.
+
+## Background work (Android)
+
+Imports, saves and book builds carry on while the app is hidden. **Run any new long operation
+inside `runInBackground`** (`services/background`) and report with `reportBackgroundProgress`.
+
+- React Native pauses JS timers once the app is hidden. `BackgroundWorkService` is a
+  foreground service holding a headless task open, which keeps them running; the task ends
+  when the last piece of work does.
+- The native side is hand-written (`BackgroundWork.kt`), so changing it needs a new APK.
+- **An alert raised while the app is hidden is lost** by React Native, so `backgroundWork.ts`
+  holds `Alert.alert` until the app is back.
+- A JS reload destroys the work, so the module's `invalidate` stops the service with it.
+- The Play Console needs a foreground service (`dataSync`) declaration before release.
 
 ## Versioning
 
@@ -530,7 +548,8 @@ distinct causes, fixed across v1.4.0–v1.4.2. Regressing any one brings it back
    agrees with the replay fallback.
 
 Indexing is cheap enough to stay inline: `addRepertoire`/`updateRepertoire` await it so the
-index is never out of sync with the data. Renames go through `updateRepertoireMetadata`, which
+index is never out of sync with the data. Rows go in 100 to a statement: one call per row cost
+15s of a 6,400-move save on the emulator. Renames go through `updateRepertoireMetadata`, which
 skips indexing — the index depends only on chapter ids and move trees.
 
 ## Position → Move Frequency Index (schema v6)
@@ -827,8 +846,9 @@ still avoid adding them to touch handlers, which is where they measurably lag th
 
 ### General
 - **Long lists must not render whole.** Repertoires reach 1000+ chapters and the master DB
-  holds ~24k games, so every list is either a `FlatList` (`ChapterList`, `GameList`,
-  `RepertoireMatchList`, `ChapterSelectModal`) or paged behind a "Show more"
+  holds ~24k games, so every list is a `FlatList` (`ChapterList`, `GameList`,
+  `RepertoireMatchList`, `ChapterSelectModal`), a window of rows (`MoveHistory` over `buildMoveRows`: one
+  imported game can be a chapter of 6,000+ moves, and `FlatList` cannot find rows that uneven) or paged behind a "Show more"
   (`RepertoireScreen` chapters — it is inside a `ScrollView`, so it cannot virtualize).
   `RepertoireScreen` rows call `getChapterStats`, which walks the chapter's move tree, so
   row count is real work, not just layout. Position lookups
@@ -848,6 +868,9 @@ still avoid adding them to touch handlers, which is where they measurably lag th
   a "timed out" import still finished and saved. Any new write in the import path must sit
   after a `throwIfAborted()` — including chessable model games, which are built early but
   written only once the chapter loop completes.
+- **Long work holds the screen on** with `useKeepAwakeWhile`; a new long-running screen needs
+  it too. `buildChapters` checkpoints by moves, so one huge game still shows progress and
+  can be cancelled.
 - **Aborts are only observed at yield points** (`processBatch` batches, the chessable group
   loops). A new long synchronous loop needs its own `throwIfAborted()`.
 - **BOM handling**: Files starting with ﻿ are cleaned automatically

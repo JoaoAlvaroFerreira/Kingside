@@ -48,6 +48,12 @@ const POSITION_INDEX_MAX_PLY = 40;
 const SCHEMA_VERSION = 9; // Bump when schema changes
 const INDEX_BATCH_SIZE = 10; // Games per batch during background indexing
 
+// One call per row dominated saving a large repertoire: each crosses into native code
+const REP_ROWS_PER_INSERT = 100;
+const REP_ROWS_PER_TRANSACTION = 1000;
+
+export type SaveProgress = (done: number, total: number) => void;
+
 /**
  * Games reaching a position, and whether the cap hid any.
  *
@@ -531,7 +537,7 @@ class DatabaseServiceClass {
   }
 
   /** Build and persist the FEN index for a repertoire (replaces any existing index). */
-  private async indexRepertoirePositions(repertoire: Repertoire): Promise<void> {
+  private async indexRepertoirePositions(repertoire: Repertoire, onProgress?: SaveProgress): Promise<void> {
     // Clear the completion marker first: rows go in over several transactions, so if we
     // are interrupted the partial index must not read as done. This is the single funnel
     // for all repertoire indexing, so the marker means "fully indexed" wherever it's set.
@@ -559,21 +565,22 @@ class DatabaseServiceClass {
       }
     }
 
-    const BATCH_SIZE = 300;
-    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-      const batch = rows.slice(i, i + BATCH_SIZE);
+    for (let i = 0; i < rows.length; i += REP_ROWS_PER_TRANSACTION) {
+      const batch = rows.slice(i, i + REP_ROWS_PER_TRANSACTION);
       await this.db!.withTransactionAsync(async () => {
-        for (const row of batch) {
+        for (let j = 0; j < batch.length; j += REP_ROWS_PER_INSERT) {
+          const chunk = batch.slice(j, j + REP_ROWS_PER_INSERT);
           await this.db!.runAsync(
             `INSERT INTO repertoire_moves
                (repertoire_id, chapter_id, color, move_count, normalized_fen, move, var_depth)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            row
+             VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+            chunk.flat()
           );
         }
       });
+      onProgress?.(i + batch.length, rows.length);
       // Yield to the JS event loop between batches
-      if (i + BATCH_SIZE < rows.length) {
+      if (i + batch.length < rows.length) {
         await new Promise(resolve => setTimeout(resolve, 0));
       }
     }
@@ -1085,7 +1092,7 @@ class DatabaseServiceClass {
     return rep as Repertoire;
   }
 
-  async addRepertoire(repertoire: Repertoire): Promise<void> {
+  async addRepertoire(repertoire: Repertoire, onProgress?: SaveProgress): Promise<void> {
     if (this.isWeb) return WebDatabaseService.addRepertoire(repertoire);
     if (!this.db) throw new Error('Database not initialized');
 
@@ -1095,15 +1102,15 @@ class DatabaseServiceClass {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [repertoire.id, repertoire.name, repertoire.color, JSON.stringify(repertoire), now, now]
     );
-    try { await this.indexRepertoirePositions(repertoire); } catch { /* table not ready yet */ }
+    try { await this.indexRepertoirePositions(repertoire, onProgress); } catch { /* table not ready yet */ }
   }
 
-  async updateRepertoire(repertoire: Repertoire): Promise<void> {
+  async updateRepertoire(repertoire: Repertoire, onProgress?: SaveProgress): Promise<void> {
     if (this.isWeb) return WebDatabaseService.updateRepertoire(repertoire);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.writeRepertoireRow(repertoire);
-    try { await this.indexRepertoirePositions(repertoire); } catch { /* table not ready yet */ }
+    try { await this.indexRepertoirePositions(repertoire, onProgress); } catch { /* table not ready yet */ }
   }
 
   /**

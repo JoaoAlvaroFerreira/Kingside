@@ -99,6 +99,15 @@ describe('buildChapters', () => {
     expect(linesOf(chapter)).toEqual(['c4']);
   });
 
+  it('reports progress in moves, part-way through a single large game', async () => {
+    const long = Array(150).fill('Nf3 Nf6 Ng1 Ng8').join(' ');
+    const seen: [number, number][] = [];
+    await buildChapters(parse(['Long', long]), 'white', async (done, total) => {
+      seen.push([done, total]);
+    });
+    expect(seen).toEqual([[250, 600], [500, 600], [600, 600]]);
+  });
+
   it('stops when a checkpoint refuses', async () => {
     const games = parse(...Array.from({ length: 30 }, () => ['A', '1. e4 e5'] as [string, string]));
     await expect(buildChapters(games, 'white', async () => { throw new Error('cancelled'); }))

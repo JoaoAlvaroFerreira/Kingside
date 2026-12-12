@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icons are drawn from the alpha channel alone: a rook silhouette -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M5,3h3v2h2.5V3h3v2H16V3h3v6l-2,2v6l2,2v2H5v-2l2,-2v-6L5,9z" />
+</vector>

@@ -18,6 +18,8 @@ interface Props {
   onSwitchColor?: () => void;
   suggested?: RepertoireColor;
   isSaving: boolean;
+  /** How much of the save is done, 0 to 1. */
+  savedFraction: number;
   onSave: () => void;
   onDiscard: () => void;
 }
@@ -156,7 +158,7 @@ export function ImportPreview(props: Props) {
           onPress={props.onSave}
           disabled={props.isSaving}
         >
-          <Text style={styles.buttonText}>{props.isSaving ? 'Saving…' : 'Save'}</Text>
+          <Text style={styles.buttonText}>{props.isSaving ? `Saving… ${Math.round(props.savedFraction * 100)}%` : 'Save'}</Text>
         </TouchableOpacity>
       </View>
     </View>

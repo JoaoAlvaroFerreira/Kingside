@@ -23,7 +23,7 @@ import { ScreenSettingsService } from '@services/settings/ScreenSettingsService'
 import { GameReviewService } from '@services/gameReview/GameReviewService';
 import { EngineAnalyzer } from '@services/engine/EngineAnalyzer';
 import { stockfishBridge } from '@services/engine/StockfishBridge';
-import { DatabaseService, DatabaseOpenError } from '@services/database/DatabaseService';
+import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
 
 interface AppState {
@@ -49,8 +49,8 @@ interface AppState {
   reloadDatabase: () => Promise<void>;
 
   // Repertoire actions
-  addRepertoire: (r: Repertoire) => Promise<void>;
-  updateRepertoire: (r: Repertoire) => Promise<void>;
+  addRepertoire: (r: Repertoire, onProgress?: SaveProgress) => Promise<void>;
+  updateRepertoire: (r: Repertoire, onProgress?: SaveProgress) => Promise<void>;
   updateRepertoireMetadata: (r: Repertoire) => Promise<void>;  // renames etc. — skips re-indexing
   deleteRepertoire: (id: string) => Promise<void>;
 
@@ -175,21 +175,21 @@ export const useStore = create<AppState>((set, get) => ({
     await initialize();
   },
 
-  addRepertoire: async (repertoire) => {
+  addRepertoire: async (repertoire, onProgress) => {
     console.log('Store: Adding repertoire:', repertoire.name);
     const repertoires = [...get().repertoires, repertoire];
     console.log('Store: Total repertoires:', repertoires.length);
-    await DatabaseService.addRepertoire(repertoire);
+    await DatabaseService.addRepertoire(repertoire, onProgress);
     set({ repertoires });
     console.log('Store: Repertoire added and saved');
   },
 
-  updateRepertoire: async (updatedRepertoire) => {
+  updateRepertoire: async (updatedRepertoire, onProgress) => {
     console.log('Store: Updating repertoire:', updatedRepertoire.name);
     const repertoires = get().repertoires.map(r =>
       r.id === updatedRepertoire.id ? updatedRepertoire : r
     );
-    await DatabaseService.updateRepertoire(updatedRepertoire);
+    await DatabaseService.updateRepertoire(updatedRepertoire, onProgress);
     set({ repertoires });
     console.log('Store: Repertoire updated and saved');
   },

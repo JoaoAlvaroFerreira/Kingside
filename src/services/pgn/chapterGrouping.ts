@@ -56,6 +56,16 @@ export function countLines(moves: any[]): number {
   return lines;
 }
 
+/** Every move in the text, sidelines included. */
+export function countMoves(moves: any[]): number {
+  let total = 0;
+  for (const move of moves ?? []) {
+    total++;
+    for (const variation of move.variations ?? []) total += countMoves(variation);
+  }
+  return total;
+}
+
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;

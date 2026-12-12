@@ -2,7 +2,7 @@
  * Move History Component - Displays game moves with variations and navigation
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { FlatMove } from '../../../utils/MoveTree';
 import { NAG_SYMBOLS } from '@utils/nagSymbols';
+import { buildMoveRows, keepInWindow, windowAround, MoveRow, WINDOW_ROWS } from '@utils/moveRows';
 
 interface MoveHistoryProps {
   moves: FlatMove[];
@@ -32,6 +33,79 @@ interface MoveHistoryProps {
   canGoBack: boolean;
   canGoForward: boolean;
 }
+
+interface MoveRowViewProps {
+  row: MoveRow;
+  /** Null unless the current move is in this row, so navigating redraws only two rows. */
+  currentNodeId: string | null;
+  onPress: (nodeId: string) => void;
+  onMenu: (move: FlatMove, event: any) => void;
+  onPlaced: (key: string, y: number) => void;
+}
+
+const MoveRowView = React.memo(function MoveRowView({ row, currentNodeId, onPress, onMenu, onPlaced }: MoveRowViewProps) {
+  const renderMove = (move: FlatMove, index: number) => {
+    const isCurrent = currentNodeId === move.id;
+    const hasComment = move.comment && move.comment.trim() !== '';
+
+    let moveNumberText = '';
+    if (!move.isBlack) {
+      moveNumberText = `${move.moveNumber}.`;
+    } else if (move.needsMoveNumber || index === 0) {
+      moveNumberText = `${move.moveNumber}...`;
+    }
+
+    return (
+      <View
+        key={move.id}
+        // @ts-expect-error - onContextMenu exists on web
+        onContextMenu={Platform.OS === 'web' ? (e: any) => onMenu(move, e) : undefined}
+      >
+        <TouchableOpacity
+          style={[styles.moveContainer, isCurrent && styles.currentMoveContainer]}
+          onPress={() => onPress(move.id)}
+          onLongPress={(e) => onMenu(move, e)}
+          delayLongPress={500}
+        >
+          {move.isCritical && (
+            <Text style={styles.criticalStar}>★</Text>
+          )}
+          {moveNumberText !== '' && (
+            <Text style={[styles.moveNumber, !move.isMainLine && styles.variationText]}>
+              {moveNumberText}
+            </Text>
+          )}
+          <Text style={[
+            styles.moveText,
+            isCurrent && styles.currentMoveText,
+            !move.isMainLine && styles.variationText,
+          ]}>
+            {move.san}
+          </Text>
+          {move.nags && move.nags.length > 0 && (
+            <Text style={styles.nagSymbol}>
+              {move.nags.map(n => NAG_SYMBOLS[n] || `$${n}`).join('')}
+            </Text>
+          )}
+          {hasComment && (
+            <Text style={styles.commentIndicator}>💬</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  return (
+    <View
+      style={[styles.row, row.depth > 0 && { marginLeft: (row.depth - 1) * 8 }]}
+      onLayout={(e) => onPlaced(row.key, e.nativeEvent.layout.y)}
+    >
+      {row.opensVariation && <Text style={styles.variationBracket}>(</Text>}
+      {row.moves.map(renderMove)}
+      {row.closes > 0 && <Text style={styles.variationBracket}>{')'.repeat(row.closes)}</Text>}
+    </View>
+  );
+});
 
 const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   moves,
@@ -51,38 +125,55 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
 }) => {
   const [contextMenu, setContextMenu] = useState<{ nodeId: string; isCritical: boolean; isVariation: boolean; x: number; y: number } | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
-  const movesWrapperRef = useRef<View>(null);
-  const moveViewRefs = useRef<Map<string, View | null>>(new Map());
+  const rowTops = useRef(new Map<string, number>());
+
+  const rows = useMemo(() => buildMoveRows(moves), [moves]);
+  const rowIndexById = useMemo(() => {
+    const index = new Map<string, number>();
+    rows.forEach((row, i) => row.moves.forEach(move => index.set(move.id, i)));
+    return index;
+  }, [rows]);
+  const currentRow = (currentNodeId && rowIndexById.get(currentNodeId)) || 0;
+
+  // Only a window of rows is drawn; a large chapter is too many views to hold at once
+  const [range, setRange] = useState(() => windowAround(currentRow));
+  const [shownRow, setShownRow] = useState(currentRow);
+  if (shownRow !== currentRow) {
+    setShownRow(currentRow);
+    setRange(keepInWindow(range, currentRow, rows.length));
+  }
+
+  const currentKey = rows[currentRow]?.key;
+  const currentKeyRef = useRef(currentKey);
+  currentKeyRef.current = currentKey;
+
+  const scrollToY = (y: number) => scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: false });
 
   useEffect(() => {
-    if (!currentNodeId) return;
-    const viewRef = moveViewRefs.current.get(currentNodeId);
-    if (!viewRef || !movesWrapperRef.current) return;
-    const wrapper = movesWrapperRef.current;
-    // Small delay to ensure layout has settled
-    const timer = setTimeout(() => {
-      try {
-        viewRef.measureLayout(
-          wrapper as any,
-          (_x: number, y: number) => {
-            scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 30), animated: true });
-          },
-          () => {}
-        );
-      } catch { /* ignore */ }
-    }, 50);
-    return () => clearTimeout(timer);
-  }, [currentNodeId]);
+    const y = currentKey === undefined ? undefined : rowTops.current.get(currentKey);
+    if (y !== undefined) scrollToY(y);
+  }, [currentKey, currentNodeId]);
 
-  const handleContextMenu = (nodeId: string, isVariation: boolean, isCritical: boolean, event: any) => {
+  // A row moves when the window shifts, after the effect above has already run
+  const handlePlaced = useCallback((key: string, y: number) => {
+    rowTops.current.set(key, y);
+    if (key === currentKeyRef.current) scrollToY(y);
+  }, []);
+
+  // Rows are memoized, so their callbacks must not change with the screen's handlers
+  const onNavigateRef = useRef(onNavigate);
+  onNavigateRef.current = onNavigate;
+  const handlePress = useCallback((nodeId: string) => onNavigateRef.current(nodeId), []);
+
+  const handleContextMenu = useCallback((move: FlatMove, event: any) => {
     event.preventDefault?.();
 
     // Get position for context menu
     const x = event.nativeEvent?.pageX || event.pageX || 100;
     const y = event.nativeEvent?.pageY || event.pageY || 100;
 
-    setContextMenu({ nodeId, isCritical, isVariation, x, y });
-  };
+    setContextMenu({ nodeId: move.id, isCritical: move.isCritical || false, isVariation: !move.isMainLine, x, y });
+  }, []);
 
   const handlePromote = () => {
     if (contextMenu && onPromoteToMainLine) {
@@ -112,169 +203,6 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
     setContextMenu(null);
   };
 
-
-  const renderMoves = () => {
-    if (moves.length === 0) {
-      return <Text style={styles.emptyText}>No moves yet</Text>;
-    }
-
-    const elements: React.ReactNode[] = [];
-    let i = 0;
-
-    while (i < moves.length) {
-      const move = moves[i];
-
-      if (move.isVariationStart) {
-        const variationMoves: FlatMove[] = [move];
-        const variationDepth = move.depth;
-        let j = i + 1;
-
-        while (j < moves.length && moves[j].depth >= variationDepth && !moves[j].isVariationStart) {
-          if (moves[j].depth === variationDepth) {
-            variationMoves.push(moves[j]);
-          }
-          j++;
-        }
-
-        const variationElements: React.ReactNode[] = [];
-        variationElements.push(
-          <View key={`bracket-open-${move.id}`}>
-            <Text style={styles.variationBracket}>(</Text>
-          </View>
-        );
-        variationMoves.forEach((varMove) => {
-          variationElements.push(
-            <React.Fragment key={varMove.id}>
-              {renderSingleMove(varMove, true)}
-            </React.Fragment>
-          );
-        });
-        variationElements.push(
-          <View key={`bracket-close-${move.id}`}>
-            <Text style={styles.variationBracket}>)</Text>
-          </View>
-        );
-
-        elements.push(
-          <View key={`var-${move.id}`} style={[styles.variation, { marginLeft: (move.depth - 1) * 8 }]}>
-            {variationElements}
-          </View>
-        );
-
-        i = j;
-      } else if (move.isMainLine) {
-        elements.push(
-          <React.Fragment key={move.id}>
-            {renderSingleMove(move, false)}
-          </React.Fragment>
-        );
-        i++;
-      } else {
-        i++;
-      }
-    }
-
-    return <>{elements}</>;
-  };
-
-  const renderSingleMove = (move: FlatMove, isInVariation: boolean) => {
-    const isCurrent = currentNodeId === move.id;
-    const hasComment = move.comment && move.comment.trim() !== '';
-
-    let moveNumberText = '';
-    if (move.isBlack) {
-      if (move.needsMoveNumber) {
-        moveNumberText = `${move.moveNumber}...`;
-      }
-    } else {
-      moveNumberText = `${move.moveNumber}.`;
-    }
-
-    const moveElement = (
-      <View
-        collapsable={false}
-        ref={(el) => { moveViewRefs.current.set(move.id, el); }}
-      >
-        <TouchableOpacity
-          style={[styles.moveContainer, isCurrent && styles.currentMoveContainer]}
-          onPress={() => onNavigate(move.id)}
-          onLongPress={(e) => handleContextMenu(move.id, isInVariation, move.isCritical || false, e)}
-          delayLongPress={500}
-        >
-          {move.isCritical && (
-            <Text style={styles.criticalStar}>★</Text>
-          )}
-          {moveNumberText !== '' && (
-            <Text style={[styles.moveNumber, !move.isMainLine && styles.variationText]}>
-              {moveNumberText}
-            </Text>
-          )}
-          <Text style={[
-            styles.moveText,
-            isCurrent && styles.currentMoveText,
-            !move.isMainLine && styles.variationText,
-          ]}>
-            {move.san}
-          </Text>
-          {move.nags && move.nags.length > 0 && (
-            <Text style={styles.nagSymbol}>
-              {move.nags.map(n => NAG_SYMBOLS[n] || `$${n}`).join('')}
-            </Text>
-          )}
-          {hasComment && (
-            <Text style={styles.commentIndicator}>💬</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    );
-
-    // Wrap with context menu handler for web
-    if (Platform.OS === 'web') {
-      return (
-        <View
-          key={move.id}
-          collapsable={false}
-          ref={(el) => { moveViewRefs.current.set(move.id, el); }}
-          // @ts-expect-error - onContextMenu exists on web
-          onContextMenu={(e: any) => handleContextMenu(move.id, isInVariation, move.isCritical || false, e)}
-        >
-          <TouchableOpacity
-            style={[styles.moveContainer, isCurrent && styles.currentMoveContainer]}
-            onPress={() => onNavigate(move.id)}
-            onLongPress={(e) => handleContextMenu(move.id, isInVariation, move.isCritical || false, e)}
-            delayLongPress={500}
-          >
-            {move.isCritical && (
-              <Text style={styles.criticalStar}>★</Text>
-            )}
-            {moveNumberText !== '' && (
-              <Text style={[styles.moveNumber, !move.isMainLine && styles.variationText]}>
-                {moveNumberText}
-              </Text>
-            )}
-            <Text style={[
-              styles.moveText,
-              isCurrent && styles.currentMoveText,
-              !move.isMainLine && styles.variationText,
-            ]}>
-              {move.san}
-            </Text>
-            {move.nags && move.nags.length > 0 && (
-              <Text style={styles.nagSymbol}>
-                {move.nags.map(n => NAG_SYMBOLS[n] || `$${n}`).join('')}
-              </Text>
-            )}
-            {hasComment && (
-              <Text style={styles.commentIndicator}>💬</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    return moveElement;
-  };
-
   return (
     <View style={styles.container}>
       <ScrollView
@@ -283,9 +211,33 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
         contentContainerStyle={styles.moveListContent}
         showsVerticalScrollIndicator={true}
       >
-        <View ref={movesWrapperRef} style={styles.movesWrapper}>
-          {renderMoves()}
-        </View>
+        {rows.length === 0 && <Text style={styles.emptyText}>No moves yet</Text>}
+        {range.start > 0 && (
+          <TouchableOpacity
+            style={styles.moreButton}
+            onPress={() => setRange({ ...range, start: Math.max(0, range.start - WINDOW_ROWS) })}
+          >
+            <Text style={styles.moreText}>Show earlier moves</Text>
+          </TouchableOpacity>
+        )}
+        {rows.slice(range.start, range.end).map(row => (
+          <MoveRowView
+            key={row.key}
+            row={row}
+            currentNodeId={row.key === currentKey ? currentNodeId : null}
+            onPress={handlePress}
+            onMenu={handleContextMenu}
+            onPlaced={handlePlaced}
+          />
+        ))}
+        {range.end < rows.length && (
+          <TouchableOpacity
+            style={styles.moreButton}
+            onPress={() => setRange({ ...range, end: range.end + WINDOW_ROWS })}
+          >
+            <Text style={styles.moreText}>Show later moves</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       <View style={styles.navigation}>
@@ -402,11 +354,20 @@ const styles = StyleSheet.create({
   moveListContent: {
     flexGrow: 1,
   },
-  movesWrapper: {
+  row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     paddingHorizontal: 4,
+    marginVertical: 1,
+  },
+  moreButton: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  moreText: {
+    color: '#4a9eff',
+    fontSize: 11,
   },
   emptyText: {
     color: '#888',
@@ -444,12 +405,6 @@ const styles = StyleSheet.create({
   variationText: {
     color: '#aaa',
     fontSize: 9,
-  },
-  variation: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    marginVertical: 1,
   },
   variationBracket: {
     color: '#777',

@@ -15,6 +15,8 @@ import { FetchSpec, FetchAccount, GameSourceId, Speed, SPEEDS, FetchError, Fetch
 import { BookBuilder, BuildProgress, reviveSpec } from '@services/books/BookBuilder';
 import { BookService, PendingBuild } from '@services/books/BookService';
 import { BookRecord } from '@types';
+import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 const SOURCE_LABEL: Record<GameSourceId, string> = {
   chesscom: 'Chess.com',
@@ -51,9 +53,15 @@ export default function BuildBookScreen({ navigation, route }: Props) {
   const [sinceYear, setSinceYear] = useState('');
 
   const [building, setBuilding] = useState(false);
+  useKeepAwakeWhile(building);
   const [progress, setProgress] = useState<BuildProgress | null>(null);
   const [pending, setPending] = useState<PendingBuild | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  const showProgress = useCallback((next: BuildProgress) => {
+    setProgress(next);
+    reportBackgroundProgress(next.phase, next.periodsDone, next.periodsTotal);
+  }, []);
 
   useEffect(() => {
     BookService.getPendingBuild().then(setPending);
@@ -78,7 +86,8 @@ export default function BuildBookScreen({ navigation, route }: Props) {
     setProgress({ phase: 'Starting…', periodsDone: 0, periodsTotal: 0, games: 0, plies: 0 });
 
     try {
-      const result = await BookBuilder.refresh(book, setProgress, controller.signal);
+      const result = await runInBackground('Refreshing opening book', () =>
+        BookBuilder.refresh(book, showProgress, controller.signal));
       setBuilding(false);
       Alert.alert(
         result.upToDate ? 'Already Up To Date' : 'Book Refreshed',
@@ -171,9 +180,9 @@ export default function BuildBookScreen({ navigation, route }: Props) {
     setProgress({ phase: 'Starting…', periodsDone: 0, periodsTotal: 0, games: 0, plies: 0 });
 
     try {
-      const result = await BookBuilder.build(
-        spec, displayName, setProgress, controller.signal, resumeFile, kind
-      );
+      const result = await runInBackground('Building opening book', () => BookBuilder.build(
+        spec, displayName, showProgress, controller.signal, resumeFile, kind
+      ));
       setBuilding(false);
       setPending(null);
       Alert.alert(
@@ -205,7 +214,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       Alert.alert('Build Failed', message);
       setPending(await BookService.getPendingBuild());
     }
-  }, [navigation, kind]);
+  }, [navigation, kind, showProgress]);
 
   const handleBuild = () => {
     const spec = buildSpec();

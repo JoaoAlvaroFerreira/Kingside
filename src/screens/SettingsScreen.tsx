@@ -21,6 +21,8 @@ import { BookService } from '@services/books/BookService';
 import { AboutSection } from '@components/settings/AboutSection';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
+import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 interface SettingsScreenProps {
   navigation: any;
@@ -34,6 +36,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
   const [backupBusy, setBackupBusy] = useState(false);
   const [books, setBooks] = useState<BookRecord[]>([]);
   const [bookBusy, setBookBusy] = useState(false);
+  useKeepAwakeWhile(bookBusy);
 
   // Engine settings
   const [moveTime, setMoveTime] = useState(reviewSettings.engine.moveTime.toString());
@@ -141,7 +144,9 @@ ${message}`);
             setBookBusy(true);
             try {
               const controller = new AbortController();
-              const result = await BookBuilder.rebuildIndex(book, () => {}, controller.signal);
+              const result = await runInBackground('Rebuilding index', () => BookBuilder.rebuildIndex(
+                book, p => reportBackgroundProgress(p.phase, p.periodsDone, p.periodsTotal), controller.signal
+              ));
               await refreshBooks();
               Alert.alert(
                 'Index Rebuilt',

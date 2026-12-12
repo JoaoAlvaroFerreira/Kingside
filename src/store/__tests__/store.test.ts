@@ -191,7 +191,7 @@ describe('useStore', () => {
       await useStore.getState().addRepertoire(rep);
       expect(useStore.getState().repertoires).toHaveLength(1);
       expect(useStore.getState().repertoires[0].name).toBe('My Rep');
-      expect(DatabaseService.addRepertoire).toHaveBeenCalledWith(rep);
+      expect(DatabaseService.addRepertoire).toHaveBeenCalledWith(rep, undefined);
     });
 
     it('addRepertoire appends to existing repertoires', async () => {
@@ -210,7 +210,7 @@ describe('useStore', () => {
       await useStore.getState().updateRepertoire(updated);
 
       expect(useStore.getState().repertoires[0].name).toBe('New Name');
-      expect(DatabaseService.updateRepertoire).toHaveBeenCalledWith(updated);
+      expect(DatabaseService.updateRepertoire).toHaveBeenCalledWith(updated, undefined);
     });
 
     it('deleteRepertoire removes from array and persists', async () => {

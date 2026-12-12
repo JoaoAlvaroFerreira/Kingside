@@ -14,6 +14,8 @@ import { useStore } from '@store';
 import { RepertoireColor, BookImportError } from '@types';
 import { splitByOrientation } from '@services/pgn/splitByOrientation';
 import { BookService } from '@services/books/BookService';
+import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 // Three import types: repertoire, user games, master games
 type ImportType = 'repertoire' | 'my-games' | 'master-games';
@@ -92,6 +94,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const [addToId, setAddToId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ groups: ColorGroup[]; drafts: DraftRepertoire[] } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [savedFraction, setSavedFraction] = useState(0);
   const savedRef = useRef(false);
   const repertoires = useStore(s => s.repertoires);
   const addRepertoire = useStore(s => s.addRepertoire);
@@ -101,6 +104,12 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const addMasterGames = useStore(s => s.addMasterGames);
   const cancelRequestedRef = useRef(false);
   const deadlineRef = useRef(0);
+  useKeepAwakeWhile(isImporting || isImportingLichess || isImportingBook || isSaving);
+
+  useEffect(() => {
+    if (isSaving) reportBackgroundProgress('Saving...', savedFraction, 1);
+    else reportBackgroundProgress(progress.phase, progress.current, progress.total);
+  }, [isSaving, savedFraction, progress]);
 
   // Import work is synchronous between batch yields, so an abort can only be
   // observed at a yield point. Every loop that yields calls this first.
@@ -238,32 +247,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     setProgress({ current: 0, total: 0, phase: 'Fetching games from Lichess...' });
 
     try {
-      console.log('[ImportPGN] Fetching games for username:', username);
-
-      // Both targets take the same controls now: the username is entered here rather than
-      // read from a global setting, so one account is not silently assumed to be yours.
-      const max = parseInt(masterGameCount, 10) || 50;
-      const daysBack = parseInt(masterDaysBack, 10) || 0;
-      const pgns = mode === 'master'
-        ? await LichessService.fetchMasterGames(username, max, daysBack || undefined)
-        : await LichessService.fetchUserGames(username, max, daysBack || undefined);
-
-      if (pgns.length === 0) {
-        Alert.alert('No Games', `No games found for user "${username}"`);
-        setIsImportingLichess(false);
-        return;
-      }
-
-      console.log('[ImportPGN] Fetched', pgns.length, 'PGNs from Lichess');
-
-      const combinedPgn = pgns.join('\n\n');
-
-      setIsImporting(true);
-      const imported = await handleImport(combinedPgn);
-      if (!imported) return;
-
-      Alert.alert('Success', `Imported ${pgns.length} games from ${username}`);
-      if (mode === 'master') setLichessUsername('');
+      await runInBackground('Importing from Lichess', () => fetchAndImportGames(username, mode));
     } catch (error: any) {
       console.error('[ImportPGN] Lichess import error:', error);
       Alert.alert('Import Error', error?.message || String(error));
@@ -271,6 +255,34 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       setIsImportingLichess(false);
       setIsImporting(false);
     }
+  };
+
+  const fetchAndImportGames = async (username: string, mode: 'master' | 'user') => {
+    console.log('[ImportPGN] Fetching games for username:', username);
+
+    // Both targets take the same controls now: the username is entered here rather than
+    // read from a global setting, so one account is not silently assumed to be yours.
+    const max = parseInt(masterGameCount, 10) || 50;
+    const daysBack = parseInt(masterDaysBack, 10) || 0;
+    const pgns = mode === 'master'
+      ? await LichessService.fetchMasterGames(username, max, daysBack || undefined)
+      : await LichessService.fetchUserGames(username, max, daysBack || undefined);
+
+    if (pgns.length === 0) {
+      Alert.alert('No Games', `No games found for user "${username}"`);
+      return;
+    }
+
+    console.log('[ImportPGN] Fetched', pgns.length, 'PGNs from Lichess');
+
+    const combinedPgn = pgns.join('\n\n');
+
+    setIsImporting(true);
+    const imported = await handleImport(combinedPgn);
+    if (!imported) return;
+
+    Alert.alert('Success', `Imported ${pgns.length} games from ${username}`);
+    if (mode === 'master') setLichessUsername('');
   };
 
   const handleLichessStudyImport = async () => {
@@ -284,13 +296,12 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     setProgress({ current: 0, total: 0, phase: 'Fetching study from Lichess...' });
 
     try {
-      const pgn = await LichessService.fetchStudyPGN(studyId);
+      await runInBackground('Importing Lichess study', async () => {
+        const pgn = await LichessService.fetchStudyPGN(studyId);
 
-      setIsImporting(true);
-      const imported = await handleImport(pgn);
-      if (!imported) return;
-
-      setLichessStudyUrl('');
+        setIsImporting(true);
+        if (await handleImport(pgn)) setLichessStudyUrl('');
+      });
     } catch (error: any) {
       console.error('[ImportPGN] Lichess study import error:', error);
       Alert.alert('Import Error', error?.message || String(error));
@@ -308,11 +319,11 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const buildDrafts = async (groups: ColorGroup[]): Promise<DraftRepertoire[]> => {
     const drafts: DraftRepertoire[] = [];
     for (const group of groups) {
-      setProgress({ current: 0, total: group.games.length, phase: 'Grouping chapters...' });
+      setProgress({ current: 0, total: 0, phase: 'Grouping chapters...' });
       await new Promise(resolve => requestAnimationFrame(resolve));
 
-      const chapters = await buildChapters(group.games, group.color, async (current, total) => {
-        setProgress({ current, total, phase: 'Building chapters...' });
+      const chapters = await buildChapters(group.games, group.color, async (current, total, phase) => {
+        setProgress({ current, total, phase: `${phase}...` });
         await new Promise(resolve => requestAnimationFrame(resolve));
         throwIfAborted();
       });
@@ -364,39 +375,9 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const savePreview = async () => {
     if (!preview) return;
     setIsSaving(true);
+    setSavedFraction(0);
     try {
-      if (addTo) {
-        await updateRepertoire({
-          ...addTo,
-          chapters: addChapters(addTo.chapters, preview.drafts[0].chapters, generateId),
-          updatedAt: new Date(),
-        });
-      } else {
-        for (const { color: side, chapters } of preview.drafts) {
-          const classification = OpeningClassifier.classifyRepertoire(
-            preview.groups.find(group => group.color === side)!.games,
-            g => PGNService.toUserGame(g).moves,
-            g => PGNService.getECO(g),
-          );
-          await addRepertoire({
-            id: generateId(),
-            name,
-            color: side,
-            openingType: classification.openingType,
-            eco: classification.eco,
-            chapters: chapters.map(({ key: _key, ...chapter }, order) => ({
-              ...chapter,
-              id: generateId(),
-              pgn: '',
-              order,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            })),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          });
-        }
-      }
+      await runInBackground('Saving repertoire', () => writePreview(preview));
       savedRef.current = true;
       navigation.goBack();
     } catch (error: any) {
@@ -405,7 +386,45 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     }
   };
 
-  const handleImport = async (textOverride?: string): Promise<boolean> => {
+  const writePreview = async (preview: { groups: ColorGroup[]; drafts: DraftRepertoire[] }) => {
+    if (addTo) {
+      await updateRepertoire({
+        ...addTo,
+        chapters: addChapters(addTo.chapters, preview.drafts[0].chapters, generateId),
+        updatedAt: new Date(),
+      }, (done, total) => setSavedFraction(done / total));
+    } else {
+      for (const [index, { color: side, chapters }] of preview.drafts.entries()) {
+        const classification = OpeningClassifier.classifyRepertoire(
+          preview.groups.find(group => group.color === side)!.games,
+          g => PGNService.toUserGame(g).moves,
+          g => PGNService.getECO(g),
+        );
+        await addRepertoire({
+          id: generateId(),
+          name,
+          color: side,
+          openingType: classification.openingType,
+          eco: classification.eco,
+          chapters: chapters.map(({ key: _key, ...chapter }, order) => ({
+            ...chapter,
+            id: generateId(),
+            pgn: '',
+            order,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }, (done, total) => setSavedFraction((index + done / total) / preview.drafts.length));
+      }
+    }
+  };
+
+  const handleImport = (textOverride?: string): Promise<boolean> =>
+    runInBackground('Importing PGN', () => importText(textOverride));
+
+  const importText = async (textOverride?: string): Promise<boolean> => {
     // Ensure textOverride is a string (not an event object from button press)
     const text = (typeof textOverride === 'string' ? textOverride : pgnText);
     if (!text || !text.trim()) {
@@ -596,6 +615,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
         onSwitchColor={canSwitch ? switchColor : undefined}
         suggested={suggestion === preview.drafts[0].color ? undefined : suggestion}
         isSaving={isSaving}
+        savedFraction={savedFraction}
         onSave={savePreview}
         onDiscard={() => setPreview(null)}
       />

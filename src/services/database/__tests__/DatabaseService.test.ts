@@ -53,6 +53,7 @@ jest.mock('../WebDatabaseService', () => ({
 }));
 
 import { UserGame, Repertoire, LineStats } from '@types';
+import { MoveTree } from '@utils/MoveTree';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { DatabaseService } = require('../DatabaseService');
 
@@ -673,6 +674,29 @@ describe('DatabaseService', () => {
         expect.stringMatching(/DELETE FROM line_stats WHERE repertoire_id = \?/),
         expect.stringMatching(/DELETE FROM repertoire_moves WHERE repertoire_id = \?/),
       ]));
+    });
+  });
+
+  describe('repertoire position index', () => {
+    it('writes rows in batches, losing none, and reports progress', async () => {
+      await DatabaseService.initialize();
+      mockDb.runAsync.mockClear();
+      const moves = Array(300).fill('Nf3 Nf6 Ng1 Ng8').join(' ').split(' ');
+      const tree = new MoveTree();
+      moves.forEach(san => tree.addMove(san));
+      const progress = jest.fn();
+
+      await DatabaseService.addRepertoire(
+        makeRepertoire({ chapters: [{ id: 'c1', name: 'Long', moveTree: tree.toJSON() } as any] }),
+        progress,
+      );
+
+      const inserts = mockDb.runAsync.mock.calls.filter(([sql]: [string]) =>
+        /INSERT INTO repertoire_moves/.test(sql));
+      expect(inserts).toHaveLength(13);
+      expect(inserts.reduce((sum: number, [, args]: [string, unknown[]]) => sum + args.length / 7, 0))
+        .toBe(1201);
+      expect(progress.mock.calls).toEqual([[1000, 1201], [1201, 1201]]);
     });
   });
 

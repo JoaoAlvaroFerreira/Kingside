@@ -7,7 +7,7 @@ import { normalizeFen } from '@/types/repertoire.types';
 import type { RepertoireColor } from '@types';
 import { openingOf } from '@services/openings/openingNames';
 import { PGNService, ParsedGame, Drills } from './PGNService';
-import { groupByAuthor, groupByOpening, describeChapter, countLines } from './chapterGrouping';
+import { groupByAuthor, groupByOpening, describeChapter, countLines, countMoves } from './chapterGrouping';
 
 export interface BuiltChapter {
   name: string;
@@ -25,8 +25,12 @@ const COURSE_GAME_LINES = 15;
 /** ...and few games start part-way through an opening. */
 const COURSE_MIDLINE_SHARE = 0.25;
 const BAD_MOVE_NAGS = [2, 4, 6];
-/** Games merged between checkpoints. */
-const BATCH = 25;
+/** Work between checkpoints: often enough to see progress, rarely enough not to add to it. */
+const MOVES_PER_CHECKPOINT = 250;
+const GAMES_PER_CHECKPOINT = 25;
+
+export type BuildPhase = 'Naming chapters' | 'Reading moves';
+export type Checkpoint = (done: number, total: number, phase: BuildPhase) => Promise<void>;
 
 const START = normalizeFen(new MoveTree().getStartFen());
 
@@ -86,10 +90,19 @@ function drillLines(section: Section): string[] {
 export async function buildChapters(
   games: ParsedGame[],
   color: RepertoireColor,
-  checkpoint: (done: number, total: number) => Promise<void> = async () => {},
+  checkpoint: Checkpoint = async () => {},
 ): Promise<BuiltChapter[]> {
-  const grouping = groupByAuthor(games)
-    ?? groupByOpening(games, game => openingOf(PGNService.toMoveTree(game)));
+  let grouping = groupByAuthor(games);
+  if (!grouping) {
+    const openings = new Map<ParsedGame, string[]>();
+    for (const game of games) {
+      openings.set(game, openingOf(PGNService.toMoveTree(game)));
+      if (openings.size % GAMES_PER_CHECKPOINT === 0) {
+        await checkpoint(openings.size, games.length, 'Naming chapters');
+      }
+    }
+    grouping = groupByOpening(games, game => openings.get(game)!);
+  }
   const theory = grouping.chapters.flatMap(({ name, games: members }) =>
     READING_ONLY.test(name) ? [] : members.filter(game => !isModel(name, game)));
   const drills = drillRule(isCourse(theory.length > 0 ? theory : games), color);
@@ -100,6 +113,7 @@ export async function buildChapters(
   const positions = new Map<string, MoveNode>();
   const waiting: { draft: Draft; game: ParsedGame }[] = [];
   let done = 0;
+  const total = games.reduce((sum, game) => sum + countMoves(game.moves), 0);
 
   const merge = async (draft: Draft, game: ParsedGame, startFen: string | undefined, path: string[]) => {
     const key = startFen ? normalizeFen(startFen) : START;
@@ -111,7 +125,7 @@ export async function buildChapters(
     const { tree, ends } = section;
     tree.goToStart();
     path.forEach(san => tree.addMove(san));
-    const found = PGNService.mergeGameIntoTree(game, tree, {
+    const steps = PGNService.mergeGameSteps(game, tree, {
       anchor: tree.getCurrentNode(),
       drills: isModel(draft.name, game) || READING_ONLY.test(draft.name) ? readOnly : drills,
       onNode: node => {
@@ -119,8 +133,12 @@ export async function buildChapters(
         if (!positions.has(position)) positions.set(position, node);
       },
     });
-    ends.push(...found.map(node => ({ game: order.get(game)!, node })));
-    if (++done % BATCH === 0) await checkpoint(done, games.length);
+    let step = steps.next();
+    while (!step.done) {
+      if (++done % MOVES_PER_CHECKPOINT === 0) await checkpoint(done, total, 'Reading moves');
+      step = steps.next();
+    }
+    ends.push(...step.value.map(node => ({ game: order.get(game)!, node })));
   };
 
   // Model games go last, out of the way of the chapters being studied
@@ -156,6 +174,7 @@ export async function buildChapters(
     pending = left;
   }
   for (const { draft, game } of pending) await merge(draft, game, game.headers.FEN, []);
+  await checkpoint(done, total, 'Reading moves');
 
   const chapters: BuiltChapter[] = [];
   for (const { name, sections } of drafts) {

@@ -304,7 +304,7 @@ export class PGNService {
     }
 
     // Process the moves with variations
-    this.addParsedMoves(parsed, parsed.moves, moveTree, {});
+    this.drain(this.addParsedMoves(parsed, parsed.moves, moveTree, {}));
 
     // Reset to start position
     moveTree.goToStart();
@@ -322,14 +322,14 @@ export class PGNService {
    * Returns where the drill lines end, in the order the text completes them: at each
    * split the variations come before the continuation, as printed.
    */
-  private static addParsedMoves(
+  private static *addParsedMoves(
     parsed: ParsedGame,
     moves: any[],
     moveTree: MoveTree,
     options: MergeOptions,
     inVariation = false,
     drilled = true,
-  ): MoveNode[] {
+  ): Generator<void, MoveNode[]> {
     const start = moveTree.getCurrentNode();
     const ends: MoveNode[] = [];
     let end = start;
@@ -346,6 +346,7 @@ export class PGNService {
       if (node) {
         this.annotate(node, move);
         options.onNode?.(node);
+        yield;
       } else if (!inVariation && !NULL_MOVES.has(san)) {
         // Broken sidelines are usually prose; only a cut main line loses training material
         parsed.truncated = true;
@@ -355,7 +356,7 @@ export class PGNService {
       if (move.variations?.length) {
         for (const variation of move.variations) {
           moveTree.select(before);
-          ends.push(...this.addParsedMoves(parsed, variation, moveTree, options, true, open));
+          ends.push(...yield* this.addParsedMoves(parsed, variation, moveTree, options, true, open));
         }
         moveTree.select(node ?? before);
       }
@@ -467,10 +468,25 @@ export class PGNService {
    * where its drill lines end. Leaves the tree at its start position.
    */
   static mergeGameIntoTree(parsed: ParsedGame, moveTree: MoveTree, options: MergeOptions = {}): MoveNode[] {
+    return this.drain(this.mergeGameSteps(parsed, moveTree, options));
+  }
+
+  /** `mergeGameIntoTree`, pausing after each move so a caller can report progress. */
+  static *mergeGameSteps(
+    parsed: ParsedGame,
+    moveTree: MoveTree,
+    options: MergeOptions = {},
+  ): Generator<void, MoveNode[]> {
     moveTree.select(options.anchor ?? null);
-    const ends = this.addParsedMoves(parsed, parsed.moves, moveTree, options);
+    const ends = yield* this.addParsedMoves(parsed, parsed.moves, moveTree, options);
     moveTree.goToStart();
     return ends;
+  }
+
+  private static drain<T>(steps: Generator<void, T>): T {
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    return step.value;
   }
 
   /**
