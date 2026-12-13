@@ -2,7 +2,7 @@
 
 Status: **revised 2026-12-12.** Built so far: the local Free limits and the paywall screen. **1.0 ships Free and Pro with no accounts; accounts, sync and Premium are 1.1.** Sections on Supabase, sign-in, entitlement rows and sync describe 1.1. Decisions taken with the maintainer:
 
-- **Licence:** GPLv3-or-later (done: `LICENSE`, About). Stockfish forces the choice; cburnett pieces are the Lichess GPLv2+ files, so they are compatible. **The repo will be public.**
+- **Licence:** GPLv3-or-later (done: `LICENSE`, About). Stockfish forces the choice; cburnett pieces are the Lichess GPLv2+ files, so they are compatible. **The repo is public.**
 - **What tiers gate:** online features (sync, backup) *and* some offline features and limits. The offline gates are a convenience for non-technical users, not protection: anyone can rebuild the app without them.
 - **Backend:** managed (Supabase), no server of our own to run.
 - **Sign-in:** Google first, email code as fallback. No Facebook (Meta app review and business verification for little gain).
@@ -137,7 +137,7 @@ Schema impact: a new SQLite schema version adds the three columns to the synced 
 
 ## GPLv3 consequences to settle (not legal advice)
 
-- Done: `LICENSE` is GPLv3, About links the source repo. The repo must be public by the time the store build ships, and each released version needs a tag (the release script already tags).
+- Done: `LICENSE` is GPLv3, About links the source repo. The repo is public; each released version needs a tag (the release script already tags).
 - Every contributor's code must be licensable under GPLv3. Today it is one author, which is the easy case.
 - **Asset licences:** resolved. The cburnett SVGs are the Lichess files, distributed as GPLv2+. Fallback if that ever changes: Lichess's `chessnut` set (Apache 2.0).
 - **Proprietary SDKs beside GPL Stockfish are the open licensing question.** This covers an ad SDK (see Ads) and also the Play Billing library that Pro needs in 1.0. Worth settling before billing is built.
@@ -146,7 +146,7 @@ Schema impact: a new SQLite schema version adds the three columns to the synced 
 
 ## Build order
 
-1. **Licence and repo:** GPLv3 done; make the repo public.
+1. **Licence and repo:** done.
 2. **Tier gating, local only:** `canUse`/`useEntitlement` with the tier hard-wired from a debug setting, limits and locks in place. Testable with no server at all, and the gating UI (paywall prompt where a locked thing is tapped) gets designed before billing exists.
 3. **Supabase project + schema + RLS**, with tests that user A cannot read user B's rows.
 4. **AuthService + Settings > Account** (Google, email code, sign out, delete account).
