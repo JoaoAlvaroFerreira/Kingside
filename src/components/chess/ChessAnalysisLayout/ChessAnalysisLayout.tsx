@@ -24,6 +24,8 @@ function tabCount(shown: number, hasMore?: boolean, total?: number): string {
   return formatCount(shown, hasMore);
 }
 import { RepertoireMatchList } from '@components/repertoire/RepertoireMatchList';
+import { useEntitlement } from '@hooks/useEntitlement';
+import { canFindPosition, FREE_FIND_POSITION_PLIES } from '@services/tiers/tiers';
 import { MoveTree } from '@utils/MoveTree';
 import { ChapterFenMatch } from '@utils/extractRepertoirePositions';
 import { DatabaseService } from '@services/database/DatabaseService';
@@ -128,6 +130,8 @@ export function ChessAnalysisLayout({
   const compact = useCompactLandscape();
 
   const [activeTab, setActiveTab] = useState<AnalysisTab>('moves');
+  const { tier, showPaywall } = useEntitlement();
+  const findPositionLocked = !canFindPosition(tier, currentFen);
   const [settingsVisible, setSettingsVisible] = useState(false);
 
   useEffect(() => {
@@ -142,7 +146,7 @@ export function ChessAnalysisLayout({
   // unusable once the repertoire set gets large.
   const [repertoireMatches, setRepertoireMatches] = useState<ChapterFenMatch[]>(EMPTY_MATCHES);
   useEffect(() => {
-    if (!visibleTabs.findPosition) {
+    if (!visibleTabs.findPosition || findPositionLocked) {
       setRepertoireMatches(EMPTY_MATCHES);
       return;
     }
@@ -164,7 +168,17 @@ export function ChessAnalysisLayout({
       setRepertoireMatches(matches);
     });
     return () => { cancelled = true; };
-  }, [currentFen, repertoires, visibleTabs.findPosition]);
+  }, [currentFen, repertoires, visibleTabs.findPosition, findPositionLocked]);
+  const lockedFindPosition = (
+    <View style={styles.locked}>
+      <Text style={styles.lockedText}>
+        Free looks up the first {FREE_FIND_POSITION_PLIES / 2} moves of each side.
+      </Text>
+      <TouchableOpacity style={styles.drillButton} onPress={() => showPaywall('findPosition')}>
+        <Text style={styles.drillButtonText}>See Pro</Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   // Flat moves for standalone MoveHistory (narrow/tabbed mode)
   const structureVersion = moveTree.structureVersion;
@@ -198,7 +212,7 @@ export function ChessAnalysisLayout({
     // Only present while preparing against someone, so it never competes for space
     // in ordinary analysis.
     ...(opponentName ? [{ key: 'opponent' as const, label: `${opponentName} (${tabCount((opponentGames ?? []).length, opponentHasMore, opponentTotal)})` }] : []),
-    ...(visibleTabs.findPosition ? [{ key: 'findPosition' as const, label: `Find Position (${repertoireMatches.length})` }] : []),
+    ...(visibleTabs.findPosition ? [{ key: 'findPosition' as const, label: `Find Position (${findPositionLocked ? 'Pro' : repertoireMatches.length})` }] : []),
   ];
   const effectiveActiveTab: AnalysisTab = TABS.some(t => t.key === activeTab) ? activeTab : 'moves';
 
@@ -206,7 +220,7 @@ export function ChessAnalysisLayout({
   // engine + repertoire + both game sources into a mess. The Moves tab keeps the engine
   // arrow it has always had.
   const candidateSource: CandidateSource =
-    effectiveActiveTab === 'findPosition' ? 'repertoire'
+    effectiveActiveTab === 'findPosition' ? (findPositionLocked ? 'none' : 'repertoire')
     : effectiveActiveTab === 'yourGames' ? 'user'
     : effectiveActiveTab === 'opponent' ? 'opponent'
     : effectiveActiveTab === 'masterGames' ? 'master'
@@ -326,11 +340,13 @@ export function ChessAnalysisLayout({
                 <Text style={styles.drillButtonText}>Drill from this position</Text>
               </TouchableOpacity>
             )}
-            <RepertoireMatchList
-              matches={repertoireMatches}
-              onSelect={onSelectRepertoireMatch}
-              defaultCollapsed={false}
-            />
+            {findPositionLocked ? lockedFindPosition : (
+              <RepertoireMatchList
+                matches={repertoireMatches}
+                onSelect={onSelectRepertoireMatch}
+                defaultCollapsed={false}
+              />
+            )}
           </View>
         )}
       </View>
@@ -415,11 +431,13 @@ export function ChessAnalysisLayout({
               )}
               {visibleTabs.findPosition && (
                 <View style={styles.gameListHalf}>
-                  <RepertoireMatchList
-                    matches={repertoireMatches}
-                    onSelect={onSelectRepertoireMatch}
-                    defaultCollapsed={false}
-                  />
+                  {findPositionLocked ? lockedFindPosition : (
+                    <RepertoireMatchList
+                      matches={repertoireMatches}
+                      onSelect={onSelectRepertoireMatch}
+                      defaultCollapsed={false}
+                    />
+                  )}
                 </View>
               )}
             </View>
@@ -509,6 +527,8 @@ const styles = StyleSheet.create({
   tabGameList: {
     flex: 1,
   },
+  locked: { padding: 16, gap: 8 },
+  lockedText: { color: '#888', fontSize: 13, textAlign: 'center' },
   drillButton: {
     backgroundColor: '#4a9eff',
     paddingVertical: 12,

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '@store';
+import { useEntitlement } from '@hooks/useEntitlement';
 import { Guidance, TrainingSession, TrainingConfig, TrainingTimingSettings, normalizeFen } from '@types';
 import { TrainingService } from '@services/training/TrainingService';
 import { SessionSnapshot } from '@services/training/SessionSnapshot';
@@ -35,6 +36,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   const updateLineStats = useStore(s => s.updateLineStats);
   const removeLineStats = useStore(s => s.removeLineStats);
   const reviewSettings = useStore(s => s.reviewSettings);
+  const { can, showPaywall } = useEntitlement();
   const timing: TrainingTimingSettings = reviewSettings.training;
   const { width, height } = useWindowDimensions();
 
@@ -611,6 +613,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         inAlternatives={inAlternatives}
         alternativesDisabled={isAnimating || session.awaitingRating}
         onAlternatives={handleTestAlternatives}
+        can={can}
+        showPaywall={showPaywall}
         onResume={resumeMainSession}
       />
 

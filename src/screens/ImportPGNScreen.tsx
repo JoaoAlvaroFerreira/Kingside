@@ -15,6 +15,8 @@ import { RepertoireColor, BookImportError } from '@types';
 import { splitByOrientation } from '@services/pgn/splitByOrientation';
 import { BookService } from '@services/books/BookService';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { useEntitlement } from '@hooks/useEntitlement';
+import { canAddRepertoires } from '@services/tiers/tiers';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 // Three import types: repertoire, user games, master games
@@ -98,6 +100,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const savedRef = useRef(false);
   const repertoires = useStore(s => s.repertoires);
   const addRepertoire = useStore(s => s.addRepertoire);
+  const { tier, showPaywall, withPro } = useEntitlement();
   const updateRepertoire = useStore(s => s.updateRepertoire);
   const addTo = addToExisting ? repertoires.find(r => r.id === addToId) : undefined;
   const addUserGames = useStore(s => s.addUserGames);
@@ -372,8 +375,17 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     }
   };
 
+  /** False, with the paywall shown, when these would go past the Free repertoire limit. */
+  const roomFor = (colors: RepertoireColor[]) => {
+    if (canAddRepertoires(tier, repertoires, colors)) return true;
+    showPaywall('repertoires');
+    return false;
+  };
+
   const savePreview = async () => {
     if (!preview) return;
+    // Checked here too: Switch Color can move an import to the side that is full.
+    if (!addTo && !roomFor(preview.drafts.map(draft => draft.color))) return;
     setIsSaving(true);
     setSavedFraction(0);
     try {
@@ -477,6 +489,13 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
             .filter(group => group.games.length > 0);
         } else {
           groups = [{ color, games }];
+        }
+
+        // Before the slow part, not after it.
+        if (!addTo && !roomFor(groups.map(group => group.color))) {
+          setIsImporting(false);
+          setFileSelected(false);
+          return false;
         }
 
         setPreview({ groups, drafts: await buildDrafts(groups) });
@@ -718,14 +737,14 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
               </Text>
               <TouchableOpacity
                 style={styles.lichessButton}
-                onPress={() => navigation.navigate('BuildBook')}
+                onPress={() => withPro('openingBooks', () => navigation.navigate('BuildBook'))}
               >
                 <Text style={styles.buttonText}>Build From Account…</Text>
               </TouchableOpacity>
               {showBookFile && (
                 <TouchableOpacity
                   style={[styles.secondaryButton, isImportingBook && styles.buttonDisabled]}
-                  onPress={handleBookImport}
+                  onPress={() => withPro('openingBooks', handleBookImport)}
                   disabled={isImportingBook}
                 >
                   <Text style={styles.buttonText}>

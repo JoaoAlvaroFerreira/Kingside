@@ -11,7 +11,9 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 - [ ] Privacy policy, Data safety form, content rating, store listing assets
 - [ ] With accounts (1.1): in-app and web account deletion
 - [ ] Declare the `dataSync` foreground service in the Play Console
-- [ ] Pro subscription: local gating and paywall, then Play Billing through RevenueCat (`AUTH_DESIGN.md`)
+- [x] Pro subscription: local limits and paywall screen
+- [ ] Play Billing through RevenueCat (`AUTH_DESIGN.md`), then set `RELEASE_TIER` to follow it
+- [ ] Show the RevenueCat app user ID in Settings, and grant Pro to friends from the dashboard
 
 ## Before launch
 - [x] Credits in Settings > About (cburnett pieces are CC BY-SA)

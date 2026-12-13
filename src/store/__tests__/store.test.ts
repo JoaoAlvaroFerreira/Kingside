@@ -200,6 +200,25 @@ describe('useStore', () => {
     });
   });
 
+  describe('tier', () => {
+    afterEach(() => { (global as any).__DEV__ = true; });
+
+    it('starts Free in a debug build and remembers the switch', async () => {
+      await useStore.getState().initialize();
+      expect(useStore.getState().tier).toBe('free');
+
+      await useStore.getState().setDevTier('pro');
+      expect(DatabaseService.saveSetting).toHaveBeenLastCalledWith('devTier', 'pro');
+    });
+
+    // Change this together with billing: until then nobody can buy their way past a limit.
+    it('holds nobody back in a release build', async () => {
+      (global as any).__DEV__ = false;
+      await useStore.getState().initialize();
+      expect(useStore.getState().tier).toBe('pro');
+    });
+  });
+
   describe('repertoire actions', () => {
     it('addRepertoire adds to array and persists', async () => {
       const rep = makeRepertoire({ name: 'My Rep' });

@@ -501,6 +501,13 @@ The six drawer feature screens explain themselves on first open: text in
 ids kept in the `seenIntros` setting. **A change to what a screen does should be checked against
 its text.** Settings > Help shows them again.
 
+## Free and Pro
+
+Limits and locks are data in `services/tiers/tiers.ts`; screens ask `useEntitlement`. **A limit
+stops adding, never reading** — gate where something is created or a feature is started, not
+where the user's own data is shown. A release build is Pro until Play Billing exists
+(`RELEASE_TIER` in the store); debug builds start Free, switched under Settings > Developer.
+
 ## Versioning
 
 The app is pre-1.0 on purpose: **1.0.0 is reserved for the Play Store release.**

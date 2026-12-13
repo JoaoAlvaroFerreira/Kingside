@@ -19,12 +19,16 @@ import {
   AnalysisProgress,
 } from '@types';
 import { SettingsService } from '@services/settings/SettingsService';
+import { Tier } from '@services/tiers/tiers';
 import { ScreenSettingsService } from '@services/settings/ScreenSettingsService';
 import { GameReviewService } from '@services/gameReview/GameReviewService';
 import { EngineAnalyzer } from '@services/engine/EngineAnalyzer';
 import { stockfishBridge } from '@services/engine/StockfishBridge';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
+
+/** Until Play Billing can sell Pro, nobody is held back in a released app. */
+const RELEASE_TIER: Tier = 'pro';
 
 interface AppState {
   // Data
@@ -40,6 +44,9 @@ interface AppState {
   seenIntros: string[];
   markIntroSeen: (id: string) => Promise<void>;
   resetIntros: () => Promise<void>;
+  tier: Tier;
+  /** Debug builds only: switches between tiers to try the limits. */
+  setDevTier: (tier: Tier) => Promise<void>;
   currentReviewSession: GameReviewSession | null;
   isLoading: boolean;
   initStatus: string | null;   // Human-readable progress text shown on the startup loading screen
@@ -102,6 +109,7 @@ export const useStore = create<AppState>((set, get) => ({
   screenSettings: ScreenSettingsService.getDefaults(),
   gameReviewStatuses: [],
   seenIntros: [],
+  tier: RELEASE_TIER,
   currentReviewSession: null,
   isLoading: true,
   initStatus: null,
@@ -121,7 +129,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -130,6 +138,7 @@ export const useStore = create<AppState>((set, get) => ({
         ScreenSettingsService.loadSettings(),
         DatabaseService.getAllGameReviewStatuses(),
         DatabaseService.getSetting<string[]>('seenIntros'),
+        DatabaseService.getSetting<Tier>('devTier'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -149,7 +158,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -163,6 +172,11 @@ export const useStore = create<AppState>((set, get) => ({
         set({ isLoading: false, initStatus: null });
       }
     }
+  },
+
+  setDevTier: async (tier) => {
+    set({ tier });
+    await DatabaseService.saveSetting('devTier', tier);
   },
 
   markIntroSeen: async (id) => {

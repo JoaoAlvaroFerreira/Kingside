@@ -1,6 +1,6 @@
 # Accounts and subscriptions: design
 
-Status: **revised 2026-12-12.** Nothing is built. **1.0 ships Free and Pro with no accounts; accounts, sync and Premium are 1.1.** Sections on Supabase, sign-in, entitlement rows and sync describe 1.1. Decisions taken with the maintainer:
+Status: **revised 2026-12-12.** Built so far: the local Free limits and the paywall screen. **1.0 ships Free and Pro with no accounts; accounts, sync and Premium are 1.1.** Sections on Supabase, sign-in, entitlement rows and sync describe 1.1. Decisions taken with the maintainer:
 
 - **Licence:** GPLv3-or-later (done: `LICENSE`, About). Stockfish forces the choice; cburnett pieces are the Lichess GPLv2+ files, so they are compatible. **The repo will be public.**
 - **What tiers gate:** online features (sync, backup) *and* some offline features and limits. The offline gates are a convenience for non-technical users, not protection: anyone can rebuild the app without them.
@@ -19,8 +19,9 @@ Status: **revised 2026-12-12.** Nothing is built. **1.0 ships Free and Pro with 
 
 - **Free and Pro only.** Pro is a Google Play subscription, checked and restored through RevenueCat with anonymous users. Play ties it to the Google account, so a new phone gets it back with no account of ours. RevenueCat can alias the purchase to a Supabase user in 1.1, so nobody pays twice.
 - **Prepare Against is in Pro**, so Premium later adds only sync and backup and no subscriber loses a feature.
-- **VIP** (maintainer and friends) is a Play promo code or a RevenueCat promotional entitlement.
-- Build order: local gating and paywall; Play products and RevenueCat with the one-month trial; privacy policy, Data safety, closed test.
+- **Free access for the maintainer and friends** is a RevenueCat granted entitlement, given in its dashboard to the app user ID that Settings will show (with a copy button). No code to redeem, nothing secret in the APK, revocable. The anonymous ID changes on reinstall, so a grant is then repeated, until 1.1 ties it to an account. Play promo codes do not do this job: for subscriptions they are only a 3 to 90 day trial.
+- Until billing exists a release build treats everyone as Pro (`RELEASE_TIER` in the store); debug builds start Free, with a switch under Settings > Developer.
+- Build order: local gating and paywall (done); Play products and RevenueCat with the one-month trial; privacy policy, Data safety, closed test.
 - After release: take the APKs off GitHub releases. It only adds a step for someone avoiding Pro, since the source stays public (and each shipped version must stay tagged, for the GPL).
 
 ## Tiers (names fixed, prices open)

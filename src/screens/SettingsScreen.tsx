@@ -19,6 +19,7 @@ import { useStore } from '@store';
 import { BackupService } from '@services/backup/BackupService';
 import { BookService } from '@services/books/BookService';
 import { AboutSection } from '@components/settings/AboutSection';
+import { useEntitlement } from '@hooks/useEntitlement';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
@@ -32,6 +33,8 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
   const reviewSettings = useStore(s => s.reviewSettings);
   const saveReviewSettings = useStore(s => s.saveReviewSettings);
   const resetIntros = useStore(s => s.resetIntros);
+  const setDevTier = useStore(s => s.setDevTier);
+  const { tier, withPro } = useEntitlement();
   const [saving, setSaving] = useState(false);
   const reloadDatabase = useStore(s => s.reloadDatabase);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -595,7 +598,8 @@ ${msg}`)) void runRestore();
                 <View style={styles.bookActions}>
                   <TouchableOpacity
                     style={styles.bookRefresh}
-                    onPress={() => navigation.navigate('BuildBook', { refreshBookId: book.id })}
+                    onPress={() => withPro('openingBooks', () =>
+                      navigation.navigate('BuildBook', { refreshBookId: book.id }))}
                     disabled={bookBusy}
                   >
                     <Text style={styles.bookRefreshText}>Refresh</Text>
@@ -678,6 +682,16 @@ ${msg}`)) void runRestore();
           </TouchableOpacity>
         </View>
 
+        {__DEV__ && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Developer</Text>
+            <View style={styles.devRow}>
+              <Text style={styles.devLabel}>Pro tier (debug builds only)</Text>
+              <Switch value={tier === 'pro'} onValueChange={on => setDevTier(on ? 'pro' : 'free')} />
+            </View>
+          </View>
+        )}
+
         <AboutSection />
       </ScrollView>
     </View>
@@ -733,6 +747,8 @@ const styles = StyleSheet.create({
   content: {
     padding: 10,
   },
+  devRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  devLabel: { color: '#e0e0e0', fontSize: 14 },
   section: {
     marginBottom: 16,
   },

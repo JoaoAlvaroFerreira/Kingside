@@ -18,6 +18,8 @@ import TrainingSessionScreen from '@screens/training/TrainingSessionScreen';
 import GameReviewDashboardScreen from '@screens/gameReview/GameReviewDashboardScreen';
 import GameReviewScreen from '@screens/gameReview/GameReviewScreen';
 import SettingsScreen from '@screens/SettingsScreen';
+import PaywallScreen from '@screens/PaywallScreen';
+import { Feature } from '@services/tiers/tiers';
 import DrawerContent from '@components/navigation/DrawerContent';
 import { withScreenIntro } from '@components/intro/ScreenIntro';
 
@@ -30,6 +32,7 @@ export type RootStackParamList = {
   Games: undefined;
   GameReviewDashboard: undefined;
   Settings: undefined;
+  Paywall: { feature?: Feature } | undefined;
   Home?: undefined;
   ImportPGN: { target: 'repertoire' | 'my-games' | 'master-games' };
   BuildBook: { refreshBookId?: string } | undefined;
@@ -160,6 +163,17 @@ export default function AppNavigator() {
               headerTintColor: '#e0e0e0',
               presentation: 'modal',
               title: 'Import',
+            }}
+          />
+          <Stack.Screen
+            name="Paywall"
+            component={PaywallScreen}
+            options={{
+              headerShown: true,
+              headerStyle: { backgroundColor: '#2c2c2c' },
+              headerTintColor: '#e0e0e0',
+              presentation: 'modal',
+              title: 'Kingside Pro',
             }}
           />
           <Stack.Screen

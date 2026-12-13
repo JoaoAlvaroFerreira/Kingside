@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Guidance } from '@types';
+import { Feature } from '@services/tiers/tiers';
 
 interface SessionMenuProps {
   visible: boolean;
@@ -11,6 +12,8 @@ interface SessionMenuProps {
   alternativesDisabled: boolean;
   onAlternatives: () => void;
   onResume: () => void;
+  can: (feature: Feature) => boolean;
+  showPaywall: (feature: Feature) => void;
 }
 
 const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> = [
@@ -21,8 +24,13 @@ const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> 
 
 export function SessionMenu({
   visible, onClose, guidance, onChangeGuidance,
-  inAlternatives, alternativesDisabled, onAlternatives, onResume,
+  inAlternatives, alternativesDisabled, onAlternatives, onResume, can, showPaywall,
 }: SessionMenuProps) {
+  // The menu closes first: a Modal stays above whatever screen is opened under it.
+  const offerPro = (feature: Feature) => { onClose(); showPaywall(feature); };
+  const semiLocked = !can('semiLearn');
+  const alternativesLocked = !can('alternatives');
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
@@ -32,10 +40,14 @@ export function SessionMenu({
             {GUIDANCE_OPTIONS.map(opt => (
               <TouchableOpacity
                 key={opt.value}
-                onPress={() => onChangeGuidance(opt.value)}
+                onPress={() => (opt.value === 'semi-learn' && semiLocked
+                  ? offerPro('semiLearn')
+                  : onChangeGuidance(opt.value))}
                 style={[styles.segment, guidance === opt.value && styles.segmentActive]}
               >
-                <Text style={styles.segmentText}>{opt.label}</Text>
+                <Text style={styles.segmentText}>
+                  {opt.value === 'semi-learn' && semiLocked ? `${opt.label} · Pro` : opt.label}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -44,9 +56,13 @@ export function SessionMenu({
           <TouchableOpacity
             style={[styles.action, alternativesDisabled && !inAlternatives && styles.actionDisabled]}
             disabled={alternativesDisabled && !inAlternatives}
-            onPress={() => { onClose(); (inAlternatives ? onResume : onAlternatives)(); }}
+            onPress={() => {
+              if (!inAlternatives && alternativesLocked) { offerPro('alternatives'); return; }
+              onClose();
+              (inAlternatives ? onResume : onAlternatives)();
+            }}
           >
-            <Text style={styles.actionText}>{inAlternatives ? 'Resume Line' : 'Alternatives'}</Text>
+            <Text style={styles.actionText}>{inAlternatives ? 'Resume Line' : alternativesLocked ? 'Alternatives · Pro' : 'Alternatives'}</Text>
             <Text style={styles.hint}>
               {inAlternatives
                 ? 'Go back to the line you were drilling'

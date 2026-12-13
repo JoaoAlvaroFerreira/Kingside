@@ -12,6 +12,8 @@ import {
 import { useStore } from '@store';
 import { LineSelection, LineOrder, Guidance, RepertoireColor } from '@types';
 import { LineExtractor } from '@services/training/LineExtractor';
+import { useEntitlement } from '@hooks/useEntitlement';
+import { Feature } from '@services/tiers/tiers';
 
 /** Mistake rate at or above which a line is reported as one you are struggling with. */
 const WEAK_LINE_THRESHOLD = 0.3;
@@ -41,7 +43,7 @@ const FROM_POSITION_OPTION = {
   hint: 'Only lines that reach the position you came from, each starting there.',
 };
 
-const ORDER_OPTIONS: Array<{ value: LineOrder; label: string; hint: string }> = [
+const ORDER_OPTIONS: Array<{ value: LineOrder; label: string; hint: string; pro?: Feature }> = [
   {
     value: 'depth-first',
     label: 'Depth-first',
@@ -50,6 +52,7 @@ const ORDER_OPTIONS: Array<{ value: LineOrder; label: string; hint: string }> = 
   {
     value: 'width-first',
     label: 'Width-first',
+    pro: 'widthFirst',
     hint: 'Drill every line a few moves deep, then go deeper on all of them.',
   },
   {
@@ -59,7 +62,7 @@ const ORDER_OPTIONS: Array<{ value: LineOrder; label: string; hint: string }> = 
   },
 ];
 
-const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> = [
+const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string; pro?: Feature }> = [
   {
     value: 'none',
     label: 'None',
@@ -73,6 +76,7 @@ const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> 
   {
     value: 'semi-learn',
     label: 'Semi-learn',
+    pro: 'semiLearn',
     hint: 'Teaches each move once. The arrow stops after you play it correctly, and comes back if you later get it wrong.',
   },
 ];
@@ -88,6 +92,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
   const fromFen = route?.params?.fromFen;
   const repertoires = useStore(s => s.repertoires);
   const lineStats = useStore(s => s.lineStats);
+  const { can, showPaywall } = useEntitlement();
 
   const [selectedColor, setSelectedColor] = useState<RepertoireColor | null>(null);
   const [selectedRepertoireId, setSelectedRepertoireId] = useState<string | null>(null);
@@ -318,10 +323,10 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
             <TouchableOpacity
               key={opt.value}
               style={styles.radioOption}
-              onPress={() => setOrder(opt.value)}
+              onPress={() => (opt.pro && !can(opt.pro) ? showPaywall(opt.pro) : setOrder(opt.value))}
             >
               <View style={[styles.radio, order === opt.value && styles.radioSelected]} />
-              <Text style={styles.radioText}>{opt.label}</Text>
+              <Text style={styles.radioText}>{opt.pro && !can(opt.pro) ? `${opt.label} · Pro` : opt.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -338,10 +343,10 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
             <TouchableOpacity
               key={opt.value}
               style={styles.radioOption}
-              onPress={() => setGuidance(opt.value)}
+              onPress={() => (opt.pro && !can(opt.pro) ? showPaywall(opt.pro) : setGuidance(opt.value))}
             >
               <View style={[styles.radio, guidance === opt.value && styles.radioSelected]} />
-              <Text style={styles.radioText}>{opt.label}</Text>
+              <Text style={styles.radioText}>{opt.pro && !can(opt.pro) ? `${opt.label} · Pro` : opt.label}</Text>
             </TouchableOpacity>
           ))}
         </View>

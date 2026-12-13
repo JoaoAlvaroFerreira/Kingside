@@ -19,6 +19,7 @@ import { BookRecord, FetchError, HeroColor } from '@types';
 import { BookService } from '@services/books/BookService';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { useEntitlement } from '@hooks/useEntitlement';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 interface Props {
@@ -29,6 +30,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
   const [opponents, setOpponents] = useState<BookRecord[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   useKeepAwakeWhile(busy !== null);
+  const { withPro } = useEntitlement();
 
   const load = useCallback(() => {
     BookService.listBooks('opponent').then(setOpponents);
@@ -38,7 +40,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const addOpponent = () => {
-    navigation.navigate('BuildBook', { kind: 'opponent' });
+    withPro('prepareAgainst', () => navigation.navigate('BuildBook', { kind: 'opponent' }));
   };
 
   /**
@@ -195,11 +197,12 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
                 <>
                   <TouchableOpacity
                     style={styles.action}
-                    onPress={() => navigation.navigate('BuildBook', { refreshBookId: book.id })}
+                    onPress={() => withPro('prepareAgainst', () =>
+                      navigation.navigate('BuildBook', { refreshBookId: book.id }))}
                   >
                     <Text style={styles.actionText}>Refresh</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => addOtbGames(book)}>
+                  <TouchableOpacity style={styles.action} onPress={() => withPro('prepareAgainst', () => addOtbGames(book))}>
                     <Text style={styles.actionText}>Add OTB PGN</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.action} onPress={() => rebuild(book)}>
