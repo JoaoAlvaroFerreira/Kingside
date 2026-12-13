@@ -45,8 +45,8 @@ Kingside.apk
 # Lichess API spec (contains example tokens flagged by secret scanning)
 lichess-api.json
 
-# Large PGN corpora — sample/test data, not source
-example_pgns/naroditsky.pgn
+# Local sample games, not part of the repo
+example_pgns/
 
 # Copyrighted sample files, never committed
 Phone PGNs/
