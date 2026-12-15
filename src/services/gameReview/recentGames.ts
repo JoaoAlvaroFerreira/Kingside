@@ -1,0 +1,153 @@
+/**
+ * The player's latest online games, checked against their repertoire.
+ */
+
+import {
+  FetchSpec, GameSourceId, Line, LineStats, Repertoire, RepertoireColor, UserGame,
+} from '@types';
+import { getGameSource, scanGame } from '@services/gameSources';
+import { buildRepertoireIndex, findGameOutcome, GameOutcome, RepertoireIndex } from './repertoireDeviation';
+
+export type PlayerAccounts = Partial<Record<GameSourceId, string>>;
+
+export const ACCOUNTS_SETTING = 'playerAccounts';
+/** Ids of the last fetch, so the list survives a restart and follows repertoire edits. */
+export const RECENT_IDS_SETTING = 'recentGameIds';
+/** Games whose misses have already been made due, so checking again does not reset them. */
+export const SCHEDULED_IDS_SETTING = 'recentGameScheduledIds';
+
+export const RECENT_GAME_COUNT = 20;
+/** An early miss has hundreds of lines behind it; only this many are made due. */
+const LINES_PER_MISS = 5;
+
+export interface CheckedGame {
+  game: UserGame;
+  color: RepertoireColor;
+  outcome: GameOutcome;
+}
+
+export type MissedOutcome = Extract<GameOutcome, { kind: 'missed' }>;
+
+/** One forgotten move, however many games it was forgotten in. */
+export interface Miss {
+  color: RepertoireColor;
+  outcome: MissedOutcome;
+  games: UserGame[];
+}
+
+export function playerColor(game: UserGame, accounts: PlayerAccounts): RepertoireColor | null {
+  const names = Object.values(accounts).map(n => n?.trim().toLowerCase()).filter(Boolean);
+  if (names.includes(game.white.toLowerCase())) return 'white';
+  if (names.includes(game.black.toLowerCase())) return 'black';
+  return null;
+}
+
+export function toUserGame(pgn: string): UserGame {
+  const { headers, moves } = scanGame(pgn);
+  const date = headers.UTCDate || headers.Date || '';
+  // Both sites give each game a permanent URL, so fetching it again replaces it
+  const url = headers.Link || headers.Site || '';
+  return {
+    id: url.includes('/') ? url : `${headers.White}-${headers.Black}-${date}-${headers.UTCTime}`,
+    pgn,
+    white: headers.White || '?',
+    black: headers.Black || '?',
+    result: headers.Result || '*',
+    date,
+    event: headers.Event,
+    site: url,
+    eco: headers.ECO,
+    moves,
+    startFen: headers.FEN,
+    importedAt: new Date(),
+  };
+}
+
+function playedAt(game: UserGame): string {
+  const time = /\[UTCTime "([^"]*)"\]/.exec(game.pgn)?.[1] ?? '';
+  return `${game.date} ${time}`;
+}
+
+/** The latest games across every saved account, newest first. */
+export async function fetchRecentGames(
+  accounts: PlayerAccounts,
+  signal: AbortSignal
+): Promise<UserGame[]> {
+  const spec: FetchSpec = {
+    accounts: [],
+    // Bullet mistakes say more about the clock than about the repertoire
+    speeds: ['blitz', 'rapid', 'classical', 'correspondence'],
+    ratedOnly: false,
+    standardOnly: true,
+  };
+
+  const games: UserGame[] = [];
+  for (const [source, username] of Object.entries(accounts) as [GameSourceId, string][]) {
+    if (!username?.trim()) continue;
+    const pgns = await getGameSource(source).fetchRecent(
+      spec, { source, username }, RECENT_GAME_COUNT, signal
+    );
+    games.push(...pgns.map(toUserGame).filter(g => g.moves.length > 0));
+  }
+
+  return games
+    .sort((a, b) => playedAt(b).localeCompare(playedAt(a)))
+    .slice(0, RECENT_GAME_COUNT);
+}
+
+export function checkGames(
+  games: UserGame[],
+  accounts: PlayerAccounts,
+  repertoires: Repertoire[]
+): CheckedGame[] {
+  const indexes: Partial<Record<RepertoireColor, RepertoireIndex>> = {};
+  const checked: CheckedGame[] = [];
+  for (const game of games) {
+    const color = playerColor(game, accounts);
+    if (!color) continue;
+    indexes[color] ??= buildRepertoireIndex(repertoires, color);
+    checked.push({
+      game,
+      color,
+      outcome: findGameOutcome(game.moves, color, indexes[color]!, game.startFen),
+    });
+  }
+  return checked;
+}
+
+/** Misses of the same position together, the most repeated first, then the most recent. */
+export function groupMisses(checked: CheckedGame[]): Miss[] {
+  const misses = new Map<string, Miss>();
+  for (const { game, color, outcome } of checked) {
+    if (outcome.kind !== 'missed') continue;
+    const key = `${color} ${outcome.fen}`;
+    const miss = misses.get(key);
+    if (miss) miss.games.push(game);
+    else misses.set(key, { color, outcome, games: [game] });
+  }
+  return [...misses.values()].sort((a, b) => b.games.length - a.games.length);
+}
+
+/** Stats rows that make the lines through a miss due now. */
+export function dueRows(lines: Line[], existing: LineStats[], now: Date): LineStats[] {
+  return lines.slice(0, LINES_PER_MISS).map(line => {
+    const stats = existing.find(s => s.lineId === line.id) ?? {
+      lineId: line.id,
+      repertoireId: line.repertoireId,
+      chapterId: line.chapterId,
+      easeFactor: 2.5,
+      totalDrills: 0,
+      correctCount: 0,
+      mistakeCount: 0,
+    };
+    // Counted as a mistake so "Recommended" ranks it up too
+    return {
+      ...stats,
+      interval: 0,
+      repetitions: 0,
+      nextReviewDate: now,
+      totalDrills: stats.totalDrills + 1,
+      mistakeCount: stats.mistakeCount + 1,
+    };
+  });
+}

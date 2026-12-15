@@ -106,6 +106,18 @@ class ChessComSourceClass implements GameSource {
     }
     return kept;
   }
+
+  async fetchRecent(
+    spec: FetchSpec, account: FetchAccount, max: number, signal: AbortSignal
+  ): Promise<string[]> {
+    const periods = await this.listPeriods(spec, account, signal);
+    const games: string[] = [];
+    for (let i = periods.length - 1; i >= 0 && games.length < max; i--) {
+      const month = await this.fetchPeriod(spec, account, periods[i], signal);
+      games.push(...month.reverse());
+    }
+    return games.slice(0, max);
+  }
 }
 
 /** A month is in range if it overlaps the spec's window at all. */

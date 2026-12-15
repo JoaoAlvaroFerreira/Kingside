@@ -94,6 +94,27 @@ class LichessSourceClass implements GameSource {
     if (!body.trim()) return [];
     return splitGames(body);
   }
+
+  async fetchRecent(
+    spec: FetchSpec, account: FetchAccount, max: number, signal: AbortSignal
+  ): Promise<string[]> {
+    const user = encodeURIComponent(account.username.trim());
+    // Proves the account exists, so the export's 404 can only mean throttling
+    await httpGet(`${API}/user/${user}`, signal, { accept: 'application/json', token: spec.token });
+
+    const params = new URLSearchParams({
+      max: String(max),
+      evals: 'true',
+      perfType: spec.speeds.map(s => PERF[s]).join(','),
+    });
+    if (spec.ratedOnly) params.set('rated', 'true');
+    const body = await httpGet(
+      `${API}/games/user/${user}?${params.toString()}`,
+      signal,
+      { accept: 'application/x-chess-pgn', token: spec.token, notFound: 'throttled' }
+    );
+    return body.trim() ? splitGames(body) : [];
+  }
 }
 
 function clampSince(monthStart: number, spec: FetchSpec): number {

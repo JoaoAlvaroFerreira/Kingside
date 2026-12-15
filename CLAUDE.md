@@ -393,6 +393,19 @@ One automatic path, no format checkboxes: `parsePgn` -> `buildChapters` (`servic
 - `Phone PGNs/` holds copyrighted samples, never committed; `corpus*.test.ts` run only
   where it exists.
 
+## Recent games
+
+Game Review opens on the player's latest online games (`services/gameReview/recentGames.ts`),
+checked against the repertoire **without the engine**; Stockfish runs only when one game is
+opened. `repertoireDeviation.ts` decides the outcome:
+
+- **Lookups are by FEN, never ply**, and the whole game is walked, so transpositions count and
+  an opponent's surprise that transposes back leaves later moves checkable.
+- Only a `missed` outcome (a prepared move not played, landing outside the repertoire) makes
+  lines due, at most 5 per miss and once per game. Gaps and lines that ran out are listed only.
+- A position where a line ends has nothing to deviate from, in the engine review too.
+- Usernames are stored in the `playerAccounts` setting, on the device.
+
 ## Prepare Against
 
 An opponent profile is an opening book with `kind = 'opponent'`. Two rules make it

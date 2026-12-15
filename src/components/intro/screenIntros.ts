@@ -45,8 +45,8 @@ export const SCREEN_INTROS = {
   GameReviewDashboard: {
     title: 'Game Review',
     points: [
-      'Pick one of your games and the colour you played.',
-      'The review marks where you left your repertoire and, with the engine, your inaccuracies and mistakes.',
+      'Enter your Lichess or Chess.com username to check your latest games for moves you had prepared but did not play. Those lines become due for training.',
+      'Open any game for an engine review of your inaccuracies and mistakes.',
       'Step through the key moves or follow the evaluation graph.',
     ],
   },

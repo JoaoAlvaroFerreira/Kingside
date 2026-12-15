@@ -278,7 +278,7 @@ export const GameReviewService = {
       );
 
       // Update tracking state
-      if (repertoireMatch && !repertoireMatch.matched && !hasEverDeviated) {
+      if (this.isDeviation(repertoireMatch) && !hasEverDeviated) {
         hasEverDeviated = true;
       }
       wasInRepertoireLastMove = isInRepertoireNow;
@@ -311,7 +311,7 @@ export const GameReviewService = {
       .map((m, i) => (m.isKeyMove ? i : -1))
       .filter(i => i !== -1);
 
-    const followedRepertoire = moves.every(m => !m.repertoireMatch || m.repertoireMatch.matched);
+    const followedRepertoire = moves.every(m => !this.isDeviation(m.repertoireMatch));
 
     console.log(`Review session created: ${moves.length} moves, ${keyMoveIndices.length} key moves`);
 
@@ -443,16 +443,15 @@ export const GameReviewService = {
     // Resulting position not found anywhere in repertoire
     const beforeFen = normalizeFen(preFen);
     let beforePositionInRepertoire = false;
-    let expectedMovesFromBeforePosition: string[] = [];
+    const expectedMovesFromBeforePosition: string[] = [];
 
     for (const [, positions] of positionMap) {
-      if (positions.has(beforeFen)) {
-        beforePositionInRepertoire = true;
-        const movesSet = positions.get(beforeFen);
-        expectedMovesFromBeforePosition = movesSet ? Array.from(movesSet) : [];
-        break;
-      }
+      positions.get(beforeFen)?.forEach(move => {
+        if (!expectedMovesFromBeforePosition.includes(move)) expectedMovesFromBeforePosition.push(move);
+      });
     }
+    // A position where a line simply ends has nothing to deviate from
+    beforePositionInRepertoire = expectedMovesFromBeforePosition.length > 0;
 
     if (beforePositionInRepertoire) {
       console.log(`  [FEN-Match] DEVIATION - Before position was in repertoire, but move leads outside`);
@@ -473,6 +472,11 @@ export const GameReviewService = {
     }
   },
 
+
+  /** Leaving a prepared move - not merely being somewhere the repertoire never reached. */
+  isDeviation(match: RepertoireMatchResult | undefined): boolean {
+    return !!match && !match.matched && match.deviationType !== 'coverage-gap';
+  },
 
   /**
    * Find master games at a position
@@ -561,10 +565,10 @@ export const GameReviewService = {
     }
 
     // Repertoire deviations are key moves ONLY if this is the first deviation
-    if (repertoireMatch && !repertoireMatch.matched && !hasAlreadyDeviated) {
+    if (this.isDeviation(repertoireMatch) && !hasAlreadyDeviated) {
       return {
         isKeyMove: true,
-        keyMoveReason: repertoireMatch.isUserMove ? 'repertoire-deviation' : 'opponent-novelty',
+        keyMoveReason: repertoireMatch!.isUserMove ? 'repertoire-deviation' : 'opponent-novelty',
       };
     }
 

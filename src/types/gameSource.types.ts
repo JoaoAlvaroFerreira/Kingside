@@ -98,4 +98,6 @@ export interface GameSource {
   fetchPeriod(
     spec: FetchSpec, account: FetchAccount, period: FetchPeriod, signal: AbortSignal
   ): Promise<string[]>;
+  /** The account's latest games matching the spec, newest first, at most `max`. */
+  fetchRecent(spec: FetchSpec, account: FetchAccount, max: number, signal: AbortSignal): Promise<string[]>;
 }

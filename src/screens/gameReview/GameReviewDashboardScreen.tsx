@@ -17,6 +17,8 @@ import {
 import { useStore } from '@store';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame } from '@types';
+import { RecentGamesPanel } from '@components/gameReview/RecentGamesPanel';
+import { ACCOUNTS_SETTING, PlayerAccounts, playerColor } from '@services/gameReview/recentGames';
 import { useFocusEffect } from '@react-navigation/native';
 
 interface GameReviewDashboardScreenProps {
@@ -32,6 +34,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
   const isAnalyzing = useStore(s => s.isAnalyzing);
   const analysisProgress = useStore(s => s.analysisProgress);
   const [filterTab, setFilterTab] = useState<FilterTab>('all');
+  const [view, setView] = useState<'recent' | 'games'>('recent');
   const [startingReview, setStartingReview] = useState(false);
   const [colorPromptGameId, setColorPromptGameId] = useState<string | null>(null);
   const [allLoadedGames, setAllLoadedGames] = useState<UserGame[]>([]);
@@ -138,7 +141,11 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
   };
 
   const handleReviewGame = async (gameId: string) => {
-    setColorPromptGameId(gameId);
+    const game = games.find(g => g.id === gameId);
+    const accounts = await DatabaseService.getSetting<PlayerAccounts>(ACCOUNTS_SETTING);
+    const color = game && accounts && playerColor(game, accounts);
+    if (color) await handleColorSelected(gameId, color);
+    else setColorPromptGameId(gameId);
   };
 
   const getStatus = (gameId: string) => {
@@ -150,7 +157,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>Game Review</Text>
-        <TouchableOpacity
+        {view === 'games' && <TouchableOpacity
           style={[styles.startButton, stats.unreviewed === 0 && styles.startButtonDisabled]}
           onPress={handleStartReviewAll}
           disabled={stats.unreviewed === 0 || startingReview || isAnalyzing}
@@ -160,7 +167,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
           ) : (
             <Text style={styles.startButtonText}>Start Review ({stats.unreviewed})</Text>
           )}
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
 
       {/* Analysis Loading Overlay */}
@@ -185,8 +192,28 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
         </View>
       )}
 
-      {/* Stats */}
       {!isAnalyzing && (
+        <View style={styles.tabs}>
+          {(['recent', 'games'] as const).map(id => (
+            <TouchableOpacity
+              key={id}
+              style={[styles.tab, view === id && styles.tabActive]}
+              onPress={() => setView(id)}
+            >
+              <Text style={[styles.tabText, view === id && styles.tabTextActive]}>
+                {id === 'recent' ? 'Recent games' : 'All games'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {!isAnalyzing && view === 'recent' && (
+        <RecentGamesPanel navigation={navigation} onReviewGame={handleColorSelected} />
+      )}
+
+      {/* Stats */}
+      {!isAnalyzing && view === 'games' && (
         <View style={styles.statsContainer}>
           <View style={styles.statItem}>
             <Text style={styles.statValue}>{stats.total}</Text>
@@ -204,7 +231,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
       )}
 
       {/* Filter Tabs */}
-      {!isAnalyzing && (
+      {!isAnalyzing && view === 'games' && (
         <View style={styles.tabs}>
           <TouchableOpacity
             style={[styles.tab, filterTab === 'all' && styles.tabActive]}
@@ -234,7 +261,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
       )}
 
       {/* Game List */}
-      {!isAnalyzing && (
+      {!isAnalyzing && view === 'games' && (
         <>
           {isLoadingGames ? (
             <View style={styles.loadingContainer}>
