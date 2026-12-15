@@ -140,6 +140,11 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   const hasPrecomputedEval = currentEval !== undefined;
   const evalBarVisible = engineEnabled || hasPrecomputedEval;
 
+  const configuredLines = useStore(s => s.reviewSettings.engine.multiPV);
+  const engineLineCount = hasPrecomputedEval
+    ? Math.max(currentEval?.lines?.length ?? 0, ...moveEvals.map(m => m.evaluation?.lines?.length ?? 0))
+    : engineEnabled ? configuredLines : 0;
+
   const isWideScreen = Boolean(sidePanel) || (width > 700 && width > height);
 
   // Board fills available width, capped by height so it stays on screen.
@@ -266,9 +271,9 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
         {/* ── Wide: right column — same height as board ── */}
         {isWideScreen && (
           <View style={[styles.rightColumn, { height: actualBoardSize }]}>
-            {evalBarVisible && activeEval && (
+            {engineLineCount > 0 && (
               <View style={styles.engineLinesWide}>
-                <EngineLines evaluation={activeEval} />
+                <EngineLines evaluation={activeEval} lineCount={engineLineCount} />
               </View>
             )}
             {moveHistoryVisible && moveTree && onNavigate && (
@@ -296,9 +301,9 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
         )}
 
         {/* ── Narrow: engine lines + move history below board ── */}
-        {!isWideScreen && evalBarVisible && activeEval && (
+        {!isWideScreen && engineLineCount > 0 && (
           <View style={styles.engineLinesNarrow}>
-            <EngineLines evaluation={activeEval} />
+            <EngineLines evaluation={activeEval} lineCount={engineLineCount} />
           </View>
         )}
         {!isWideScreen && moveHistoryVisible && moveTree && onNavigate && (

@@ -17,6 +17,9 @@ export interface SM2Progress {
   repetitions: number;
 }
 
+/** A study day turns over at 4am, so a late-night session still counts as that evening. */
+const DAY_START_HOUR = 4;
+
 export const SM2Service = {
   /**
    * Calculate next review schedule based on quality rating (0-5)
@@ -51,8 +54,11 @@ export const SM2Service = {
       easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
     );
 
+    // Due from the start of the day, not N x 24h: yesterday evening's line is due this morning
     const nextReviewDate = new Date();
+    nextReviewDate.setHours(nextReviewDate.getHours() - DAY_START_HOUR);
     nextReviewDate.setDate(nextReviewDate.getDate() + interval);
+    nextReviewDate.setHours(DAY_START_HOUR, 0, 0, 0);
 
     return { easeFactor, interval, repetitions, nextReviewDate };
   },

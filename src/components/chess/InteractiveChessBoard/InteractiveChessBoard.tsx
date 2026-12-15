@@ -10,7 +10,7 @@
  * - Drag overlay persists until new FEN arrives to eliminate blink gap
  */
 
-import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -112,7 +112,9 @@ interface SquareProps {
   isDragSource: boolean;
   hasPiece: boolean;
   squareSize: number;
-  isAnimatingFrom: boolean;
+  isAnimatingTo: boolean;
+  fileLabel?: string;
+  rankLabel?: string;
 }
 
 const MemoizedSquare = React.memo(({
@@ -123,9 +125,16 @@ const MemoizedSquare = React.memo(({
   isDragSource,
   hasPiece,
   squareSize,
-  isAnimatingFrom,
+  isAnimatingTo,
+  fileLabel,
+  rankLabel,
 }: SquareProps) => {
-  const showPiece = pieceKey && !isDragSource && !isAnimatingFrom;
+  const showPiece = pieceKey && !isDragSource && !isAnimatingTo;
+  const labelStyle = {
+    color: isLight ? styles.darkSquare.backgroundColor : styles.lightSquare.backgroundColor,
+    fontSize: squareSize * 0.2,
+    lineHeight: squareSize * 0.24,
+  };
   return (
     <View
       style={[
@@ -136,6 +145,8 @@ const MemoizedSquare = React.memo(({
         isValidMove && styles.validMoveSquare,
       ]}
     >
+      {rankLabel && <Text style={[styles.rankLabel, labelStyle]}>{rankLabel}</Text>}
+      {fileLabel && <Text style={[styles.fileLabel, labelStyle]}>{fileLabel}</Text>}
       {showPiece && <MemoizedPiece pieceKey={pieceKey} size={squareSize * 0.85} />}
       {isValidMove && !hasPiece && <View style={styles.validMoveDot} />}
       {isValidMove && hasPiece && !isDragSource && (
@@ -151,7 +162,9 @@ const MemoizedSquare = React.memo(({
   prev.isDragSource === next.isDragSource &&
   prev.hasPiece === next.hasPiece &&
   prev.squareSize === next.squareSize &&
-  prev.isAnimatingFrom === next.isAnimatingFrom
+  prev.isAnimatingTo === next.isAnimatingTo &&
+  prev.fileLabel === next.fileLabel &&
+  prev.rankLabel === next.rankLabel
 );
 MemoizedSquare.displayName = 'MemoizedSquare';
 
@@ -168,7 +181,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
   fen,
   onMove,
   orientation = 'white',
-  showCoordinates: _showCoordinates = true,
+  showCoordinates = true,
   disabled = false,
   boardSizePixels,
   bestMove,
@@ -199,6 +212,8 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
   // A pawn move to the last rank, waiting for the piece to be picked
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const prevFenRef = useRef(fen);
+  const fenRef = useRef(fen);
+  fenRef.current = fen;
 
   const boardRef = useRef<View>(null);
   const boardOrigin = useRef({ x: 0, y: 0 });
@@ -242,8 +257,9 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
   }, [fen]);
 
   // Detect move by comparing previous and current FEN, then animate
+  // Before paint, or the piece flashes at its destination for a frame first
   const prevBoardRef = useRef(board);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const prev = prevBoardRef.current;
     prevBoardRef.current = board;
 
@@ -280,7 +296,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
         duration: 150,
         useNativeDriver: true,
       }).start(() => {
-        setMoveAnim(null);
+        setMoveAnim(current => (current?.progress === progress ? null : current));
       });
     }
   }, [board]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -364,23 +380,30 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
     }
   }, [getValidMoves, executeMove]);
 
+  // measure() answers asynchronously, and the origin from onLayout is wrong if the screen was
+  // still sliding in. Callbacks run in call order, so a release still follows its grant.
+  const withBoardOrigin = useCallback((action: () => void) => {
+    const board = boardRef.current;
+    if (!board) return;
+    board.measure((_x, _y, _w, _h, pageX, pageY) => {
+      boardOrigin.current = { x: pageX, y: pageY };
+      action();
+    });
+  }, []);
+
   // PanResponder created once — reads all mutable state from refs
   const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => !boardDataRef.current.disabled,
     onMoveShouldSetPanResponder: () => !boardDataRef.current.disabled,
 
     onPanResponderGrant: (evt: GestureResponderEvent) => {
+      const { pageX, pageY } = evt.nativeEvent;
+      withBoardOrigin(() => {
       const { board: b, currentTurn: turn, squareSize: sz, filesArray: fa, ranksArray: ra, disabled: dis } = boardDataRef.current;
       if (dis) return;
 
-      const touch = evt.nativeEvent;
-
-      boardRef.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
-        boardOrigin.current = { x: pageX, y: pageY };
-      });
-
-      const relX = touch.pageX - boardOrigin.current.x;
-      const relY = touch.pageY - boardOrigin.current.y;
+      const relX = pageX - boardOrigin.current.x;
+      const relY = pageY - boardOrigin.current.y;
 
       const square = getSquareFromPosition(relX, relY);
       if (!square) return;
@@ -403,6 +426,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
         });
         setDragOverlay({ piece: pieceKey, position: dragPositionRef.current });
       }
+      });
     },
 
     onPanResponderMove: (evt: GestureResponderEvent, _gestureState: PanResponderGestureState) => {
@@ -419,9 +443,10 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
     },
 
     onPanResponderRelease: (evt: GestureResponderEvent, _gestureState: PanResponderGestureState) => {
-      const touch = evt.nativeEvent;
-      const relX = touch.pageX - boardOrigin.current.x;
-      const relY = touch.pageY - boardOrigin.current.y;
+      const { pageX, pageY } = evt.nativeEvent;
+      withBoardOrigin(() => {
+      const relX = pageX - boardOrigin.current.x;
+      const relY = pageY - boardOrigin.current.y;
       const from = draggingFromRef.current;
 
       if (!from) {
@@ -444,7 +469,12 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
           if (!isPromotion) {
             setDropGhost({ piece: draggingPieceRef.current!, square: targetSquare });
           }
+          const droppedOn = fenRef.current;
           executeMove(from, targetSquare);
+          // A screen can refuse the move (a wrong answer in a drill); no new FEN will come
+          requestAnimationFrame(() => {
+            if (fenRef.current === droppedOn) setDropGhost(null);
+          });
         } else if (targetSquare === from) {
           setSelectedSquare(from);
           setValidMoves(moves);
@@ -457,15 +487,18 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
       if (!targetSquare || targetSquare !== from) {
         setValidMoves([]);
       }
+      });
     },
 
     onPanResponderTerminate: () => {
-      draggingFromRef.current = null;
-      draggingPieceRef.current = null;
-      setDragOverlay(null);
-      setValidMoves([]);
+      withBoardOrigin(() => {
+        draggingFromRef.current = null;
+        draggingPieceRef.current = null;
+        setDragOverlay(null);
+        setValidMoves([]);
+      });
     },
-  }), [getSquareFromPosition, getValidMoves, executeMove, handleTap]);
+  }), [getSquareFromPosition, getValidMoves, executeMove, handleTap, withBoardOrigin]);
 
   // Compute animation pixel positions
   const animOverlay = useMemo(() => {
@@ -520,7 +553,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                   const isValidMove = validMoves.includes(squareName);
                   const isDragSource = draggingFromRef.current === squareName && dragOverlay !== null;
                   const pieceKey = piece ? getPieceKey(piece.color, piece.type) : null;
-                  const isAnimatingFrom = animOverlay?.fromSquare === squareName;
+                  const isAnimatingTo = animOverlay?.toSquare === squareName;
 
                   return (
                     <MemoizedSquare
@@ -533,7 +566,9 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                       isDragSource={isDragSource}
                       hasPiece={!!piece}
                       squareSize={squareSize}
-                      isAnimatingFrom={isAnimatingFrom}
+                      isAnimatingTo={isAnimatingTo}
+                      rankLabel={showCoordinates && file === filesArray[0] ? String(8 - rank) : undefined}
+                      fileLabel={showCoordinates && rank === ranksArray[7] ? FILES[file] : undefined}
                     />
                   );
                 })}
@@ -744,6 +779,18 @@ const styles = StyleSheet.create({
     margin: 0,
     padding: 0,
     borderWidth: 0,
+  },
+  rankLabel: {
+    position: 'absolute',
+    top: 0,
+    left: 2,
+    fontWeight: '600',
+  },
+  fileLabel: {
+    position: 'absolute',
+    bottom: 3,
+    right: 5,
+    fontWeight: '600',
   },
   lightSquare: {
     backgroundColor: '#f0d9b5',

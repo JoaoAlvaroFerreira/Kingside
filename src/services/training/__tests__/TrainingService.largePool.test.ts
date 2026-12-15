@@ -67,7 +67,7 @@ function drillAll(session: TrainingSession): Set<string> {
     const line = session.lines[session.currentLineIndex];
     if (TrainingService.advanceToNextPosition(session)) continue;
     if (!session.awaitingRating) break;
-    const result = TrainingService.completeLineAndAdvance(session, 5, stats);
+    const result = TrainingService.completeLineAndAdvance(session, stats);
     rated.add(line.id);
     stats.push(result.updatedStats);
     result.alsoCompleted.forEach(s => { rated.add(s.lineId); stats.push(s); });

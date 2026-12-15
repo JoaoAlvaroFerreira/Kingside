@@ -136,7 +136,7 @@ export interface TrainingSession {
   // Session stats
   linesCompleted: number;
   completedLineIds: string[];     // IDs of uniquely completed lines (no duplicates)
-  totalMistakes: number;
+  lineMistakes: Record<string, number>;
   startedAt: Date;
 
   // State flags
@@ -169,7 +169,7 @@ export interface DrillResult {
   };
   opponentMove?: string;          // Move to auto-play
   opponentFen?: string;           // FEN after opponent move
-  resultFen?: string;             // FEN after the last user move (line-complete)
+  resultFen?: string;             // FEN after the user's move, when it was correct
 }
 
 // ============================================

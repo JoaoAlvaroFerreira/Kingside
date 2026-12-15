@@ -25,7 +25,7 @@ describe('promotion in a drill', () => {
   const session = () => ({
     currentLineIndex: 0,
     currentMoveIndex: 0,
-    totalMistakes: 0,
+    lineMistakes: {},
     lines: [{
       id: 'l',
       moves: [{ san: 'a8=N', preFen: '7k/P7/8/8/8/8/8/K7 w - - 0 1', fen: '', isUserMove: true, nodeId: 'n' }],

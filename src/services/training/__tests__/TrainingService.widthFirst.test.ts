@@ -39,7 +39,7 @@ function makeSession(lines: Line[]): TrainingSession {
     lines, holdbackLines: [], totalLineCount: lines.length,
     currentLineIndex: 0, currentMoveIndex: 0, currentDepth: 0,
     lineProgress: {}, linesCompleted: 0, completedLineIds: [],
-    totalMistakes: 0, awaitingRating: false, isComplete: false,
+    lineMistakes: {}, awaitingRating: false, isComplete: false,
     startedAt: new Date(),
   } as TrainingSession;
 }
@@ -65,7 +65,7 @@ function runSession(session: TrainingSession, maxSteps = 500) {
     if (!more) {
       if (session.awaitingRating) {
         rated.push(session.lines[session.currentLineIndex].id);
-        const result = TrainingService.completeLineAndAdvance(session, 5, stats);
+        const result = TrainingService.completeLineAndAdvance(session, stats);
         stats.push(result.updatedStats);
         for (const covered of result.alsoCompleted) {
           rated.push(covered.lineId);
@@ -194,11 +194,11 @@ describe('a line that finished on its last move', () => {
       lineFromUserMoves('b', ['d4']),
     ]);
 
-    const first = TrainingService.completeLineAndAdvance(session, 4, []);
+    const first = TrainingService.completeLineAndAdvance(session, []);
     expect(first.hasMore).toBe(true);
     expect(session.lines[session.currentLineIndex].id).toBe('b');
 
-    const second = TrainingService.completeLineAndAdvance(session, 4, []);
+    const second = TrainingService.completeLineAndAdvance(session, []);
     expect(second.hasMore).toBe(false);
     expect(session.isComplete).toBe(true);
   });
@@ -271,5 +271,65 @@ describe('a rating that lands mid-sweep', () => {
     expect(asked.map(a => a.san)).toContain('first');
     expect(asked.filter(a => a.line === 'D').map(a => a.depth)).toEqual([0, 1]);
     expect([...rated].sort()).toEqual(['A', 'B', 'C', 'D']);
+  });
+});
+
+describe('mistakes and restarts', () => {
+  const line = (id: string): any => ({
+    id, repertoireId: 'r', chapterId: 'c',
+    moves: [{ isUserMove: true, san: 'e4' }, { isUserMove: true, san: 'd4' }],
+  });
+  const session = (): any => ({
+    order: 'width-first', lines: [line('a'), line('b')], holdbackLines: [],
+    currentLineIndex: 0, currentMoveIndex: 1, currentDepth: 1,
+    lineProgress: { a: 2 }, lineMistakes: { a: 1, b: 2 },
+    completedLineIds: [], linesCompleted: 0, awaitingRating: true,
+  });
+
+  it('charges a line only its own mistakes', () => {
+    const s = session();
+    const { updatedStats } = TrainingService.completeLineAndAdvance(s, []);
+    expect(updatedStats.mistakeCount).toBe(1);
+    expect(s.lineMistakes).toEqual({ b: 2 });
+  });
+
+  it.each([
+    [0, 2.5, 1],
+    [1, 2.36, 1],
+    [2, 1.7, 0],
+    [5, 1.7, 0],
+  ])('%i mistakes gives ease %f and %i repetitions', (mistakes, ease, repetitions) => {
+    const s = session();
+    s.lineMistakes = { a: mistakes };
+    expect(TrainingService.isCurrentLineFailed(s)).toBe(repetitions === 0);
+    const { updatedStats } = TrainingService.completeLineAndAdvance(s, []);
+    expect(updatedStats.easeFactor).toBeCloseTo(ease);
+    expect(updatedStats.repetitions).toBe(repetitions);
+  });
+
+  it('a failed line does not fail a clean one finished alongside it', () => {
+    const s = session();
+    s.lineProgress = { a: 2, b: 2 };
+    s.lineMistakes = { a: 2 };
+    const { updatedStats, alsoCompleted } = TrainingService.completeLineAndAdvance(s, []);
+    expect(updatedStats).toMatchObject({ lineId: 'a', repetitions: 0 });
+    expect(alsoCompleted).toMatchObject([{ lineId: 'b', repetitions: 1 }]);
+  });
+
+  it('Again records a fail and restarts the same line', () => {
+    const s = session();
+    const stats = TrainingService.failLineAndRestart(s, []);
+    expect(stats).toMatchObject({ lineId: 'a', repetitions: 0, mistakeCount: 1 });
+    expect(s).toMatchObject({ currentLineIndex: 0, currentMoveIndex: 0, awaitingRating: false });
+    expect(s.lineProgress.a).toBe(0);
+    expect(s.completedLineIds).toEqual([]);
+  });
+});
+
+describe('statsForLines', () => {
+  it('leaves out history for lines that are not in the pool', () => {
+    const stats: any[] = [{ lineId: 'short' }, { lineId: 'full-length' }];
+    expect(TrainingService.statsForLines([{ id: 'short' } as any], stats))
+      .toEqual([{ lineId: 'short' }]);
   });
 });

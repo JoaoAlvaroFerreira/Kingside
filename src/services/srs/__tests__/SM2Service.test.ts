@@ -105,5 +105,20 @@ describe('SM2Service', () => {
     });
   });
 
+  describe('due time', () => {
+    afterEach(() => jest.useRealTimers());
 
+    const dueAfterDrillAt = (now: Date) => {
+      jest.useFakeTimers().setSystemTime(now);
+      return SM2Service.calculateNext(makeCard({ repetitions: 0 }), 4).nextReviewDate;
+    };
+
+    it('an evening drill is due the next morning', () => {
+      expect(dueAfterDrillAt(new Date(2026, 5, 10, 22, 30))).toEqual(new Date(2026, 5, 11, 4));
+    });
+
+    it('a drill after midnight belongs to the previous evening', () => {
+      expect(dueAfterDrillAt(new Date(2026, 5, 11, 1, 15))).toEqual(new Date(2026, 5, 11, 4));
+    });
+  });
 });

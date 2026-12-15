@@ -57,7 +57,7 @@ function makeSession(
     lineProgress: {},
     linesCompleted: 0,
     completedLineIds: [],
-    totalMistakes: 0,
+    lineMistakes: {},
     startedAt: new Date(),
     isComplete: false,
     awaitingRating: false,
@@ -139,7 +139,7 @@ describe('TrainingService.processUserMove', () => {
     expect(result.isCorrect).toBe(false);
     expect(result.feedback).toBe('incorrect');
     expect(result.expectedMove).toBe('e4');
-    expect(session.totalMistakes).toBe(1);
+    expect(Object.values(session.lineMistakes)).toEqual([1]);
   });
 
   it('returns line-complete feedback when last user move is played', () => {
@@ -186,7 +186,7 @@ describe('DFS mode', () => {
     expect(session.awaitingRating).toBe(true);
 
     // Rate → advance to line 2
-    const { hasMore } = TrainingService.completeLineAndAdvance(session, 4, []);
+    const { hasMore } = TrainingService.completeLineAndAdvance(session, []);
     expect(hasMore).toBe(true);
     expect(session.currentLineIndex).toBe(1);
     expect(session.currentMoveIndex).toBe(0);
@@ -200,7 +200,7 @@ describe('DFS mode', () => {
     // Play through line 1 fully
     session.currentMoveIndex = 1;
     TrainingService.advanceToNextPosition(session);
-    TrainingService.completeLineAndAdvance(session, 4, []);
+    TrainingService.completeLineAndAdvance(session, []);
 
     // Now on line 2 — should still start at move 0 (e4) in DFS
     expect(session.currentLineIndex).toBe(1);

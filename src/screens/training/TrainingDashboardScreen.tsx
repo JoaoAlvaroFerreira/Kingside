@@ -10,7 +10,8 @@ import {
   Alert,
 } from 'react-native';
 import { useStore } from '@store';
-import { LineSelection, LineOrder, Guidance, RepertoireColor } from '@types';
+import { LineSelection, LineOrder, Guidance, RepertoireColor, Line } from '@types';
+import { TrainingService } from '@services/training/TrainingService';
 import { LineExtractor } from '@services/training/LineExtractor';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { Feature } from '@services/tiers/tiers';
@@ -139,7 +140,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
       ? selectedRepertoire.chapters.filter(ch => selectedChapterIds.includes(ch.id))
       : selectedRepertoire.chapters;
 
-    let allLines = 0;
+    const pool: Line[] = [];
     for (const chapter of chapters) {
       const lines = LineExtractor.fromChapter(
         chapter,
@@ -148,15 +149,12 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         maxDepth ? parseInt(maxDepth, 10) * 2 : undefined,
         opponentBranchingOnly
       );
-      allLines += LineExtractor.filterLinesWithUserMoves(lines).length;
+      pool.push(...LineExtractor.filterLinesWithUserMoves(lines));
     }
+    const allLines = pool.length;
 
     // Count due and learned lines
-    const relevantStats = lineStats.filter(stat => {
-      const isRepertoireMatch = stat.repertoireId === selectedRepertoire.id;
-      const isChapterMatch = selectedChapterIds.length === 0 || selectedChapterIds.includes(stat.chapterId);
-      return isRepertoireMatch && isChapterMatch;
-    });
+    const relevantStats = TrainingService.statsForLines(pool, lineStats);
 
     const now = new Date();
     const linesDue = relevantStats.filter(stat => new Date(stat.nextReviewDate) <= now).length;

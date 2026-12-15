@@ -5,7 +5,8 @@ import { EngineEvaluation } from '@types';
 
 interface EngineLinesProps {
   evaluation: EngineEvaluation | null | undefined;
-  visible?: boolean;
+  /** Rows to hold open, so what is below does not move as results arrive. */
+  lineCount: number;
 }
 
 function uciPvToSan(fen: string, uciMoves: string[], maxMoves = 6): string[] {
@@ -59,7 +60,7 @@ function formatMoveList(fen: string, sanMoves: string[]): string {
   return result.trim();
 }
 
-export const EngineLines: React.FC<EngineLinesProps> = ({ evaluation, visible = true }) => {
+export const EngineLines: React.FC<EngineLinesProps> = ({ evaluation, lineCount }) => {
   const formattedLines = useMemo(() => {
     if (!evaluation?.lines || evaluation.lines.length === 0) return [];
     return evaluation.lines.map((line, index) => {
@@ -70,17 +71,25 @@ export const EngineLines: React.FC<EngineLinesProps> = ({ evaluation, visible = 
     });
   }, [evaluation]);
 
-  if (!visible || formattedLines.length === 0) return null;
+  const rows = Math.max(lineCount, formattedLines.length);
+  if (rows === 0) return null;
 
   return (
     <View style={styles.container}>
-      {formattedLines.map((line) => (
-        <Text key={line.index} style={styles.lineText} numberOfLines={1}>
-          <Text style={styles.scoreSpan}>{line.scoreText}</Text>
-          {'  '}
-          <Text style={styles.moveSpan}>{line.moveText}</Text>
-        </Text>
-      ))}
+      {Array.from({ length: rows }, (_, i) => {
+        const line = formattedLines[i];
+        return (
+          <Text key={i} style={styles.lineText} numberOfLines={1}>
+            {line ? (
+              <>
+                <Text style={styles.scoreSpan}>{line.scoreText}</Text>
+                {'  '}
+                <Text style={styles.moveSpan}>{line.moveText}</Text>
+              </>
+            ) : ' '}
+          </Text>
+        );
+      })}
     </View>
   );
 };
@@ -95,6 +104,7 @@ const styles = StyleSheet.create({
   },
   lineText: {
     fontSize: 11,
+    lineHeight: 15,
     fontFamily: 'monospace',
   },
   scoreSpan: {

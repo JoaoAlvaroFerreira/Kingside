@@ -666,6 +666,13 @@ Things worth knowing about the individual values:
   skips the SM2 rating; `semi-learn` does not — it is still a test, and its ratings are what
   feed `recommended`.
 
+A finished line dings and flashes a check over the board (`LineCompleteFlash`). The sound is a
+hand-written SoundPool module (`LineCompleteSound.kt`, `res/raw/line_complete.wav`), so it needs
+a new APK and takes no audio focus from the user's music. Learn mode writes no line stats.
+
+**There is no self-rating.** A line is graded from its own mistakes (`gradeFor`): none is Good,
+one is Hard, two or more is a fail. A pass advances by itself; a fail stops on Retry / Next.
+
 ## "Alternatives": the branches a drill did not take
 
 Mid-drill you often want to know what your repertoire says against their *other* replies to

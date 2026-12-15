@@ -10,6 +10,7 @@ import { ChapterFenMatch } from '@utils/extractRepertoirePositions';
 
 interface AnalysisBoardScreenProps {
   route?: {
+    key?: string;
     params?: {
       game?: UserGame | MasterGame;
       /** Position the game was opened from, so it loads there instead of at move one. */
@@ -52,6 +53,7 @@ export default function AnalysisBoardScreen({ route, navigation }: AnalysisBoard
 
   // Load game if provided via navigation
   const justLoadedRef = useRef(false);
+  const coveredRef = useRef(false);
 
   useEffect(() => {
     const id = route?.params?.opponentBookId;
@@ -124,19 +126,27 @@ export default function AnalysisBoardScreen({ route, navigation }: AnalysisBoard
     navigation?.setParams?.({ line: undefined });
   }, [route?.params?.line, navigation]);
 
-  // Reset board when returning to Analysis tab (unless we just loaded a game)
+  // Reset board when opening Analysis from the drawer, but not when coming back from a
+  // screen that was pushed on top of it, or when we just loaded a game
   useFocusEffect(
     useCallback(() => {
-      if (justLoadedRef.current) {
+      const onBlur = () => {
+        const state = (navigation?.getParent?.() ?? navigation)?.getState?.();
+        const top = state?.routes[state.index];
+        coveredRef.current = !!top && top.name !== 'Main' && top.key !== route?.key;
+      };
+      if (justLoadedRef.current || coveredRef.current) {
         justLoadedRef.current = false;
-        return;
+        coveredRef.current = false;
+        return onBlur;
       }
       setMoveTree(new MoveTree());
       // Arriving any other way is ordinary analysis, so the opponent goes with the board.
       setOpponent(null);
       forceUpdate(n => n + 1);
       resetGames();
-    }, [resetGames])
+      return onBlur;
+    }, [resetGames, navigation, route?.key])
   );
 
   const handleSelectGame = useCallback((game: UserGame | MasterGame) => {

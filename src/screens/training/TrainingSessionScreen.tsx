@@ -8,8 +8,11 @@ import {
   Alert,
   Platform,
   AppState,
+  BackHandler,
   useWindowDimensions,
 } from 'react-native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { LineCompleteFlash } from '@components/training/LineCompleteFlash';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '@store';
 import { useEntitlement } from '@hooks/useEntitlement';
@@ -21,6 +24,9 @@ import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace'
 import { VariationSelector } from '@components/training/VariationSelector';
 import { SessionMenu } from '@components/training/SessionMenu';
 import { Chess } from 'chess.js';
+
+/** How long a passed line stays on the board: long enough for the check to play. */
+const AUTO_ADVANCE_MS = 1000;
 
 interface TrainingSessionScreenProps {
   navigation: any;
@@ -49,6 +55,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   const [pausedSession, setPausedSession] = useState<TrainingSession | null>(null);
   const inAlternatives = pausedSession !== null;
   const [menuVisible, setMenuVisible] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const isFocused = useIsFocused();
 
   const closeSession = () => {
     setTrainingSession(null);
@@ -234,9 +242,9 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
 
     setFeedback('correct');
     setHintArrowUci(undefined);
+    if (result.resultFen) setCurrentFen(result.resultFen);
 
     if (result.feedback === 'line-complete') {
-      if (result.resultFen) setCurrentFen(result.resultFen);
       setSession({ ...session, awaitingRating: true });
       return;
     }
@@ -295,7 +303,9 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
       }, timing.correctDelayMs);
     } else if (result.nextPosition) {
       // Next move is also user's turn
+      setIsAnimating(true);
       setTimeout(() => {
+        setIsAnimating(false);
         setFeedback(null);
         const hasMore = TrainingService.advanceToNextPosition(session);
         setSession({ ...session });
@@ -316,52 +326,19 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     }
   };
 
-  const _completeLineAndAdvance = async () => {
-    if (!session) return;
+  const finishLine = async () => {
+    if (!session?.awaitingRating) return;
 
     const { updatedStats, alsoCompleted, hasMore } = TrainingService.completeLineAndAdvance(
       session,
-      4, // quality=4 for learn mode (just tracks totalDrills)
       lineStats
     );
 
-    await updateLineStats(updatedStats);
-    // Width-first can finish shorter lines as a side effect of drilling a longer one.
-    for (const covered of alsoCompleted) await updateLineStats(covered);
-
-    if (hasMore) {
-      setSession({ ...session });
-      const position = TrainingService.getCurrentPosition(session);
-      if (position) {
-        setCurrentFen(position.fen);
-        setExpectedMove(position.expectedMove);
-      }
-      updateComment(session);
-    } else {
-      const msg = `Training complete! You studied ${session.linesCompleted} of ${session.totalLineCount} lines.`;
-      if (Platform.OS === 'web') {
-        window.alert(msg);
-      } else {
-        Alert.alert('Session Complete', msg);
-      }
-      closeSession();
-      navigation.goBack();
+    if (session.guidance !== 'learn') {
+      await updateLineStats(updatedStats);
+      // Width-first can finish shorter lines as a side effect of drilling a longer one.
+      for (const covered of alsoCompleted) await updateLineStats(covered);
     }
-  };
-
-  const handleRating = async (quality: number) => {
-    if (!session) return;
-
-    const { updatedStats, alsoCompleted, hasMore } = TrainingService.completeLineAndAdvance(
-      session,
-      quality,
-      lineStats
-    );
-
-    // Update stats in store
-    await updateLineStats(updatedStats);
-    // Width-first can finish shorter lines as a side effect of drilling a longer one.
-    for (const covered of alsoCompleted) await updateLineStats(covered);
 
     if (hasMore) {
       // Move to next line
@@ -401,10 +378,31 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     });
   };
 
+  const graded = !!session?.awaitingRating && !inAlternatives && guidance !== 'learn';
+  const lineFailed = graded && TrainingService.isCurrentLineFailed(session!);
+  const autoAdvance = graded && !lineFailed && isFocused && !menuVisible && !confirming;
+
+  useEffect(() => {
+    if (!autoAdvance) return;
+    const timer = setTimeout(finishLine, AUTO_ADVANCE_MS);
+    return () => clearTimeout(timer);
+  }, [autoAdvance, session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleRetry = async () => {
+    if (!session?.awaitingRating) return;
+    const failed = TrainingService.failLineAndRestart(session, lineStats);
+    showRestartedLine();
+    await updateLineStats(failed);
+  };
+
   const handleRepeatVariation = () => {
     if (!session) return;
-    session.currentMoveIndex = 0;
-    session.awaitingRating = false;
+    TrainingService.restartLine(session);
+    showRestartedLine();
+  };
+
+  const showRestartedLine = () => {
+    if (!session) return;
     setFeedback(null);
     setHintArrowUci(undefined);
     setSession({ ...session });
@@ -476,10 +474,10 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
 
   // A detour line finishes by advancing, never by asking for a rating: these are two-move
   // fragments, and SM-2 evidence about the whole line is not what answering one of them
-  // is. Runs before paint so the rating panel never flashes.
+  // is. Runs before paint so the line-complete state never flashes.
   useLayoutEffect(() => {
     if (!session || !inAlternatives || !session.awaitingRating) return;
-    const { hasMore } = TrainingService.completeLineAndAdvance(session, 4, []);
+    const { hasMore } = TrainingService.completeLineAndAdvance(session, []);
     if (!hasMore) {
       resumeMainSession();
       return;
@@ -493,28 +491,40 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     updateComment(session);
   }, [session, inAlternatives, resumeMainSession]);
 
+  const endSession = () => {
+    // A line finished a moment ago has not been advanced past yet, but it was drilled
+    if (session?.awaitingRating && !inAlternatives && guidance !== 'learn') {
+      const { updatedStats, alsoCompleted } = TrainingService.completeLineAndAdvance(session, lineStats);
+      for (const stats of [updatedStats, ...alsoCompleted]) void updateLineStats(stats);
+    }
+    closeSession();
+    navigation.goBack();
+  };
+
   const handleEndSession = () => {
     const msg = 'Are you sure you want to end this training session?';
     if (Platform.OS === 'web') {
-      const confirmed = window.confirm(msg);
-      if (confirmed) {
-        closeSession();
-        navigation.goBack();
-      }
+      if (window.confirm(msg)) endSession();
     } else {
+      setConfirming(true);
       Alert.alert('End Session', msg, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'End',
-          style: 'destructive',
-          onPress: () => {
-            closeSession();
-            navigation.goBack();
-          },
-        },
+        { text: 'Cancel', style: 'cancel', onPress: () => setConfirming(false) },
+        { text: 'End', style: 'destructive', onPress: endSession },
       ]);
     }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!session) return false;
+        if (inAlternatives) resumeMainSession();
+        else handleEndSession();
+        return true;
+      });
+      return () => sub.remove();
+    }, [session, inAlternatives, guidance, lineStats, resumeMainSession])
+  );
 
   const handleLongPressLine = (lineIndex: number) => {
     if (!session) return;
@@ -525,9 +535,14 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         deleteLine(lineIndex, lineToDelete.id);
       }
     } else {
+      setConfirming(true);
       Alert.alert('Delete Training Line', confirmMsg, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteLine(lineIndex, lineToDelete.id) },
+        { text: 'Cancel', style: 'cancel', onPress: () => setConfirming(false) },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => { setConfirming(false); void deleteLine(lineIndex, lineToDelete.id); },
+        },
       ]);
     }
   };
@@ -616,6 +631,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         can={can}
         showPaywall={showPaywall}
         onResume={resumeMainSession}
+        onDeleteLine={() => handleLongPressLine(session.currentLineIndex)}
       />
 
       {/* Progress Header */}
@@ -674,6 +690,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
               verticalOffset={HEADER_HEIGHT}
               maxBoardSize={maxBoardSize}
             />
+            <LineCompleteFlash active={session.awaitingRating && !inAlternatives} />
           </View>
 
           {/* Variation Selector */}
@@ -742,75 +759,26 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
           </View>
         )}
 
-        {/* Rating Buttons — directly below board so it's always visible */}
-        {session.awaitingRating && !inAlternatives && (
-          <View style={styles.ratingContainer}>
-            {guidance === 'learn' ? (
-              <>
-                <View style={styles.ratingButtons}>
-                  <TouchableOpacity
-                    style={[styles.ratingButton, styles.ratingAgain]}
-                    onPress={handleRepeatVariation}
-                  >
-                    <Text style={styles.ratingButtonText}>Repeat</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.ratingButton, styles.ratingGood, { flex: 2 }]}
-                    onPress={() => handleRating(4)}
-                  >
-                    <Text style={styles.ratingButtonText}>Next</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={styles.ratingTitle}>How difficult was this line?</Text>
-                <View style={styles.ratingButtons}>
-                  <TouchableOpacity
-                    style={[styles.ratingButton, styles.ratingAgain]}
-                    onPress={() => handleRating(0)}
-                  >
-                    <Text style={styles.ratingButtonText}>Again</Text>
-                    <Text style={styles.ratingSubtext}>Restart</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.ratingButton, styles.ratingHard]}
-                    onPress={() => handleRating(3)}
-                  >
-                    <Text style={styles.ratingButtonText}>Hard</Text>
-                    <Text style={styles.ratingSubtext}>Soon</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.ratingButton, styles.ratingGood]}
-                    onPress={() => handleRating(4)}
-                  >
-                    <Text style={styles.ratingButtonText}>Good</Text>
-                    <Text style={styles.ratingSubtext}>Normal</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.ratingButton, styles.ratingEasy]}
-                    onPress={() => handleRating(5)}
-                  >
-                    <Text style={styles.ratingButtonText}>Easy</Text>
-                    <Text style={styles.ratingSubtext}>Longer</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            )}
-            <View style={styles.lineActionsRow}>
+        {/* A passed line advances by itself; only Learn and a failed line stop here */}
+        {session.awaitingRating && !inAlternatives && (guidance === 'learn' || lineFailed) && (
+          <View style={styles.lineEndContainer}>
+            <View style={styles.lineEndButtons}>
               <TouchableOpacity
-                style={styles.analyseLineButton}
-                onPress={handleAnalyseLine}
+                style={[styles.lineEndButton, styles.lineEndRetry]}
+                onPress={lineFailed ? handleRetry : handleRepeatVariation}
               >
-                <Text style={styles.analyseLineText}>Analyse on Board</Text>
+                <Text style={styles.lineEndButtonText}>{lineFailed ? 'Retry' : 'Repeat'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.deleteLineButton}
-                onPress={() => handleLongPressLine(session.currentLineIndex)}
+                style={[styles.lineEndButton, styles.lineEndNext]}
+                onPress={finishLine}
               >
-                <Text style={styles.deleteLineText}>Delete Line</Text>
+                <Text style={styles.lineEndButtonText}>Next</Text>
               </TouchableOpacity>
             </View>
+            <TouchableOpacity style={styles.analyseLineButton} onPress={handleAnalyseLine}>
+              <Text style={styles.analyseLineText}>Analyse on Board</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -1004,60 +972,34 @@ const styles = StyleSheet.create({
     marginTop: 4,
     opacity: 0.9,
   },
-  ratingContainer: {
+  lineEndContainer: {
     marginHorizontal: 12,
     marginTop: 8,
     padding: 12,
     backgroundColor: '#2a2a2a',
     borderRadius: 6,
   },
-  ratingTitle: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  ratingButtons: {
+  lineEndButtons: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     gap: 6,
   },
-  ratingButton: {
+  lineEndButton: {
     flex: 1,
     paddingVertical: 8,
-    paddingHorizontal: 4,
     borderRadius: 4,
     alignItems: 'center',
   },
-  ratingAgain: {
+  lineEndRetry: {
     backgroundColor: '#c62828',
   },
-  ratingHard: {
-    backgroundColor: '#f57c00',
-  },
-  ratingGood: {
+  lineEndNext: {
+    flex: 2,
     backgroundColor: '#388e3c',
   },
-  ratingEasy: {
-    backgroundColor: '#1976d2',
-  },
-  ratingButtonText: {
+  lineEndButtonText: {
     color: '#fff',
     fontSize: 13,
     fontWeight: '600',
-  },
-  ratingSubtext: {
-    color: '#fff',
-    fontSize: 10,
-    marginTop: 1,
-    opacity: 0.8,
-  },
-  lineActionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 20,
   },
   analyseLineButton: {
     marginTop: 8,
@@ -1066,15 +1008,6 @@ const styles = StyleSheet.create({
   },
   analyseLineText: {
     color: '#4a9eff',
-    fontSize: 12,
-  },
-  deleteLineButton: {
-    marginTop: 8,
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  deleteLineText: {
-    color: '#888',
     fontSize: 12,
   },
 });

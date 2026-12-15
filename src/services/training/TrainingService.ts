@@ -21,6 +21,14 @@ const ACTIVE_BATCH_SIZE = 100;
  */
 const UNSEEN_LINE_SCORE = 0.5;
 
+const FAILED = 0;
+const HARD = 3;
+const GOOD = 4;
+
+/** SM-2 quality for a finished line. One slip still passes: it may only be a misdrag. */
+const gradeFor = (mistakes: number): number =>
+  mistakes === 0 ? GOOD : mistakes === 1 ? HARD : FAILED;
+
 export const TrainingService = {
   /**
    * Start a new training session from config
@@ -111,7 +119,7 @@ export const TrainingService = {
       lineProgress: {},
       linesCompleted: 0,
       completedLineIds: [],
-      totalMistakes: 0,
+      lineMistakes: {},
       startedAt: new Date(),
       isComplete: false,
       awaitingRating: false,
@@ -196,7 +204,7 @@ export const TrainingService = {
       lineProgress: {},
       linesCompleted: 0,
       completedLineIds: [],
-      totalMistakes: 0,
+      lineMistakes: {},
       startedAt: new Date(),
       isComplete: false,
       awaitingRating: false,
@@ -261,7 +269,11 @@ export const TrainingService = {
         if (line.id === currentLine.id) return false;
         return line.moves.some(m => m.isUserMove && m.preFen === currentUserMove.preFen && m.san === move.san);
       });
-      if (!isAlternative) session.totalMistakes++;
+      if (!isAlternative) {
+        // Per line: width-first switches lines between moves. Absent in older snapshots.
+        session.lineMistakes ??= {};
+        session.lineMistakes[currentLine.id] = (session.lineMistakes[currentLine.id] ?? 0) + 1;
+      }
       return {
         isCorrect: false,
         expectedMove: currentUserMove.san,
@@ -295,6 +307,7 @@ export const TrainingService = {
         expectedMove: currentUserMove.san,
         userMove: move.san,
         feedback: 'correct',
+        resultFen: currentUserMove.fen,
         nextPosition: {
           fen: nextMoveInLine.preFen,
           isUserTurn: true,
@@ -307,6 +320,7 @@ export const TrainingService = {
         expectedMove: currentUserMove.san,
         userMove: move.san,
         feedback: 'correct',
+        resultFen: currentUserMove.fen,
         opponentMove: nextMoveInLine.san,
         opponentFen: nextMoveInLine.fen,
         nextPosition: this.getNextUserPosition(session, currentMoveIndexInLine + 2),
@@ -450,16 +464,15 @@ export const TrainingService = {
   },
 
   /**
-   * Complete current line with rating and advance to next line
+   * Complete current line, graded by the mistakes made on it, and advance to next line
    * Returns updated LineStats and whether session continues
    */
   completeLineAndAdvance(
     session: TrainingSession,
-    quality: number,
     existingStats: LineStats[]
   ): { updatedStats: LineStats; alsoCompleted: LineStats[]; hasMore: boolean } {
     const currentLine = session.lines[session.currentLineIndex];
-    const updatedStats = this.applyRating(currentLine, quality, existingStats, session.totalMistakes);
+    const updatedStats = this.gradeLine(session, currentLine, existingStats);
 
     // Record the line as fully drilled. Progress is normally written by advanceWidthFirst,
     // but the *last* move of a line never reaches it: processUserMove answers that move
@@ -468,8 +481,6 @@ export const TrainingService = {
     // is asked again — for a one-move line, immediately and forever.
     session.lineProgress[currentLine.id] = currentLine.moves.filter(m => m.isUserMove).length;
 
-    // Reset mistake counter for next line
-    session.totalMistakes = 0;
     if (!session.completedLineIds.includes(currentLine.id)) {
       session.completedLineIds.push(currentLine.id);
     }
@@ -488,7 +499,7 @@ export const TrainingService = {
         const userMoves = line.moves.filter(m => m.isUserMove);
         if (userMoves.length === 0) continue;
         if ((session.lineProgress[line.id] ?? 0) < userMoves.length) continue;
-        alsoCompleted.push(this.applyRating(line, quality, existingStats, 0));
+        alsoCompleted.push(this.gradeLine(session, line, existingStats));
         session.completedLineIds.push(line.id);
       }
       session.linesCompleted = session.completedLineIds.length;
@@ -527,6 +538,39 @@ export const TrainingService = {
       session.isComplete = true;
       return { updatedStats, alsoCompleted, hasMore: false };
     }
+  },
+
+  isCurrentLineFailed(session: TrainingSession): boolean {
+    const line = session.lines[session.currentLineIndex];
+    return !!line && gradeFor(session.lineMistakes?.[line.id] ?? 0) === FAILED;
+  },
+
+  gradeLine(session: TrainingSession, line: Line, existingStats: LineStats[]): LineStats {
+    const mistakes = this.takeMistakes(session, line.id);
+    return this.applyRating(line, gradeFor(mistakes), existingStats, mistakes);
+  },
+
+  takeMistakes(session: TrainingSession, lineId: string): number {
+    const mistakes = session.lineMistakes?.[lineId] ?? 0;
+    if (session.lineMistakes) delete session.lineMistakes[lineId];
+    return mistakes;
+  },
+
+  /** Put the current line back at its first move. */
+  restartLine(session: TrainingSession): void {
+    const line = session.lines[session.currentLineIndex];
+    session.lineProgress[line.id] = 0;
+    session.currentMoveIndex = 0;
+    session.currentDepth = 0;
+    session.awaitingRating = false;
+  },
+
+  /** Records a failed drill of the current line and stays on it. */
+  failLineAndRestart(session: TrainingSession, existingStats: LineStats[]): LineStats {
+    const line = session.lines[session.currentLineIndex];
+    const updated = this.applyRating(line, FAILED, existingStats, this.takeMistakes(session, line.id));
+    this.restartLine(session);
+    return updated;
   },
 
   /** Apply SM-2 to one line, creating its stats row if this is its first drill. */
@@ -694,6 +738,15 @@ export const TrainingService = {
       const overdueB = statsB ? now - new Date(statsB.nextReviewDate).getTime() : 0;
       return overdueB - overdueA;
     });
+  },
+
+  /**
+   * The stats that belong to these lines. A chapter also has rows for lines the current
+   * filters do not produce (a depth limit changes line ids), which must not be counted.
+   */
+  statsForLines(lines: Line[], allLineStats: LineStats[]): LineStats[] {
+    const ids = new Set(lines.map(line => line.id));
+    return allLineStats.filter(stat => ids.has(stat.lineId));
   },
 
   /** Fisher-Yates, on a copy. */

@@ -12,6 +12,7 @@ interface SessionMenuProps {
   alternativesDisabled: boolean;
   onAlternatives: () => void;
   onResume: () => void;
+  onDeleteLine: () => void;
   can: (feature: Feature) => boolean;
   showPaywall: (feature: Feature) => void;
 }
@@ -19,12 +20,12 @@ interface SessionMenuProps {
 const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> = [
   { value: 'none', label: 'Off', hint: 'No arrows, no comments' },
   { value: 'semi-learn', label: 'Semi', hint: 'Arrow until you have played the move correctly once' },
-  { value: 'learn', label: 'Learn', hint: 'Arrow and comments always; no rating' },
+  { value: 'learn', label: 'Learn', hint: 'Arrow and comments always; nothing is recorded' },
 ];
 
 export function SessionMenu({
   visible, onClose, guidance, onChangeGuidance,
-  inAlternatives, alternativesDisabled, onAlternatives, onResume, can, showPaywall,
+  inAlternatives, alternativesDisabled, onAlternatives, onResume, onDeleteLine, can, showPaywall,
 }: SessionMenuProps) {
   // The menu closes first: a Modal stays above whatever screen is opened under it.
   const offerPro = (feature: Feature) => { onClose(); showPaywall(feature); };
@@ -69,6 +70,13 @@ export function SessionMenu({
                 : 'Drill the other replies to the move before this one'}
             </Text>
           </TouchableOpacity>
+
+          {!inAlternatives && (
+            <TouchableOpacity style={styles.action} onPress={() => { onClose(); onDeleteLine(); }}>
+              <Text style={styles.actionText}>Delete Line</Text>
+              <Text style={styles.hint}>Remove this line’s training history</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </TouchableOpacity>
     </Modal>
