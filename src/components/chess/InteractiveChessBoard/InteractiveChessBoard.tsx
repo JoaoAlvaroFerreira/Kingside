@@ -19,15 +19,20 @@ import {
   PanResponder,
   Animated,
   GestureResponderEvent,
+  Pressable,
   PanResponderGestureState,
 } from 'react-native';
 import { SvgXml, Svg, Path } from 'react-native-svg';
 import { Chess } from 'chess.js';
 import { PIECE_SVGS } from './pieceAssets';
 
+export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
+const PROMOTION_PIECES: PromotionPiece[] = ['q', 'r', 'b', 'n'];
+const PIECE_NAMES = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
+
 interface InteractiveChessBoardProps {
   fen: string;
-  onMove?: (from: string, to: string) => void;
+  onMove?: (from: string, to: string, promotion?: PromotionPiece) => void;
   orientation?: 'white' | 'black';
   showCoordinates?: boolean;
   disabled?: boolean;
@@ -191,6 +196,8 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
 
   // "Ghost" overlay: keeps showing the dropped piece at destination until FEN updates
   const [dropGhost, setDropGhost] = useState<{ piece: string; square: string } | null>(null);
+  // A pawn move to the last rank, waiting for the piece to be picked
+  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
   const prevFenRef = useRef(fen);
 
   const boardRef = useRef<View>(null);
@@ -230,6 +237,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
     if (fen !== prevFenRef.current) {
       prevFenRef.current = fen;
       setDropGhost(null);
+      setPromotion(null);
     }
   }, [fen]);
 
@@ -316,7 +324,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
     const toRank = to[1];
 
     if (movingPiece?.type === 'p' && (toRank === '8' || toRank === '1')) {
-      cb(from, to + 'q');
+      setPromotion({ from, to });
     } else {
       cb(from, to);
     }
@@ -429,8 +437,13 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
         const moves = getValidMoves(from);
 
         if (moves.includes(targetSquare)) {
-          // Valid move: keep ghost at destination until FEN updates
-          setDropGhost({ piece: draggingPieceRef.current!, square: targetSquare });
+          // Valid move: keep ghost at destination until FEN updates. Not for a promotion,
+          // which is not a move until the piece is picked.
+          const isPromotion = draggingPieceRef.current![1].toLowerCase() === 'p'
+            && (targetSquare[1] === '8' || targetSquare[1] === '1');
+          if (!isPromotion) {
+            setDropGhost({ piece: draggingPieceRef.current!, square: targetSquare });
+          }
           executeMove(from, targetSquare);
         } else if (targetSquare === from) {
           setSelectedSquare(from);
@@ -667,6 +680,30 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
               </View>
             );
           })()}
+
+          {/* Promotion picker; tapping off the pieces takes the move back */}
+          {promotion && (
+            <Pressable
+              style={[styles.promotionOverlay, { width: boardSize, height: boardSize }]}
+              onPress={() => setPromotion(null)}
+            >
+              <View style={styles.promotionRow}>
+                {PROMOTION_PIECES.map(piece => (
+                  <Pressable
+                    key={piece}
+                    accessibilityLabel={`Promote to ${PIECE_NAMES[piece]}`}
+                    style={styles.promotionChoice}
+                    onPress={() => {
+                      setPromotion(null);
+                      boardDataRef.current.onMove?.(promotion.from, promotion.to, piece);
+                    }}
+                  >
+                    <MemoizedPiece pieceKey={getPieceKey(currentTurn, piece)} size={squareSize} />
+                  </Pressable>
+                ))}
+              </View>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>
@@ -674,6 +711,18 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  promotionOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+    elevation: 20,
+  },
+  promotionRow: { flexDirection: 'row', gap: 8 },
+  promotionChoice: { backgroundColor: '#e0e0e0', borderRadius: 6, padding: 4 },
   boardContainer: {
   },
   boardWrapper: {

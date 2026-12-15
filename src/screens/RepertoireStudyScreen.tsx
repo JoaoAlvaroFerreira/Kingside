@@ -86,11 +86,11 @@ export default function RepertoireStudyScreen({ navigation, route }: RepertoireS
     });
   };
 
-  const handleMove = (from: string, to: string) => {
+  const handleMove = (from: string, to: string, promotion?: string) => {
     if (!moveTree) return;
     const { Chess } = require('chess.js'); // eslint-disable-line @typescript-eslint/no-var-requires
     const chess = new Chess(moveTree.getCurrentFen());
-    const move = chess.move({ from, to, promotion: 'q' });
+    const move = chess.move({ from, to, promotion });
     if (move) {
       moveTree.addMove(move.san);
       forceUpdate(n => n + 1);

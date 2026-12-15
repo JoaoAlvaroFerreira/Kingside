@@ -5,6 +5,7 @@
 import React, { useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Line } from '@types';
+import { LineExtractor } from '@services/training/LineExtractor';
 
 interface VariationSelectorProps {
   lines: Line[];
@@ -12,6 +13,10 @@ interface VariationSelectorProps {
   onSelectLine: (index: number) => void;
   onLongPressLine?: (lineIndex: number) => void;
   lineProgress?: Record<string, number>;
+  /** How many of the current line's moves have been answered; progress lags behind it. */
+  currentAnswered: number;
+  /** Learn mode shows the answers anyway. */
+  showAll?: boolean;
   holdbackCount?: number;
   onLoadMore?: () => void;
 }
@@ -22,6 +27,8 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
   onSelectLine,
   onLongPressLine,
   lineProgress = {},
+  currentAnswered,
+  showAll = false,
   holdbackCount = 0,
   onLoadMore,
 }) => {
@@ -35,13 +42,14 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
     }
   }, [currentLineIndex]);
 
-  const getLinePreview = (line: Line, maxMoves: number = 12): string => {
-    // Show moves from the branch point (where this line diverges from main)
-    const startPly = line.branchPoint ?? 0;
-    const branchMoves = line.moves.slice(startPly);
-    const displayMoves = branchMoves.slice(0, maxMoves);
+  const getLinePreview = (line: Line, answered: number, maxMoves: number = 12): string => {
+    const shown = showAll ? line.moves : LineExtractor.revealedMoves(line, answered);
+    if (shown.length === 0) return 'Not drilled yet';
 
-    if (displayMoves.length === 0) return line.moves.map(m => m.san).join(' ');
+    // From the branch point (where this line diverges from main), or the last move shown
+    // when the branch is still to come
+    const startPly = Math.min(line.branchPoint ?? 0, shown.length - 1);
+    const displayMoves = shown.slice(startPly, startPly + maxMoves);
 
     // Build formatted string with move numbers
     let result = '';
@@ -118,7 +126,7 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
                 style={[styles.linePreview, isCurrent && styles.linePreviewCurrent]}
                 numberOfLines={3}
               >
-                {getLinePreview(line)}
+                {getLinePreview(line, isCurrent ? currentAnswered : lineProgress[line.id] ?? 0)}
               </Text>
             </TouchableOpacity>
           );

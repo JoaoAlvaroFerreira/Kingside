@@ -175,12 +175,10 @@ export default function AnalysisBoardScreen({ route, navigation }: AnalysisBoard
 
   const triggerUpdate = useCallback(() => forceUpdate(n => n + 1), []);
 
-  const handleMove = useCallback((from: string, to: string) => {
+  const handleMove = useCallback((from: string, to: string, promotion?: string) => {
     const chess = new Chess(currentFen);
     try {
-      const promotion = to.length === 3 ? to[2] : undefined;
-      const targetSquare = to.length === 3 ? to.slice(0, 2) : to;
-      const move = chess.move({ from, to: targetSquare, promotion });
+      const move = chess.move({ from, to, promotion });
       if (move) {
         moveTree.addMove(move.san);
         triggerUpdate();

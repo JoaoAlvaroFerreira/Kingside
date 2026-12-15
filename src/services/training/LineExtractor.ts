@@ -18,6 +18,16 @@ const BAD_MOVE_NAGS = [2, 4, 6];
 
 export const LineExtractor = {
   /**
+   * The part of a line that can be shown without giving an answer away: everything before
+   * the first of the user's moves not yet answered.
+   */
+  revealedMoves(line: Line, answered: number): LineMove[] {
+    let userMoves = 0;
+    const next = line.moves.findIndex(move => move.isUserMove && userMoves++ === answered);
+    return next === -1 ? line.moves : line.moves.slice(0, next);
+  },
+
+  /**
    * The lines of a chapter: the ones saved at import, in their saved order, or every
    * branch of the tree for a chapter that has none saved.
    */

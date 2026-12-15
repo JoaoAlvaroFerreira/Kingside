@@ -9,6 +9,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, StyleSheet, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { InteractiveChessBoard } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
+import type { PromotionPiece } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
 import { MoveHistory } from '@components/chess/MoveHistory/MoveHistory';
 import { EvalBar, KeyMoveMarker } from '@components/chess/EvalBar/EvalBar';
 import { EngineLines } from '@components/chess/EngineLines/EngineLines';
@@ -26,7 +27,7 @@ const COMMENT_BOX_MAX_HEIGHT = 100;
 interface ChessWorkspaceProps {
   // Board control
   fen: string;
-  onMove?: (from: string, to: string) => void;
+  onMove?: (from: string, to: string, promotion?: PromotionPiece) => void;
   disabled?: boolean;
 
   // Move tree (optional)

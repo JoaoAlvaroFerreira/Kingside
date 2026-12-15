@@ -206,7 +206,7 @@ export const TrainingService = {
   /**
    * Process a user move during training
    */
-  processUserMove(session: TrainingSession, from: string, to: string): DrillResult {
+  processUserMove(session: TrainingSession, from: string, to: string, promotion?: string): DrillResult {
     const currentLine = session.lines[session.currentLineIndex];
     if (!currentLine) {
       return {
@@ -234,7 +234,7 @@ export const TrainingService = {
     const chess = new Chess(currentUserMove.preFen);
     let move;
     try {
-      move = chess.move({ from, to, promotion: 'q' });
+      move = chess.move({ from, to, promotion });
       if (!move) {
         return {
           isCorrect: false,

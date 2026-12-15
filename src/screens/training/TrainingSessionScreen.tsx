@@ -195,10 +195,10 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     return TrainingService.getProgress(session);
   }, [session]);
 
-  const handleMove = async (from: string, to: string) => {
+  const handleMove = async (from: string, to: string, promotion?: string) => {
     if (!session || isAnimating || session.awaitingRating) return;
 
-    const result = TrainingService.processUserMove(session, from, to);
+    const result = TrainingService.processUserMove(session, from, to, promotion);
 
     if (!result.isCorrect) {
       // Wrong move (or alternative) — show feedback and hint arrow for expected move
@@ -685,6 +685,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
                 onSelectLine={handleSelectLine}
                 onLongPressLine={handleLongPressLine}
                 lineProgress={session.lineProgress}
+                currentAnswered={session.awaitingRating ? Infinity : session.currentMoveIndex}
+                showAll={guidance === 'learn'}
                 holdbackCount={session.holdbackLines.length}
                 onLoadMore={handleLoadMore}
               />
@@ -821,6 +823,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
               onSelectLine={handleSelectLine}
               onLongPressLine={handleLongPressLine}
               lineProgress={session.lineProgress}
+              currentAnswered={session.awaitingRating ? Infinity : session.currentMoveIndex}
+              showAll={guidance === 'learn'}
               holdbackCount={session.holdbackLines.length}
                 onLoadMore={handleLoadMore}
             />
