@@ -4,6 +4,7 @@ import AppNavigator from '@navigation/AppNavigator';
 import { useStore } from '@store';
 import { StockfishProvider } from '@services/engine/StockfishContext';
 import { ErrorBoundary } from '@components/ErrorBoundary';
+import { startReminderSync } from '@services/reminders/trainingReminder';
 
 function AppContent() {
   const initialize = useStore(state => state.initialize);
@@ -15,6 +16,12 @@ function AppContent() {
   useEffect(() => {
     initialize();
   }, [initialize]);
+
+  // Not before the data is in: an empty store would read as nothing due and cancel the alarm
+  useEffect(() => {
+    if (isLoading || dbError) return;
+    return startReminderSync();
+  }, [isLoading, dbError]);
 
   if (isLoading) {
     return (

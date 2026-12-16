@@ -75,7 +75,10 @@ describe('runInBackground', () => {
 
     appState.currentState = 'background';
     await expect(runInBackground('Missed', async () => { throw new Error('boom'); })).rejects.toThrow('boom');
-    expect(native.finished).toHaveBeenCalledWith('Missed');
+    expect(native.finished).toHaveBeenCalledWith('Missed', "Didn't finish. Tap to open Kingside.");
+
+    await runInBackground('Next', async () => {});
+    expect(native.finished).toHaveBeenLastCalledWith('Next', 'Finished. Tap to open Kingside.');
   });
 
   it('holds an alert raised while hidden until the app is back', () => {

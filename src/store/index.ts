@@ -26,6 +26,7 @@ import { EngineAnalyzer } from '@services/engine/EngineAnalyzer';
 import { stockfishBridge } from '@services/engine/StockfishBridge';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
+import { DEFAULT_REMINDER, ReminderSettings } from '@services/reminders/reminderSettings';
 
 /** Until Play Billing can sell Pro, nobody is held back in a released app. */
 const RELEASE_TIER: Tier = 'pro';
@@ -44,6 +45,10 @@ interface AppState {
   seenIntros: string[];
   markIntroSeen: (id: string) => Promise<void>;
   resetIntros: () => Promise<void>;
+  lineSoundMuted: boolean;
+  setLineSoundMuted: (muted: boolean) => Promise<void>;
+  trainingReminder: ReminderSettings;
+  saveTrainingReminder: (reminder: ReminderSettings) => Promise<void>;
   tier: Tier;
   /** Debug builds only: switches between tiers to try the limits. */
   setDevTier: (tier: Tier) => Promise<void>;
@@ -109,6 +114,8 @@ export const useStore = create<AppState>((set, get) => ({
   screenSettings: ScreenSettingsService.getDefaults(),
   gameReviewStatuses: [],
   seenIntros: [],
+  lineSoundMuted: false,
+  trainingReminder: DEFAULT_REMINDER,
   tier: RELEASE_TIER,
   currentReviewSession: null,
   isLoading: true,
@@ -129,7 +136,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -139,6 +146,8 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getAllGameReviewStatuses(),
         DatabaseService.getSetting<string[]>('seenIntros'),
         DatabaseService.getSetting<Tier>('devTier'),
+        DatabaseService.getSetting<boolean>('lineSoundMuted'),
+        DatabaseService.getSetting<ReminderSettings>('trainingReminder'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -158,7 +167,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -177,6 +186,16 @@ export const useStore = create<AppState>((set, get) => ({
   setDevTier: async (tier) => {
     set({ tier });
     await DatabaseService.saveSetting('devTier', tier);
+  },
+
+  setLineSoundMuted: async (lineSoundMuted) => {
+    set({ lineSoundMuted });
+    await DatabaseService.saveSetting('lineSoundMuted', lineSoundMuted);
+  },
+
+  saveTrainingReminder: async (trainingReminder) => {
+    set({ trainingReminder });
+    await DatabaseService.saveSetting('trainingReminder', trainingReminder);
   },
 
   markIntroSeen: async (id) => {

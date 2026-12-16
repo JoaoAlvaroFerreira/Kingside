@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
+import { useStore } from '@store';
 import { Guidance } from '@types';
 import { Feature } from '@services/tiers/tiers';
 
@@ -31,6 +32,8 @@ export function SessionMenu({
   const offerPro = (feature: Feature) => { onClose(); showPaywall(feature); };
   const semiLocked = !can('semiLearn');
   const alternativesLocked = !can('alternatives');
+  const soundMuted = useStore(s => s.lineSoundMuted);
+  const setSoundMuted = useStore(s => s.setLineSoundMuted);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -53,6 +56,16 @@ export function SessionMenu({
             ))}
           </View>
           <Text style={styles.hint}>{GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}</Text>
+
+          <View style={styles.switchRow}>
+            <Text style={styles.actionText}>Line complete sound</Text>
+            <Switch
+              value={!soundMuted}
+              onValueChange={on => void setSoundMuted(!on)}
+              trackColor={{ false: '#444', true: '#1976d2' }}
+              thumbColor="#fff"
+            />
+          </View>
 
           <TouchableOpacity
             style={[styles.action, alternativesDisabled && !inAlternatives && styles.actionDisabled]}
@@ -93,6 +106,7 @@ const styles = StyleSheet.create({
   segmentText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   hint: { color: '#aaa', fontSize: 12, marginTop: 6 },
   action: { marginTop: 16, padding: 12, borderRadius: 4, backgroundColor: '#455a64' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
   actionDisabled: { opacity: 0.4 },
   actionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
 });

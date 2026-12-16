@@ -19,6 +19,7 @@ import { useStore } from '@store';
 import { BackupService } from '@services/backup/BackupService';
 import { BookService } from '@services/books/BookService';
 import { AboutSection } from '@components/settings/AboutSection';
+import { TrainingReminderSection } from '@components/settings/TrainingReminderSection';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
@@ -479,6 +480,8 @@ ${msg}`)) void runRestore();
           </View>
         </View>
 
+
+        <TrainingReminderSection />
 
         {/* Training Timing */}
         <View style={styles.section}>

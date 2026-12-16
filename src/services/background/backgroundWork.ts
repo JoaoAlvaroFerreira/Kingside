@@ -16,12 +16,13 @@ const UPDATE_INTERVAL_MS = 500;
 interface NativeBackgroundWork {
   start(title: string): void;
   update(status: string, percent: number): void;
-  finished(title: string): void;
+  finished(title: string, message: string): void;
 }
 
 const native: NativeBackgroundWork | undefined = NativeModules.BackgroundWork;
 
 let running = 0;
+let failed = false;
 let lastUpdate = 0;
 const waiting: Array<() => void> = [];
 
@@ -66,11 +67,17 @@ export async function runInBackground<T>(title: string, work: () => Promise<T>):
   try {
     native.start(title);
     return await work();
+  } catch (e) {
+    failed = true;
+    throw e;
   } finally {
     running--;
     if (running === 0) {
       waiting.splice(0).forEach(resolve => resolve());
-      if (AppState.currentState !== 'active') native.finished(title);
+      if (AppState.currentState !== 'active') {
+        native.finished(title, failed ? "Didn't finish. Tap to open Kingside." : 'Finished. Tap to open Kingside.');
+      }
+      failed = false;
     }
   }
 }

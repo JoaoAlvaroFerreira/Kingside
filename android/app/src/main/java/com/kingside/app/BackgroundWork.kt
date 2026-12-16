@@ -115,9 +115,9 @@ class BackgroundWorkModule(private val context: ReactApplicationContext) :
   }
 
   @ReactMethod
-  fun finished(title: String) {
+  fun finished(title: String, message: String) {
     post(context, FINISHED_ID, notification(context, FINISHED_CHANNEL, title)
-        .setContentText("Finished. Tap to open Kingside.")
+        .setContentText(message)
         .setAutoCancel(true)
         .build())
   }

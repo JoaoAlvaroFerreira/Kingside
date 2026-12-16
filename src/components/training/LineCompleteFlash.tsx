@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, NativeModules, StyleSheet, Text } from 'react-native';
+import { useStore } from '@store';
 
 /** Dings and flashes a check over the board each time `active` turns on. */
 export function LineCompleteFlash({ active }: { active: boolean }) {
@@ -12,7 +13,7 @@ export function LineCompleteFlash({ active }: { active: boolean }) {
     wasActive.current = active;
     if (!started) return;
 
-    NativeModules.LineCompleteSound?.play();
+    if (!useStore.getState().lineSoundMuted) NativeModules.LineCompleteSound?.play();
     progress.setValue(0);
     Animated.timing(progress, { toValue: 1, duration: 1000, useNativeDriver: true }).start();
   }, [active, progress]);

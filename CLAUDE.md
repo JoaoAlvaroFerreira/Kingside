@@ -507,6 +507,12 @@ inside `runInBackground`** (`services/background`) and report with `reportBackgr
 - A JS reload destroys the work, so the module's `invalidate` stops the service with it.
 - The Play Console needs a foreground service (`dataSync`) declaration before release.
 
+## Training reminder (Android)
+
+One inexact alarm (`TrainingReminder.kt`), off by default, set in Settings. JS decides the first
+day it can fire (`firstReminderAt`: the earliest due line) and re-decides whenever line stats,
+repertoires or the setting change; native re-arms it daily and after a reboot.
+
 ## Screen introductions
 
 The six drawer feature screens explain themselves on first open: text in
