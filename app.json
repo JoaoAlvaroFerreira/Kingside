@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kingside",
     "slug": "kingside",
-    "version": "1.0.0-beta.18",
+    "version": "1.0.0-beta.19",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "jsEngine": "hermes",
