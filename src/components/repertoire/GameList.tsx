@@ -43,7 +43,7 @@ export function GameList({
       : `${title} (${shown})`;
 
   return (
-    <CollapsiblePanel title={titleText} defaultCollapsed={defaultCollapsed}>
+    <CollapsiblePanel title={titleText} defaultCollapsed={defaultCollapsed} shrink>
       {loading ? (
         <ActivityIndicator size="small" color="#4a9eff" style={styles.spinner} />
       ) : games.length === 0 ? (
@@ -93,7 +93,7 @@ export function GameList({
 
 const styles = StyleSheet.create({
   list: {
-    maxHeight: 200,
+    flexShrink: 1,
   },
   spinner: {
     paddingVertical: 10,

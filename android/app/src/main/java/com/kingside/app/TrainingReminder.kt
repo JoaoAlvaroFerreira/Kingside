@@ -4,14 +4,20 @@ import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
+import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -116,6 +122,30 @@ class TrainingReminderModule(private val context: ReactApplicationContext) :
   @ReactMethod
   fun cancel() {
     Reminder.cancel(context)
+  }
+
+  /** Resolves to the chosen hour and minute, or null if the dialog was dismissed. */
+  @ReactMethod
+  fun pickTime(hour: Double, minute: Double, promise: Promise) {
+    val activity = context.currentActivity ?: return promise.resolve(null)
+    activity.runOnUiThread {
+      var picked: Pair<Int, Int>? = null
+      val dialog = TimePickerDialog(
+          activity,
+          android.R.style.Theme_DeviceDefault_Dialog_Alert,
+          { _, h, m -> picked = Pair(h, m) },
+          hour.toInt(), minute.toInt(), DateFormat.is24HourFormat(activity))
+      dialog.setOnDismissListener {
+        promise.resolve(picked?.let { (h, m) ->
+          Arguments.createMap().apply { putInt("hour", h); putInt("minute", m) }
+        })
+      }
+      dialog.show()
+      // The app theme's black button text would be unreadable on the dark dialog
+      for (button in listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)) {
+        dialog.getButton(button)?.setTextColor(Color.parseColor("#4A9EFF"))
+      }
+    }
   }
 }
 

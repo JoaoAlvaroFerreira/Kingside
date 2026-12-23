@@ -298,7 +298,7 @@ ${msg}`)) void runRestore();
     const confirmReset = async () => {
       const defaults = {
         moveTime: '1000',
-        depth: '16',
+        depth: '12',
         threads: '1',
         multiPV: '3',
         showEvalBar: true,
@@ -325,7 +325,7 @@ ${msg}`)) void runRestore();
       await saveReviewSettings({
         engine: {
           moveTime: 1000,
-          depth: 16,
+          depth: 12,
           threads: 1,
           multiPV: 3,
         },
@@ -394,11 +394,11 @@ ${msg}`)) void runRestore();
                 style={styles.input}
                 value={depth}
                 onChangeText={setDepth}
-                placeholder="16"
+                placeholder="12"
                 keyboardType="numeric"
                 placeholderTextColor="#666"
               />
-              <Text style={styles.hint}>How many plies deep to search. Search stops at whichever it reaches first, this or the time. 1-30 (default: 16)</Text>
+              <Text style={styles.hint}>How deep Game Review searches each position, unless the time runs out first. Lower is faster. The board always uses the full time. 1-30 (default: 12)</Text>
             </View>
           </View>
 

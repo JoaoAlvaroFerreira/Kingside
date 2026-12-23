@@ -174,6 +174,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
   const keyMoves = currentReviewSession.moves.filter(m => m.isKeyMove);
 
   const isWideScreen = width > 900;
+  const movesBesideBoard = compact.isCompact || isWideScreen;
   const graphWidth = isWideScreen ? Math.min(width * 0.5, 500) : width - 16;
 
   const renderKeyMoveItem = ({ item }: { item: MoveAnalysis }) => {
@@ -210,10 +211,9 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
   );
 
   const movePanel = (
-    <View style={compact.isCompact ? styles.moveHistoryCompact : styles.moveHistoryPanel}>
+    <View style={styles.moveHistoryBeside}>
       <Text style={styles.panelTitle}>Moves</Text>
       <ScrollView
-        style={compact.isCompact ? undefined : styles.moveList}
         showsVerticalScrollIndicator={true}
         nestedScrollEnabled
       >
@@ -283,14 +283,13 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
         onLayout={compact.onLayout}
       >
         {/* Main Content */}
-        <View style={[styles.mainContent, isWideScreen && !compact.isCompact && styles.mainContentWide]}>
+        <View style={styles.mainContent}>
           {/* Board with evaluation via ChessWorkspace */}
-          <View style={styles.boardSection}>
+          <View style={!movesBesideBoard && styles.boardSection}>
             <ChessWorkspace
               fen={currentMove.fen}
               disabled={true}
               screenKey="gameReview"
-              showMoveHistory={false}
               currentEval={currentMove.evalBefore ?? null}
               moveEvals={currentReviewSession.moves.map(m => ({ evaluation: m.evalAfter }))}
               keyMoves={currentReviewSession.moves
@@ -303,11 +302,9 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
               currentMoveIndexOverride={currentReviewSession.currentMoveIndex}
               orientationOverride={currentReviewSession.userColor}
               maxBoardSize={compact.isCompact ? compact.maxBoardSize : undefined}
-              sidePanel={compact.isCompact ? movePanel : undefined}
+              sidePanel={movesBesideBoard ? movePanel : undefined}
             />
           </View>
-
-          {isWideScreen && !compact.isCompact && movePanel}
         </View>
 
         {/* Navigation Controls */}
@@ -555,24 +552,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     maxWidth: '100%',
   },
-  mainContentWide: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingHorizontal: 12,
-    maxWidth: '100%',
-  },
   boardSection: {
     alignItems: 'center',
-  },
-  moveHistoryPanel: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 4,
-    padding: 4,
-    minWidth: 160,
-    maxWidth: 220,
-    maxHeight: 380,
   },
   panelTitle: {
     color: '#fff',
@@ -580,14 +561,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 4,
   },
-  moveHistoryCompact: {
+  moveHistoryBeside: {
     flex: 1,
     backgroundColor: '#2a2a2a',
     borderRadius: 8,
     padding: 8,
-  },
-  moveList: {
-    maxHeight: 350,
   },
   moveItem: {
     flexDirection: 'row',

@@ -25,7 +25,6 @@ export interface MoveAnalysis {
   isKeyMove: boolean;
   keyMoveReason?: KeyMoveReason;
   repertoireMatch?: RepertoireMatchResult;
-  masterGameRefs?: MasterGameReference[];
   lichessEval?: number;      // Centipawns from Lichess PGN annotation
   lichessEvalMate?: number;  // Mate in N from Lichess PGN annotation
 }
@@ -46,17 +45,6 @@ export interface RepertoireMatchResult {
   expectedMoves?: string[];    // What the repertoire suggests
   isUserMove: boolean;
   deviationType?: 'user-misplay' | 'opponent-novelty' | 'coverage-gap';
-}
-
-export interface MasterGameReference {
-  gameId: string;
-  white: string;
-  black: string;
-  result: string;
-  year: number;
-  event?: string;
-  movePlayed: string;
-  frequency: number;        // How often this move appears in master games
 }
 
 export interface GameReviewSession {
@@ -82,7 +70,7 @@ export interface GameReviewStatus {
 
 export interface EngineSettings {
   moveTime: number;         // Analysis duration in ms (default: 1000)
-  depth: number;            // Search depth limit (default: 16)
+  depth: number;            // Game Review search depth limit (default: 12)
   threads: number;          // Number of threads (1-4, default: 1)
   multiPV: number;          // Number of principal variations (1-5, default: 3)
 }

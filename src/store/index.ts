@@ -431,8 +431,6 @@ export const useStore = create<AppState>((set, get) => ({
     });
 
     try {
-      const masterGames = await DatabaseService.getAllMasterGames();
-
       // Create analyzer using the native Stockfish bridge
       const analyzer = new EngineAnalyzer((cmd) => stockfishBridge.sendCommand(cmd));
       analyzer.configure(state.reviewSettings.engine.threads);
@@ -451,7 +449,6 @@ export const useStore = create<AppState>((set, get) => ({
         const session = await GameReviewService.startReview(
           game,
           userColor,
-          masterGames,
           analyzer,
           analysisOptions,
           (current, total) => {

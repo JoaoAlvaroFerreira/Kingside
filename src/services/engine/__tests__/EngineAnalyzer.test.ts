@@ -52,6 +52,18 @@ describe('EngineAnalyzer', () => {
       await expect(promise).resolves.toBeDefined();
     });
 
+    it('limits the search by depth only when asked to', () => {
+      const { analyzer, commands } = makeAnalyzer();
+      analyzer.analyze(START_FEN, DEFAULT_OPTS).catch(() => {});
+      sendLine(analyzer, 'readyok');
+      expect(commands).toContain('go movetime 500 depth 15');
+
+      analyzer.analyze(BLACK_FEN, { moveTime: 500, multiPV: 1 }).catch(() => {});
+      sendLine(analyzer, 'readyok');
+      expect(commands).toContain('go movetime 500');
+      analyzer.destroy();
+    });
+
     it('discards output before readyok', async () => {
       const { analyzer } = makeAnalyzer();
       const promise = analyzer.analyze(START_FEN, DEFAULT_OPTS);

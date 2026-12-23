@@ -2,7 +2,8 @@ import { Chess } from 'chess.js';
 import { EngineEvaluation } from '@types';
 
 export interface AnalysisOptions {
-  depth: number;
+  /** Stop here even if time is left. Omit to use all of moveTime. */
+  depth?: number;
   moveTime: number;
   multiPV: number;
 }
@@ -59,7 +60,8 @@ export class EngineAnalyzer {
         s.fenced = true;
         this.send(`setoption name MultiPV value ${s.options.multiPV}`);
         this.send(`position fen ${s.fen}`);
-        this.send(`go movetime ${s.options.moveTime}`);
+        const depthLimit = s.options.depth ? ` depth ${s.options.depth}` : '';
+        this.send(`go movetime ${s.options.moveTime}${depthLimit}`);
       }
       return;
     }

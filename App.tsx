@@ -1,10 +1,26 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
 import AppNavigator from '@navigation/AppNavigator';
 import { useStore } from '@store';
 import { StockfishProvider } from '@services/engine/StockfishContext';
 import { ErrorBoundary } from '@components/ErrorBoundary';
 import { startReminderSync } from '@services/reminders/trainingReminder';
+
+const SLOW_LOAD_MS = 5000;
+
+function SlowLoadHint() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return slow && (
+    <Text style={loadingStyles.hint}>
+      Loading takes longer the more repertoires you have, and the larger they are.
+    </Text>
+  );
+}
 
 function AppContent() {
   const initialize = useStore(state => state.initialize);
@@ -29,6 +45,7 @@ function AppContent() {
         <Text style={loadingStyles.title}>Kingside</Text>
         <ActivityIndicator size="large" color="#4a9eff" />
         <Text style={loadingStyles.statusText}>{initStatus || 'Starting…'}</Text>
+        <SlowLoadHint />
       </View>
     );
   }
@@ -80,6 +97,11 @@ const loadingStyles = StyleSheet.create({
   statusText: {
     color: '#888',
     fontSize: 13,
+  },
+  hint: {
+    color: '#888',
+    fontSize: 13,
+    textAlign: 'center',
   },
   errorText: {
     color: '#aaa',

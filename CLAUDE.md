@@ -73,7 +73,7 @@ Kingside is a React Native/Expo chess training app. Personal tool for a 2000+ ra
   off-device from a PGN corpus far too large to import as games. Imported from Import Master
   Games, listed and deleted in Settings. Book moves join the **Master** arrow source and
   their per-move game samples feed the position game list.
-- **Candidate-move arrows**: the board draws up to `CANDIDATE_MOVE_LIMIT` (4) continuations for the current position, thickness and opacity scaled to frequency. The source **follows the active tab** — Find Position → repertoire, Your Games → user games, Master → master games, Moves → engine arrow only — so one kind of arrow is on the board at a time. Wide/landscape layout has no tab bar and currently shows none.
+- **Candidate-move arrows**: the board draws up to `CANDIDATE_MOVE_LIMIT` (4) continuations for the current position, thickness and opacity scaled to frequency. The source **follows the active tab** — Find Position → repertoire, Your Games → user games, Master → master games, Moves → engine arrow only — so one kind of arrow is on the board at a time.
 
 ### 🚧 In Progress
 - **Local Stockfish**: Rewritten 2026-02-16, verify works correctly on device
@@ -365,12 +365,15 @@ From Account. Note that `BuildBookScreen` is now reached from two entry points �
 Master Games and Prepare Against's *Add Opponent* — so hiding the `.kbook` button must not
 touch the screen or the route, only that one button in `ImportPGNScreen`.
 
-## Short landscape layout
+## Landscape layout
 
-A landscape phone is about 411dp tall: nothing fits under the board. `useCompactLandscape`
-(landscape, height < 600) moves the tabs (`ChessAnalysisLayout`) or move list (Game Review)
-into `ChessWorkspace`'s `sidePanel`, and sizes the board from the measured container.
-Tablets keep the wide layout.
+In landscape, phone or tablet, `ChessAnalysisLayout` puts its tabs in `ChessWorkspace`'s
+`sidePanel`; nothing goes under the board. The board is sized from the **measured** container
+(`useCompactLandscape`, `boardBudget`), never the window, which also counts headers and system
+bars. Game Review does the same only on a short screen (`isCompact`, height < 600).
+
+Turning Move History off removes the Moves tab, not the arrows: `MoveNavBar` then sits under
+the tabs, so it is also where the settings gear stays reachable.
 
 ## Repertoire import
 
@@ -495,7 +498,7 @@ Two consequences:
 
 ## Background work (Android)
 
-Imports, saves and book builds carry on while the app is hidden. **Run any new long operation
+Imports, saves, book builds and game reviews carry on while the app is hidden. **Run any new long operation
 inside `runInBackground`** (`services/background`) and report with `reportBackgroundProgress`.
 
 - React Native pauses JS timers once the app is hidden. `BackgroundWorkService` is a
@@ -509,7 +512,8 @@ inside `runInBackground`** (`services/background`) and report with `reportBackgr
 
 ## Training reminder (Android)
 
-One inexact alarm (`TrainingReminder.kt`), off by default, set in Settings. JS decides the first
+One inexact alarm (`TrainingReminder.kt`), off by default, set in Settings with Android's own
+time picker (`pickTime`). JS decides the first
 day it can fire (`firstReminderAt`: the earliest due line) and re-decides whenever line stats,
 repertoires or the setting change; native re-arms it daily and after a reboot.
 
@@ -535,6 +539,26 @@ sessions are single-repertoire, so it picks a repertoire rather than mixing line
 `stockfishBridge.pushOutputHandler` is a stack, not a slot, and `useEngine` holds a handler only
 while it is analysing. A single slot let any unmount or finished game review null out the handler a
 live board needed, and toggling the engine could not restore it. Release what you push.
+
+Three things keep Game Review fast; losing any one makes it crawl again:
+
+- `StockfishChessEngineModule` (in `patches/`) sends **everything waiting** per read. One line per
+  30ms sleep put a floor under every search, however short.
+- Review passes `depth`, so a search ends at that depth instead of always using all of `moveTime`.
+  The live board omits it on purpose and uses the full time.
+- Review never touches master games. Replaying the whole master database for every move took
+  hours on a large one, for a result nothing displayed.
+
+`IS_64BIT` / `USE_POPCNT` are set per ABI in the same patch. After editing the package in
+`node_modules`, regenerate the patch from git-bash, or a clean install loses the change:
+
+```bash
+node node_modules/patch-package/index.js react-native-stockfish-chess-engine \
+  --include '^android.(CMakeLists\.txt|src.main.*)$'
+```
+
+Without `--include` the patch swallows the native build output, and `npx` mangles the pattern on
+Windows.
 
 ## Free and Pro
 

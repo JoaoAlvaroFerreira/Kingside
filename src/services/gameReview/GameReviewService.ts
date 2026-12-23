@@ -17,7 +17,6 @@
 import { Chess } from 'chess.js';
 import {
   UserGame,
-  MasterGame,
   Repertoire,
   Chapter,
   GameReviewSession,
@@ -25,7 +24,6 @@ import {
   MoveAnalysis,
   KeyMoveReason,
   RepertoireMatchResult,
-  MasterGameReference,
   EngineEvaluation,
 } from '@types';
 import { EngineAnalyzer, AnalysisOptions } from '@services/engine/EngineAnalyzer';
@@ -59,9 +57,8 @@ export const GameReviewService = {
   async startReview(
     game: UserGame,
     userColor: 'white' | 'black',
-    masterGames: MasterGame[],
     analyzer: EngineAnalyzer,
-    analysisOptions: AnalysisOptions,
+    analysisOptions: AnalysisOptions & { depth: number },
     onProgress?: (current: number, total: number) => void,
     inactiveRepertoireIds: string[] = [],
   ): Promise<GameReviewSession> {
@@ -264,9 +261,6 @@ export const GameReviewService = {
 
       const isInRepertoireNow = repertoireMatch?.matched ?? false;
 
-      // Find master game references
-      const masterGameRefs = this.findMasterGames(preFen, san, masterGames);
-
       // Determine if this is a key move using win-probability classification
       const { isKeyMove, keyMoveReason } = this.identifyKeyMove(
         evalBefore ?? undefined,
@@ -296,7 +290,6 @@ export const GameReviewService = {
         isKeyMove,
         keyMoveReason,
         repertoireMatch,
-        masterGameRefs,
         lichessEval: lichessEntry?.eval,
         lichessEvalMate: lichessEntry?.evalMate,
       });
@@ -477,64 +470,6 @@ export const GameReviewService = {
   /** Leaving a prepared move - not merely being somewhere the repertoire never reached. */
   isDeviation(match: RepertoireMatchResult | undefined): boolean {
     return !!match && !match.matched && match.deviationType !== 'coverage-gap';
-  },
-
-  /**
-   * Find master games at a position
-   */
-  findMasterGames(fen: string, movePlayed: string, masterGames: MasterGame[]): MasterGameReference[] {
-    const normalizedFen = normalizeFen(fen);
-    const references: MasterGameReference[] = [];
-    const moveFrequency: Record<string, number> = {};
-
-    for (const game of masterGames) {
-      const chess = new Chess();
-      const pgnMoves = game.pgn.match(/\d+\.\s*(\S+)(?:\s+(\S+))?/g) || [];
-      const flatMoves: string[] = [];
-
-      for (const movePair of pgnMoves) {
-        const matches = movePair.match(/\d+\.\s*(\S+)(?:\s+(\S+))?/);
-        if (matches) {
-          if (matches[1]) flatMoves.push(matches[1]);
-          if (matches[2]) flatMoves.push(matches[2]);
-        }
-      }
-
-      for (const san of flatMoves) {
-        const currentFen = normalizeFen(chess.fen());
-
-        if (currentFen === normalizedFen) {
-          moveFrequency[san] = (moveFrequency[san] || 0) + 1;
-
-          if (san === movePlayed) {
-            const year = parseInt(game.date.split('.')[0]) || 0;
-            references.push({
-              gameId: game.id,
-              white: game.white,
-              black: game.black,
-              result: game.result,
-              year,
-              event: game.event,
-              movePlayed: san,
-              frequency: 0,
-            });
-          }
-        }
-
-        try {
-          chess.move(san);
-        } catch {
-          break;
-        }
-      }
-    }
-
-    const total = Object.values(moveFrequency).reduce((sum, count) => sum + count, 0);
-    for (const ref of references) {
-      ref.frequency = total > 0 ? (moveFrequency[ref.movePlayed] || 0) / total : 0;
-    }
-
-    return references;
   },
 
   /**

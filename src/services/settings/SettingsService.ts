@@ -15,7 +15,7 @@ export const SettingsService = {
     return {
       engine: {
         moveTime: 1000,
-        depth: 10,
+        depth: 12,
         threads: 1,
         multiPV: 3,
       },

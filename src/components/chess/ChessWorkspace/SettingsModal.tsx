@@ -242,11 +242,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </View>
 
             {/* Move History */}
+            {showTabSettings && (
             <View style={styles.section}>
               <View style={styles.switchRow}>
                 <View style={styles.switchLabel}>
                   <Text style={styles.label}>Move History</Text>
-                  <Text style={styles.hint}>Show move list and navigation</Text>
+                  <Text style={styles.hint}>Show the move list. The arrows stay either way</Text>
                 </View>
                 <Switch
                   value={moveHistoryVisible}
@@ -256,6 +257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </View>
             </View>
+            )}
 
             {/* Tab Visibility */}
             {showTabSettings && (

@@ -9,17 +9,19 @@ import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'r
 interface CollapsiblePanelProps {
   title: string;
   defaultCollapsed?: boolean;
+  /** Shrink to a bounded parent, so a list inside can use all of its height and scroll. */
+  shrink?: boolean;
   children: React.ReactNode;
 }
 
-export function CollapsiblePanel({ title, defaultCollapsed, children }: CollapsiblePanelProps) {
+export function CollapsiblePanel({ title, defaultCollapsed, shrink, children }: CollapsiblePanelProps) {
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
 
   const [collapsed, setCollapsed] = useState(defaultCollapsed ?? isPhone);
 
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, shrink && styles.shrink]}>
       <TouchableOpacity
         style={styles.header}
         onPress={() => setCollapsed(!collapsed)}
@@ -28,7 +30,7 @@ export function CollapsiblePanel({ title, defaultCollapsed, children }: Collapsi
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.chevron}>{collapsed ? '▶' : '▼'}</Text>
       </TouchableOpacity>
-      {!collapsed && <View style={styles.content}>{children}</View>}
+      {!collapsed && <View style={[styles.content, shrink && styles.shrink]}>{children}</View>}
     </View>
   );
 }
@@ -39,6 +41,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     marginBottom: 4,
     overflow: 'hidden',
+  },
+  shrink: {
+    flexShrink: 1,
   },
   header: {
     flexDirection: 'row',

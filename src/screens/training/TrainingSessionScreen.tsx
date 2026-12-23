@@ -682,7 +682,6 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
               onMove={handleMove}
               disabled={isAnimating || session.awaitingRating}
               screenKey="training"
-              showMoveHistory={false}
               showSettingsGear={false}
               orientationOverride={session.color}
               hintArrow={learnArrowUci ?? hintArrowUci}

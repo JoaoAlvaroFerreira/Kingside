@@ -1,8 +1,8 @@
 /**
  * ChessAnalysisLayout - Shared layout for analysis-style screens
  *
- * Wide (landscape):  ChessWorkspace (board + inline MoveHistory) + game lists below
- * Narrow (portrait): ChessWorkspace (board only) + tabbed section (Moves | Your Games | Master)
+ * Landscape: board filling the height, tabbed section beside it
+ * Portrait:  board above the tabbed section (Moves | Your Games | Master | Find Position)
  *
  * Used by: AnalysisBoardScreen, RepertoireStudyScreen
  */
@@ -11,6 +11,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace';
 import { MoveHistory } from '@components/chess/MoveHistory/MoveHistory';
+import { MoveNavBar } from '@components/chess/MoveHistory/MoveNavBar';
 import { SettingsModal } from '@components/chess/ChessWorkspace/SettingsModal';
 import { GameList, formatCount } from '@components/repertoire/GameList';
 
@@ -34,7 +35,6 @@ import { useStore } from '@store';
 import { CandidateSource } from '@hooks/useCandidateMoves';
 import { useCompactLandscape } from '@hooks/useCompactLandscape';
 
-const WIDE_GAME_LIST_HEIGHT = 180;
 const EMPTY_MATCHES: ChapterFenMatch[] = [];
 
 type AnalysisTab = 'moves' | 'yourGames' | 'masterGames' | 'opponent' | 'findPosition';
@@ -126,8 +126,9 @@ export function ChessAnalysisLayout({
   const { width, height } = useWindowDimensions();
   const screenSettings = useStore(s => s.screenSettings);
   const repertoires = useStore(s => s.repertoires);
-  const isWide = width > 700 && width > height;
   const compact = useCompactLandscape();
+  const isSideBySide = compact.isCompact || (width > 700 && width > height);
+  const { visibleTabs, moveHistoryVisible } = screenSettings[screenKey];
 
   const [activeTab, setActiveTab] = useState<AnalysisTab>('moves');
   const { tier, showPaywall } = useEntitlement();
@@ -135,10 +136,8 @@ export function ChessAnalysisLayout({
   const [settingsVisible, setSettingsVisible] = useState(false);
 
   useEffect(() => {
-    if (showMovesSignal) setActiveTab('moves');
-  }, [showMovesSignal]);
-
-  const visibleTabs = screenSettings[screenKey].visibleTabs;
+    if (showMovesSignal && moveHistoryVisible) setActiveTab('moves');
+  }, [showMovesSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Find Position resolves through the SQLite FEN index — one indexed lookup for the
   // current position. Building an in-memory index of every position in every chapter
@@ -189,24 +188,18 @@ export function ChessAnalysisLayout({
   const canGoBack = !moveTree.isAtStart();
   const canGoForward = !moveTree.isAtEnd();
 
-  const workspaceProps = {
-    fen: currentFen,
-    onMove,
-    moveTree,
-    currentNodeId,
-    onNavigate,
+  const navProps = {
     onGoBack,
     onGoForward,
     onGoToStart,
     onGoToEnd,
-    onPromoteToMainLine,
-    onDeleteMove,
-    screenKey,
-    orientationOverride,
+    onSettingsPress: () => setSettingsVisible(true),
+    canGoBack,
+    canGoForward,
   };
 
   const TABS: { key: AnalysisTab; label: string }[] = [
-    { key: 'moves', label: 'Moves' },
+    ...(moveHistoryVisible ? [{ key: 'moves' as const, label: 'Moves' }] : []),
     ...(visibleTabs.yourGames ? [{ key: 'yourGames' as const, label: `Your Games (${formatCount(userGames.length, userHasMore)})` }] : []),
     ...(visibleTabs.masterGames ? [{ key: 'masterGames' as const, label: `Master (${tabCount(masterGames.length, masterHasMore, masterTotal)})` }] : []),
     // Only present while preparing against someone, so it never competes for space
@@ -214,7 +207,7 @@ export function ChessAnalysisLayout({
     ...(opponentName ? [{ key: 'opponent' as const, label: `${opponentName} (${tabCount((opponentGames ?? []).length, opponentHasMore, opponentTotal)})` }] : []),
     ...(visibleTabs.findPosition ? [{ key: 'findPosition' as const, label: `Find Position (${findPositionLocked ? 'Pro' : repertoireMatches.length})` }] : []),
   ];
-  const effectiveActiveTab: AnalysisTab = TABS.some(t => t.key === activeTab) ? activeTab : 'moves';
+  const effectiveActiveTab = TABS.some(t => t.key === activeTab) ? activeTab : TABS[0]?.key;
 
   // Arrows follow the tab, so the board shows one kind at a time instead of stacking
   // engine + repertoire + both game sources into a mess. The Moves tab keeps the engine
@@ -229,6 +222,7 @@ export function ChessAnalysisLayout({
   const tabbedSection = (
     <>
       {/* Tab Bar */}
+      {TABS.length > 0 && (
       <View style={styles.tabBar}>
         {TABS.map(tab => (
           <TouchableOpacity
@@ -242,6 +236,7 @@ export function ChessAnalysisLayout({
           </TouchableOpacity>
         ))}
       </View>
+      )}
 
       {/* Tab Content */}
       <View style={styles.tabContent}>
@@ -250,15 +245,9 @@ export function ChessAnalysisLayout({
             moves={flatMoves}
             currentNodeId={currentNodeId}
             onNavigate={onNavigate}
-            onGoBack={onGoBack}
-            onGoForward={onGoForward}
-            onGoToStart={onGoToStart}
-            onGoToEnd={onGoToEnd}
             onPromoteToMainLine={onPromoteToMainLine}
             onDeleteMove={onDeleteMove}
-            onSettingsPress={() => setSettingsVisible(true)}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
+            {...navProps}
           />
         )}
 
@@ -350,12 +339,22 @@ export function ChessAnalysisLayout({
           </View>
         )}
       </View>
+
+      {!moveHistoryVisible && (
+        <View style={styles.navBar}>
+          <MoveNavBar {...navProps} />
+        </View>
+      )}
     </>
   );
 
   const boardProps = {
-    ...workspaceProps,
-    showMoveHistory: false,
+    fen: currentFen,
+    onMove,
+    moveTree,
+    currentNodeId,
+    screenKey,
+    orientationOverride,
     showSettingsGear: false,
     candidateSource,
     opponentBookId,
@@ -371,78 +370,22 @@ export function ChessAnalysisLayout({
     />
   );
 
-  // ── Short landscape (a phone on its side): board left, tabs beside it ──
-  if (compact.isCompact) {
-    return (
-      <View style={styles.container} onLayout={compact.onLayout}>
-        <View style={styles.wideRow}>
-          {wideLeftPanel}
-          <View style={styles.wideMain}>
-            <ChessWorkspace
-              {...boardProps}
-              maxBoardSize={compact.maxBoardSize}
-              sidePanel={<View style={styles.sidePanel}>{tabbedSection}</View>}
-            />
-          </View>
-        </View>
-        {settingsModal}
-      </View>
-    );
-  }
-
-  // ── Wide layout: board + inline MoveHistory, game lists below ──
-  if (isWide) {
+  // ── Landscape: board left, tabs beside it ──
+  if (isSideBySide) {
     return (
       <View style={styles.container}>
         <View style={styles.wideRow}>
           {wideLeftPanel}
-          <View style={styles.wideMain}>
+          <View style={styles.wideMain} onLayout={compact.onLayout}>
             <ChessWorkspace
-              {...workspaceProps}
-              showMoveHistory={true}
-              showSettingsGear={true}
-              verticalOffset={WIDE_GAME_LIST_HEIGHT}
+              {...boardProps}
+              maxBoardSize={compact.maxBoardSize}
+              sidePanel={<View style={styles.sidePanel}>{tabbedSection}</View>}
+              sidePanelHeight={compact.layoutHeight}
             />
-            <View style={styles.wideBottomSection}>
-              {visibleTabs.yourGames && (
-                <View style={styles.gameListHalf}>
-                  <GameList
-                    title="Your Games"
-                    games={userGames}
-                    hasMore={userHasMore}
-                    onSelect={onSelectGame}
-                    defaultCollapsed={false}
-                    loading={loadingGames}
-                  />
-                </View>
-              )}
-              {visibleTabs.masterGames && (
-                <View style={styles.gameListHalf}>
-                  <GameList
-                    title="Master Games"
-                    games={masterGames}
-                    hasMore={masterHasMore}
-                    total={masterTotal}
-                    onSelect={onSelectGame}
-                    defaultCollapsed={false}
-                    loading={loadingGames}
-                  />
-                </View>
-              )}
-              {visibleTabs.findPosition && (
-                <View style={styles.gameListHalf}>
-                  {findPositionLocked ? lockedFindPosition : (
-                    <RepertoireMatchList
-                      matches={repertoireMatches}
-                      onSelect={onSelectRepertoireMatch}
-                      defaultCollapsed={false}
-                    />
-                  )}
-                </View>
-              )}
-            </View>
           </View>
         </View>
+        {settingsModal}
       </View>
     );
   }
@@ -475,19 +418,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'column',
   },
-  wideBottomSection: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#3a3a3a',
-    height: WIDE_GAME_LIST_HEIGHT,
-    gap: 8,
-    padding: 4,
-  },
-  gameListHalf: {
-    flex: 1,
-    minWidth: 0,
-  },
-  // ── Tabbed layout (narrow / portrait, and beside the board when compact) ──
+  // ── Tabbed layout (below the board in portrait, beside it in landscape) ──
   sidePanel: {
     flex: 1,
   },
@@ -523,6 +454,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
     marginTop: 4,
     marginBottom: 4,
+  },
+  navBar: {
+    marginHorizontal: 12,
+    marginBottom: 8,
   },
   tabGameList: {
     flex: 1,

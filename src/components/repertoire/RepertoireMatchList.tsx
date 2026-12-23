@@ -16,7 +16,7 @@ interface RepertoireMatchListProps {
 
 export function RepertoireMatchList({ matches, onSelect, defaultCollapsed }: RepertoireMatchListProps) {
   return (
-    <CollapsiblePanel title={`Find Position (${matches.length})`} defaultCollapsed={defaultCollapsed}>
+    <CollapsiblePanel title={`Find Position (${matches.length})`} defaultCollapsed={defaultCollapsed} shrink>
       {matches.length === 0 ? (
         <Text style={styles.empty}>No repertoire chapters at this position</Text>
       ) : (
@@ -51,7 +51,7 @@ export function RepertoireMatchList({ matches, onSelect, defaultCollapsed }: Rep
 
 const styles = StyleSheet.create({
   list: {
-    maxHeight: 200,
+    flexShrink: 1,
   },
   empty: {
     color: '#888',

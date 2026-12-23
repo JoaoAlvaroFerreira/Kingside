@@ -1,15 +1,7 @@
 import React from 'react';
 import { Alert, PermissionsAndroid, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useStore } from '@store';
-import { remindersAvailable } from '@services/reminders/trainingReminder';
-
-const MINUTES_IN_DAY = 24 * 60;
-const STEPS = [
-  { label: '−1h', minutes: -60 },
-  { label: '−15m', minutes: -15 },
-  { label: '+15m', minutes: 15 },
-  { label: '+1h', minutes: 60 },
-];
+import { pickReminderTime, remindersAvailable } from '@services/reminders/trainingReminder';
 
 async function mayNotify(): Promise<boolean> {
   if (Number(Platform.Version) < 33) return true;
@@ -31,9 +23,9 @@ export function TrainingReminderSection() {
     await save({ ...reminder, enabled });
   };
 
-  const shift = (minutes: number) => {
-    const total = (reminder.hour * 60 + reminder.minute + minutes + MINUTES_IN_DAY) % MINUTES_IN_DAY;
-    void save({ ...reminder, hour: Math.floor(total / 60), minute: total % 60 });
+  const changeTime = async () => {
+    const picked = await pickReminderTime(reminder);
+    if (picked) await save({ ...reminder, ...picked });
   };
 
   const time = `${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`;
@@ -55,14 +47,10 @@ export function TrainingReminderSection() {
       </View>
       {reminder.enabled && (
         <>
-          <Text style={styles.time}>{time}</Text>
-          <View style={styles.steps}>
-            {STEPS.map(step => (
-              <TouchableOpacity key={step.label} style={styles.step} onPress={() => shift(step.minutes)}>
-                <Text style={styles.stepText}>{step.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <TouchableOpacity style={styles.timeRow} onPress={changeTime}>
+            <Text style={styles.labelText}>Time</Text>
+            <Text style={styles.time}>{time}</Text>
+          </TouchableOpacity>
           <Text style={styles.hint}>Android may deliver it up to an hour late to save battery.</Text>
         </>
       )}
@@ -77,8 +65,9 @@ const styles = StyleSheet.create({
   label: { flex: 1, marginRight: 10 },
   labelText: { fontSize: 14, fontWeight: '600', color: '#fff' },
   hint: { fontSize: 11, color: '#999', marginTop: 4 },
-  time: { fontSize: 32, fontWeight: '600', color: '#fff', textAlign: 'center', fontVariant: ['tabular-nums'] },
-  steps: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  step: { flex: 1, paddingVertical: 10, borderRadius: 6, backgroundColor: '#2a2a2a', alignItems: 'center' },
-  stepText: { color: '#4a9eff', fontSize: 13, fontWeight: '600' },
+  timeRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    padding: 12, borderRadius: 6, backgroundColor: '#2a2a2a',
+  },
+  time: { fontSize: 20, fontWeight: '600', color: '#4a9eff', fontVariant: ['tabular-nums'] },
 });

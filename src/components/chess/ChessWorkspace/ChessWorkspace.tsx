@@ -1,16 +1,15 @@
 /**
  * ChessWorkspace - Unified chess board layout with settings
- * Composes: EvalBar, InteractiveChessBoard, MoveHistory, Settings gear
+ * Composes: EvalBar, InteractiveChessBoard, EngineLines, Settings gear
  *
- * Wide mode:  [EvalBar | Board]  [EngineLines / MoveHistory]  (side-by-side, same height)
- * Narrow mode: [EvalBar | Board] stacked above [EngineLines] above [MoveHistory]
+ * Wide mode:  [EvalBar | Board]  [EngineLines / comment / sidePanel]  (side-by-side)
+ * Narrow mode: [EvalBar | Board] stacked above [EngineLines] above the comment
  */
 
 import React, { useState, useMemo } from 'react';
 import { View, StyleSheet, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { InteractiveChessBoard } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
 import type { PromotionPiece } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
-import { MoveHistory } from '@components/chess/MoveHistory/MoveHistory';
 import { EvalBar, KeyMoveMarker } from '@components/chess/EvalBar/EvalBar';
 import { EngineLines } from '@components/chess/EngineLines/EngineLines';
 import { MoveTree } from '@utils/MoveTree';
@@ -21,8 +20,8 @@ import { useStore } from '@store';
 import { useEngine } from '@hooks/useEngine';
 import { useCandidateMoves, CandidateSource } from '@hooks/useCandidateMoves';
 
-/** Cap on the comment box's scroll area; also reserved from the board budget in wide mode. */
-const COMMENT_BOX_MAX_HEIGHT = 100;
+/** Below this board size the side column is too short for a full-height comment. */
+const SHORT_BOARD = 400;
 
 interface ChessWorkspaceProps {
   // Board control
@@ -33,14 +32,6 @@ interface ChessWorkspaceProps {
   // Move tree (optional)
   moveTree?: MoveTree | null;
   currentNodeId?: string | null;
-  onNavigate?: (nodeId: string | null) => void;
-  onGoBack?: () => void;
-  onGoForward?: () => void;
-  onGoToStart?: () => void;
-  onGoToEnd?: () => void;
-  onMarkCritical?: (nodeId: string, isCritical: boolean) => void;
-  onPromoteToMainLine?: (nodeId: string) => void;
-  onDeleteMove?: (nodeId: string) => void;
 
   // Engine analysis — leave undefined to let ChessWorkspace run the engine internally.
   // Pass an explicit value (including null) to override with pre-computed data (e.g. GameReview).
@@ -52,7 +43,6 @@ interface ChessWorkspaceProps {
   screenKey: ScreenKey;
 
   // Feature toggles (override screen settings)
-  showMoveHistory?: boolean;
   showSettingsGear?: boolean;
 
   // Orientation override (e.g., from repertoire.color)
@@ -83,8 +73,10 @@ interface ChessWorkspaceProps {
   maxBoardSize?: number;
 
   // Content for a column beside the board, under the engine lines. Forces the side-by-side
-  // arrangement: for screens too short to stack anything below the board.
+  // arrangement, with the board sized by maxBoardSize rather than half the window.
   sidePanel?: React.ReactNode;
+  /** Height of that column. Defaults to the board's. */
+  sidePanelHeight?: number;
 }
 
 export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
@@ -93,14 +85,6 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   disabled = false,
   moveTree,
   currentNodeId,
-  onNavigate,
-  onGoBack,
-  onGoForward,
-  onGoToStart,
-  onGoToEnd,
-  onMarkCritical,
-  onPromoteToMainLine,
-  onDeleteMove,
   candidateSource = 'none',
   opponentBookId,
   opponentColor,
@@ -108,7 +92,6 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   moveEvals = [],
   keyMoves = [],
   screenKey,
-  showMoveHistory = true,
   showSettingsGear = true,
   orientationOverride,
   hintArrow,
@@ -117,6 +100,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   verticalOffset = 0,
   maxBoardSize,
   sidePanel,
+  sidePanelHeight,
 }) => {
   const { width, height } = useWindowDimensions();
   const screenSettings = useStore(s => s.screenSettings);
@@ -127,7 +111,6 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   const orientation = orientationOverride || settings.orientation;
   const engineEnabled = Boolean(settings.engineEnabled);
   const coordinatesVisible = settings.coordinatesVisible;
-  const moveHistoryVisible = showMoveHistory && settings.moveHistoryVisible;
 
   // Run the engine internally when no external eval is provided.
   // This keeps rapid Stockfish state updates isolated to ChessWorkspace's render tree,
@@ -157,16 +140,11 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
     ? moveTree.getRootComment()
     : moveTree?.getCurrentNode()?.comment;
 
-  // In wide mode the comment box sits below the board+history row inside the same fixed-height
-  // column, so its height has to come out of the board's budget. Without this the board eats the
-  // whole column at large board sizes and a long comment pushes the history's nav arrows off
-  // screen. Narrow mode stacks into a flexible tab area, so it absorbs the comment on its own.
-  const COMMENT_BOX_RESERVED = COMMENT_BOX_MAX_HEIGHT + 4; // maxHeight + marginTop
-  const commentReserved = isWideScreen && !sidePanel && currentComment ? COMMENT_BOX_RESERVED : 0;
-
-  const availableForBoard = isWideScreen
-    ? Math.min(width * 0.5 - evalBarReserved - boardBorder, height - 80 - verticalOffset - commentReserved)
-    : Math.min(width - evalBarReserved - boardBorder, height - 80 - verticalOffset);
+  const halfWindow = width * 0.5 - evalBarReserved - boardBorder;
+  const windowHeightBudget = height - 80 - verticalOffset;
+  const availableForBoard = sidePanel && maxBoardSize
+    ? maxBoardSize
+    : Math.min(isWideScreen ? halfWindow : width - evalBarReserved - boardBorder, windowHeightBudget);
 
   // Board size setting scales the board down from max available.
   // XL = 100% (current behavior), smaller sizes free up space for move history / tabs.
@@ -178,9 +156,6 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   const cappedForBoard = maxBoardSize ? Math.min(availableForBoard, maxBoardSize) : availableForBoard;
   const actualBoardSize = Math.max(140, Math.floor(cappedForBoard * sizeScale));
 
-  // Narrow mode: move history sits below the board and can be a bit smaller
-  const narrowHistoryHeight = Math.max(110, Math.floor(actualBoardSize * 0.45));
-
   // Only recompute flat moves when the tree structure changes (add/delete/promote),
   // NOT on every navigation. This avoids O(n) work on each arrow-key press.
   const structureVersion = moveTree?.structureVersion ?? 0;
@@ -188,14 +163,6 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
     () => (moveTree ? moveTree.getFlatMoves() : []),
     [moveTree, structureVersion] // eslint-disable-line react-hooks/exhaustive-deps
   );
-
-  const canGoBack = moveTree ? !moveTree.isAtStart() : false;
-  const canGoForward = moveTree ? !moveTree.isAtEnd() : false;
-
-  const handleGoBack = () => { if (onGoBack) onGoBack(); else moveTree?.goBack(); };
-  const handleGoForward = () => { if (onGoForward) onGoForward(); else moveTree?.goForward(); };
-  const handleGoToStart = () => { if (onGoToStart) onGoToStart(); else moveTree?.goToStart(); };
-  const handleGoToEnd = () => { if (onGoToEnd) onGoToEnd(); else moveTree?.goToEnd(); };
 
   const currentNode = moveTree?.getCurrentNode();
   const pgnarrows = currentNode?.arrows;
@@ -213,16 +180,10 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
     return { square, symbol };
   }, [currentNode]);
 
-  // MoveHistory renders only when visible AND has required props
-  const isMoveHistoryRendered = Boolean(moveHistoryVisible && moveTree && onNavigate);
-
   const commentBox = Boolean(currentComment) && (
-    <View style={[
-      styles.commentBox,
-      isWideScreen ? styles.commentBoxWide : styles.commentBoxNarrow,
-    ]}>
+    <View style={styles.commentBox}>
       <ScrollView
-        style={[styles.commentScroll, Boolean(sidePanel) && styles.commentScrollCompact]}
+        style={[styles.commentScroll, Boolean(sidePanel) && actualBoardSize < SHORT_BOARD && styles.commentScrollCompact]}
         contentContainerStyle={{ paddingBottom: 8 }}
         nestedScrollEnabled
         showsVerticalScrollIndicator={true}
@@ -268,31 +229,12 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
           </View>
         </View>
 
-        {/* ── Wide: right column — same height as board ── */}
+        {/* ── Wide: right column ── */}
         {isWideScreen && (
-          <View style={[styles.rightColumn, { height: actualBoardSize }]}>
+          <View style={[styles.rightColumn, { height: sidePanelHeight ?? actualBoardSize }]}>
             {engineLineCount > 0 && (
               <View style={styles.engineLinesWide}>
                 <EngineLines evaluation={activeEval} lineCount={engineLineCount} />
-              </View>
-            )}
-            {moveHistoryVisible && moveTree && onNavigate && (
-              <View style={styles.moveHistoryWide}>
-                <MoveHistory
-                  moves={flatMoves}
-                  currentNodeId={currentNodeId || null}
-                  onNavigate={onNavigate}
-                  onGoBack={handleGoBack}
-                  onGoForward={handleGoForward}
-                  onGoToStart={handleGoToStart}
-                  onGoToEnd={handleGoToEnd}
-                  onPromoteToMainLine={onPromoteToMainLine}
-                  onMarkCritical={onMarkCritical}
-                  onDeleteMove={onDeleteMove}
-                      onSettingsPress={showSettingsGear ? () => setSettingsVisible(true) : undefined}
-                  canGoBack={canGoBack}
-                  canGoForward={canGoForward}
-                />
               </View>
             )}
             {sidePanel && commentBox}
@@ -300,35 +242,15 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
           </View>
         )}
 
-        {/* ── Narrow: engine lines + move history below board ── */}
+        {/* ── Narrow: engine lines below board ── */}
         {!isWideScreen && engineLineCount > 0 && (
           <View style={styles.engineLinesNarrow}>
             <EngineLines evaluation={activeEval} lineCount={engineLineCount} />
           </View>
         )}
-        {!isWideScreen && moveHistoryVisible && moveTree && onNavigate && (
-          <View style={{ alignSelf: 'stretch', marginHorizontal: 8, height: narrowHistoryHeight }}>
-            <MoveHistory
-              moves={flatMoves}
-              currentNodeId={currentNodeId || null}
-              onNavigate={onNavigate}
-              onGoBack={handleGoBack}
-              onGoForward={handleGoForward}
-              onGoToStart={handleGoToStart}
-              onGoToEnd={handleGoToEnd}
-              onPromoteToMainLine={onPromoteToMainLine}
-              onMarkCritical={onMarkCritical}
-              onDeleteMove={onDeleteMove}
-              onSettingsPress={showSettingsGear ? () => setSettingsVisible(true) : undefined}
-              canGoBack={canGoBack}
-              canGoForward={canGoForward}
-            />
-          </View>
-        )}
       </View>
 
-      {/* Floating settings gear when MoveHistory is not rendered */}
-      {showSettingsGear && !isMoveHistoryRendered && (
+      {showSettingsGear && (
         <TouchableOpacity
           onPress={() => setSettingsVisible(true)}
           style={styles.floatingGear}
@@ -377,24 +299,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  // Narrow: width is set inline to match board+evalbar
   commentBox: {
+    alignSelf: 'stretch',
+    marginHorizontal: 8,
     marginTop: 4,
     backgroundColor: '#3a3a3a',
     borderRadius: 6,
     borderLeftWidth: 3,
     borderLeftColor: '#87CEEB',
   },
-  commentBoxNarrow: {
-    alignSelf: 'stretch',
-    marginHorizontal: 8,
-  },
-  commentBoxWide: {
-    alignSelf: 'stretch',
-    marginHorizontal: 8,
-  },
   commentScroll: {
-    maxHeight: COMMENT_BOX_MAX_HEIGHT,
+    maxHeight: 100,
     padding: 6,
   },
   commentScrollCompact: {
@@ -414,10 +329,6 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingHorizontal: 4,
     marginBottom: 6,
-  },
-  moveHistoryWide: {
-    flex: 1,
-    width: '100%',
   },
   engineLinesNarrow: {
     alignSelf: 'stretch',

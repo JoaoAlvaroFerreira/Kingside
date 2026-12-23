@@ -48,7 +48,6 @@ export type {
   MoveAnalysis,
   KeyMoveReason,
   RepertoireMatchResult,
-  MasterGameReference,
   GameReviewSession,
   GameReviewStatus,
   EngineSettings,

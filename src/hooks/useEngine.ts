@@ -13,7 +13,7 @@ const PARTIAL_THROTTLE_MS = 250;
 export function useEngine(fen: string, enabled: boolean) {
   const isReady = useStockfishReady();
   const reviewSettings = useStore(s => s.reviewSettings);
-  const { moveTime, depth, threads, multiPV } = reviewSettings.engine;
+  const { moveTime, threads, multiPV } = reviewSettings.engine;
 
   const [evaluation, setEvaluation] = useState<EngineEvaluation | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -60,7 +60,7 @@ export function useEngine(fen: string, enabled: boolean) {
     const timer = setTimeout(() => {
       let lastPartialUpdate = 0;
       analyzer
-        .analyze(fen, { depth, moveTime, multiPV }, (partial) => {
+        .analyze(fen, { moveTime, multiPV }, (partial) => {
           if (!cancelled && partial.fen === currentFenRef.current) {
             const now = Date.now();
             if (now - lastPartialUpdate >= PARTIAL_THROTTLE_MS) {
@@ -91,7 +91,7 @@ export function useEngine(fen: string, enabled: boolean) {
       analyzer.cancel();
       releaseOutput();
     };
-  }, [fen, enabled, isReady, depth, moveTime, multiPV]);
+  }, [fen, enabled, isReady, moveTime, multiPV]);
 
   return { evaluation, isAnalyzing };
 }

@@ -90,6 +90,11 @@ function DrawerNavigator() {
         options={{ title: 'Analysis Board' }}
       />
       <Drawer.Screen
+        name="QuickTrain"
+        component={QuickTrainScreen}
+        options={{ title: 'Quick Train' }}
+      />
+      <Drawer.Screen
         name="Repertoire"
         component={RepertoireTab}
         options={{ title: 'Repertoire' }}
@@ -98,11 +103,6 @@ function DrawerNavigator() {
         name="Training"
         component={TrainingTab}
         options={{ title: 'Training' }}
-      />
-      <Drawer.Screen
-        name="QuickTrain"
-        component={QuickTrainScreen}
-        options={{ title: 'Quick Train' }}
       />
       <Drawer.Screen
         name="PrepareAgainst"

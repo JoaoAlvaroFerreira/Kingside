@@ -19,6 +19,8 @@ import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame } from '@types';
 import { RecentGamesPanel } from '@components/gameReview/RecentGamesPanel';
 import { ACCOUNTS_SETTING, PlayerAccounts, playerColor } from '@services/gameReview/recentGames';
+import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
+import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { useFocusEffect } from '@react-navigation/native';
 
 interface GameReviewDashboardScreenProps {
@@ -42,6 +44,13 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingGames, setIsLoadingGames] = useState(false);
   const pendingGameId = useRef<string | null>(null);
+
+  useKeepAwakeWhile(isAnalyzing);
+  useEffect(() => {
+    if (!analysisProgress) return;
+    const { phase, current, total } = analysisProgress;
+    reportBackgroundProgress(phase, current, total);
+  }, [analysisProgress]);
 
   // Navigate to GameReview once analysis completes
   useEffect(() => {
@@ -113,7 +122,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
     setStartingReview(true);
     pendingGameId.current = gameId;
     try {
-      await startGameReview(gameId, color);
+      await runInBackground('Reviewing game', () => startGameReview(gameId, color));
     } catch (error) {
       pendingGameId.current = null;
       console.error('Failed to start review:', error);

@@ -14,6 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import { FlatMove } from '../../../utils/MoveTree';
+import { MoveNavBar } from './MoveNavBar';
 import { NAG_SYMBOLS } from '@utils/nagSymbols';
 import { buildMoveRows, keepInWindow, windowAround, MoveRow, WINDOW_ROWS } from '@utils/moveRows';
 
@@ -240,46 +241,15 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
         )}
       </ScrollView>
 
-      <View style={styles.navigation}>
-        <View style={styles.navButtons}>
-          <TouchableOpacity
-            style={[styles.navButton, !canGoBack && styles.navButtonDisabled]}
-            onPress={onGoToStart}
-            disabled={!canGoBack}
-          >
-            <Text style={styles.navButtonText}>⏮</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.navButton, !canGoBack && styles.navButtonDisabled]}
-            onPress={onGoBack}
-            disabled={!canGoBack}
-          >
-            <Text style={styles.navButtonText}>◀</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.navButton, !canGoForward && styles.navButtonDisabled]}
-            onPress={onGoForward}
-            disabled={!canGoForward}
-          >
-            <Text style={styles.navButtonText}>▶</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.navButton, !canGoForward && styles.navButtonDisabled]}
-            onPress={onGoToEnd}
-            disabled={!canGoForward}
-          >
-            <Text style={styles.navButtonText}>⏭</Text>
-          </TouchableOpacity>
-        </View>
-        {onSettingsPress && (
-          <TouchableOpacity
-            style={styles.settingsButton}
-            onPress={onSettingsPress}
-          >
-            <Text style={styles.navButtonText}>⚙️</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <MoveNavBar
+        onGoBack={onGoBack}
+        onGoForward={onGoForward}
+        onGoToStart={onGoToStart}
+        onGoToEnd={onGoToEnd}
+        onSettingsPress={onSettingsPress}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+      />
 
       {/* Context Menu Modal */}
       <Modal
@@ -410,38 +380,6 @@ const styles = StyleSheet.create({
     color: '#777',
     fontSize: 9,
     marginHorizontal: 1,
-  },
-  navigation: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
-    paddingTop: 4,
-  },
-  navButtons: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  navButton: {
-    backgroundColor: '#4a4a4a',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 4,
-  },
-  navButtonDisabled: {
-    opacity: 0.4,
-  },
-  navButtonText: {
-    color: '#e0e0e0',
-    fontSize: 18,
-  },
-  settingsButton: {
-    position: 'absolute',
-    right: 0,
-    backgroundColor: '#4a4a4a',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 4,
   },
   modalOverlay: {
     flex: 1,
