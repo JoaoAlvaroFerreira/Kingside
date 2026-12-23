@@ -15,7 +15,6 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { LineCompleteFlash } from '@components/training/LineCompleteFlash';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '@store';
-import { useEntitlement } from '@hooks/useEntitlement';
 import { Guidance, TrainingSession, TrainingConfig, TrainingTimingSettings, normalizeFen } from '@types';
 import { TrainingService } from '@services/training/TrainingService';
 import { SessionSnapshot } from '@services/training/SessionSnapshot';
@@ -42,7 +41,6 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   const updateLineStats = useStore(s => s.updateLineStats);
   const removeLineStats = useStore(s => s.removeLineStats);
   const reviewSettings = useStore(s => s.reviewSettings);
-  const { can, showPaywall } = useEntitlement();
   const timing: TrainingTimingSettings = reviewSettings.training;
   const { width, height } = useWindowDimensions();
 
@@ -364,6 +362,19 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     }
   };
 
+  const handlePlayFromPosition = () => {
+    const line = session?.lines[session.currentLineIndex];
+    if (!session || !line?.moves.length) return;
+    const next = line.moves.findIndex(m => m.preFen === currentFen);
+    // Pushed for the same reason as LineAnalysis below: the drill waits underneath
+    navigation.push('PlayFrom', {
+      // No next move: the line is finished and the board shows its last position
+      moves: (next < 0 ? line.moves : line.moves.slice(0, next)).map(m => m.san),
+      startFen: line.moves[0].preFen,
+      playAs: session.color,
+    });
+  };
+
   const handleAnalyseLine = () => {
     const currentLine = session?.lines[session.currentLineIndex];
     if (!currentLine?.moves.length) return;
@@ -628,10 +639,10 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         inAlternatives={inAlternatives}
         alternativesDisabled={isAnimating || session.awaitingRating}
         onAlternatives={handleTestAlternatives}
-        can={can}
-        showPaywall={showPaywall}
         onResume={resumeMainSession}
         onDeleteLine={() => handleLongPressLine(session.currentLineIndex)}
+        playDisabled={isAnimating}
+        onPlayFromPosition={handlePlayFromPosition}
       />
 
       {/* Progress Header */}

@@ -45,6 +45,14 @@ export const ScreenSettingsService = {
         boardSize: 'xlarge',
         visibleTabs: { yourGames: true, masterGames: true, findPosition: true },
       },
+      play: {
+        orientation: 'white', // Overridden by the side being played
+        engineEnabled: false,
+        coordinatesVisible: true,
+        moveHistoryVisible: true,
+        boardSize: 'xlarge',
+        visibleTabs: { yourGames: true, masterGames: true, findPosition: true },
+      },
     };
   },
 
@@ -62,6 +70,7 @@ export const ScreenSettingsService = {
           repertoire: { ...defaults.repertoire, ...stored.repertoire },
           gameReview: { ...defaults.gameReview, ...stored.gameReview },
           training: { ...defaults.training, ...stored.training },
+          play: { ...defaults.play, ...stored.play },
         };
       }
     } catch (error) {

@@ -13,11 +13,6 @@ export function useEntitlement() {
     (feature: Feature) => navigation.navigate('Paywall', { feature }),
     [navigation]
   );
-  /** Runs the action if the tier allows the feature, and offers Pro if not. */
-  const withPro = useCallback(
-    (feature: Feature, action: () => void) => (can(feature) ? action() : showPaywall(feature)),
-    [can, showPaywall]
-  );
 
-  return { tier, can, showPaywall, withPro };
+  return { tier, can, showPaywall };
 }

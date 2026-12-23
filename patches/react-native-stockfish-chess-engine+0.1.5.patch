@@ -1,11 +1,44 @@
 diff --git a/node_modules/react-native-stockfish-chess-engine/android/CMakeLists.txt b/node_modules/react-native-stockfish-chess-engine/android/CMakeLists.txt
-index 64410c6..db3df5b 100644
+index 64410c6..cfb4696 100644
 --- a/node_modules/react-native-stockfish-chess-engine/android/CMakeLists.txt
 +++ b/node_modules/react-native-stockfish-chess-engine/android/CMakeLists.txt
-@@ -33,6 +33,19 @@ add_library(stockfish
+@@ -4,14 +4,17 @@ project(stockfish)
+ set (CMAKE_VERBOSE_MAKEFILE ON)
+ set (CMAKE_CXX_STANDARD 17)
+ 
+-add_library(stockfish
+-            SHARED
++# A separate program, not a library: the app starts it and talks UCI over stdin/stdout, so
++# GPL engine code is never loaded into the app's own process. Android only installs and allows
++# running files named lib*.so from the native library folder, hence the name.
++add_executable(stockfish
+             ../cpp/stockfish/benchmark.cpp
+             ../cpp/stockfish/bitbase.cpp
+             ../cpp/stockfish/bitboard.cpp
+             ../cpp/stockfish/endgame.cpp
+             ../cpp/stockfish/evaluate.cpp
+             ../cpp/stockfish/lockedstringqueue.cpp
++            ../cpp/stockfish/main.cpp
+             ../cpp/stockfish/material.cpp
+             ../cpp/stockfish/misc.cpp
+             ../cpp/stockfish/movegen.cpp
+@@ -21,7 +24,6 @@ add_library(stockfish
+             ../cpp/stockfish/psqt.cpp
+             ../cpp/stockfish/search.cpp
+             ../cpp/stockfish/sharedioqueues.h
+-            ../cpp/stockfish/stockfish.cpp
+             ../cpp/stockfish/thread.cpp
+             ../cpp/stockfish/timeman.cpp
+             ../cpp/stockfish/tt.cpp
+@@ -33,6 +35,24 @@ add_library(stockfish
              ../cpp/stockfish/syzygy/tbprobe.cpp
  )
  
++set_target_properties(stockfish PROPERTIES
++            PREFIX "lib"
++            SUFFIX ".so"
++            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
++
 +# Stockfish picks its bitboard code by these; without them a 64-bit phone runs the 32-bit paths.
 +if(CMAKE_SIZEOF_VOID_P EQUAL 8)
 +    target_compile_definitions(stockfish PRIVATE IS_64BIT)
@@ -23,54 +56,394 @@ index 64410c6..db3df5b 100644
  include_directories(
              ../cpp
 diff --git a/node_modules/react-native-stockfish-chess-engine/android/src/main/java/com/reactnativestockfishchessengine/StockfishChessEngineModule.java b/node_modules/react-native-stockfish-chess-engine/android/src/main/java/com/reactnativestockfishchessengine/StockfishChessEngineModule.java
-index f59c2bf..1cf8383 100644
+index f59c2bf..a0125e6 100644
 --- a/node_modules/react-native-stockfish-chess-engine/android/src/main/java/com/reactnativestockfishchessengine/StockfishChessEngineModule.java
 +++ b/node_modules/react-native-stockfish-chess-engine/android/src/main/java/com/reactnativestockfishchessengine/StockfishChessEngineModule.java
-@@ -23,22 +23,27 @@ public class StockfishChessEngineModule extends ReactContextBaseJavaModule {
+@@ -8,101 +8,100 @@ import com.facebook.react.bridge.ReactMethod;
+ import com.facebook.react.module.annotations.ReactModule;
+ import com.facebook.react.modules.core.DeviceEventManagerModule;
+ 
+-import android.util.Log;
++import java.io.BufferedReader;
++import java.io.File;
++import java.io.IOException;
++import java.io.InputStreamReader;
++import java.nio.charset.StandardCharsets;
+ 
++/** Runs the Stockfish program in its own process and passes UCI text both ways. */
+ @ReactModule(name = StockfishChessEngineModule.NAME)
+ public class StockfishChessEngineModule extends ReactContextBaseJavaModule {
+ 
+   public static final String NAME = "StockfishChessEngine";
+ 
+-  protected Thread engineLineReader;
+-  protected ReactApplicationContext reactContext;
++  private final ReactApplicationContext reactContext;
++  private volatile Process engine;
+ 
+   public StockfishChessEngineModule(ReactApplicationContext reactContext) {
+     super(reactContext);
      this.reactContext = reactContext;
    }
  
-+  // Everything waiting is sent at once. Sleeping after each one instead kept a search
-+  // that was over in 100ms from being heard for most of a second.
-   protected void loopReadingEngineOutput() {
+-  protected void loopReadingEngineOutput() {
 -    int timeoutMs = 30;
 -    while (true) {
 -      if (Thread.currentThread().isInterrupted()) {
 -        break;
 -      }
 -
-+    int idleMs = 10;
-+    StringBuilder pending = new StringBuilder();
-+    while (!Thread.currentThread().isInterrupted()) {
-       String nextLine = nativeReadNextOutput();
-       if (!nextLine.startsWith("@@@")) {
-+        pending.append(nextLine).append('\n');
-+        continue;
-+      }
-+
-+      if (pending.length() > 0) {
-         reactContext
-           .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
+-      String nextLine = nativeReadNextOutput();
+-      if (!nextLine.startsWith("@@@")) {
+-        reactContext
+-          .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
 -          .emit("stockfish-output", nextLine);
-+          .emit("stockfish-output", pending.toString());
-+        pending.setLength(0);
-       }
- 
-       try {
+-      }
+-
+-      try {
 -        Thread.sleep(timeoutMs);
-+        Thread.sleep(idleMs);
-       } catch (InterruptedException e) {
-         break;
-       }
-@@ -71,7 +76,10 @@ public class StockfishChessEngineModule extends ReactContextBaseJavaModule {
-         }
-       );
-     engineLineReader.start();
+-      } catch (InterruptedException e) {
+-        break;
+-      }
+-    }
+-  }
+-
+   @Override
+   @NonNull
+   public String getName() {
+     return NAME;
+   }
+ 
+-  static {
++  @ReactMethod
++  public void mainLoop(Promise promise) {
++    stopEngine();
+     try {
+-      // Used to load the 'native-lib' library on application startup.
+-      System.loadLibrary("stockfish");
+-    } catch (Exception ignored) {
+-      System.out.println("Failed to load stockfish");
++      File program = new File(reactContext.getApplicationInfo().nativeLibraryDir, "libstockfish.so");
++      Process started = new ProcessBuilder(program.getPath()).redirectErrorStream(true).start();
++      engine = started;
++      new Thread(() -> forwardOutput(started), "stockfish-output").start();
++      promise.resolve(null);
++    } catch (IOException e) {
++      promise.reject("engine_start_failed", e);
+     }
+   }
+ 
+   @ReactMethod
+-  public void mainLoop(Promise promise) {
+-    engineLineReader =
+-      new Thread(
+-        new Runnable() {
+-          public void run() {
+-            loopReadingEngineOutput();
+-          }
+-        }
+-      );
+-    engineLineReader.start();
 -    nativeMainLoop();
-+    // Run on separate thread to avoid blocking the RN bridge thread.
-+    // Without this, sendCommand() calls are queued behind the
-+    // blocking nativeMainLoop() and never execute.
-+    new Thread(() -> nativeMainLoop()).start();
++  public void sendCommand(String command, Promise promise) {
++    Process running = engine;
++    if (running != null) {
++      try {
++        running.getOutputStream().write((command + "\n").getBytes(StandardCharsets.UTF_8));
++        running.getOutputStream().flush();
++      } catch (IOException ignored) {
++        // The engine is gone; forwardOutput reports that
++      }
++    }
      promise.resolve(null);
    }
  
+   @ReactMethod
+   public void shutdownStockfish(Promise promise) {
+-    nativeSendCommand("quit");
+-
+-    try {
+-      Thread.sleep(150);
+-    } catch (InterruptedException e) {}
+-
+-    cleanThreads();
+-    
+-    if (engineLineReader != null) {
+-      engineLineReader.interrupt();
+-    }
+-
++    stopEngine();
+     promise.resolve(null);
+   }
+ 
+-  public static native void nativeMainLoop();
+-
+-  protected static native String nativeReadNextOutput();
++  @Override
++  public void invalidate() {
++    stopEngine();
++    super.invalidate();
++  }
+ 
+-  @ReactMethod
+-  public void sendCommand(String command, Promise promise) {
+-    nativeSendCommand(command);
+-    promise.resolve(null);
++  private void stopEngine() {
++    Process running = engine;
++    engine = null;
++    if (running != null) running.destroy();
+   }
+ 
+-  public static native void nativeSendCommand(String command);
++  // Lines already waiting go out as one event
++  private void forwardOutput(Process source) {
++    try (BufferedReader reader = new BufferedReader(
++        new InputStreamReader(source.getInputStream(), StandardCharsets.UTF_8))) {
++      StringBuilder pending = new StringBuilder();
++      String line;
++      while ((line = reader.readLine()) != null) {
++        pending.append(line).append('\n');
++        if (reader.ready()) continue;
++        if (engine == source) emit("stockfish-output", pending.toString());
++        pending.setLength(0);
++      }
++    } catch (IOException ignored) {
++      // Closed by stopEngine, or the engine died
++    }
++    if (engine == source) emit("stockfish-exit", null);
++  }
+ 
+-  private static native void cleanThreads();
++  private void emit(String event, Object data) {
++    if (!reactContext.hasActiveReactInstance()) return;
++    reactContext
++      .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
++      .emit(event, data);
++  }
+ }
+diff --git a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.cpp b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.cpp
+index f5e9f60..95c2fd9 100644
+--- a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.cpp
++++ b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.cpp
+@@ -1,32 +1,15 @@
+ /**
+  * Laurent Bernabe - 2021
++ * Modified for Kingside, 2026: writes straight to stdout.
+  */
+ 
+ #include "lockedstringqueue.h"
+ 
+-bool loloof64::LockedStringQueue::empty() const {
+-    return this->_queue.empty();
+-}
+-
+-std::string loloof64::LockedStringQueue::pullNext() {
+-    if (this->_mutex.try_lock()) {
+-        if (this->_queue.empty()) {
+-            this->_mutex.unlock();
+-            return "@@@Queue is empty@@@";
+-        }
+-        else {
+-            auto result = this->_queue.front();
+-            this->_queue.pop();
+-
+-            this->_mutex.unlock();
+-            return result;
+-        }
+-    }
+-    else return "@@@Queue locked by another thread@@@";
+-}
++#include <cstdio>
+ 
+ void loloof64::LockedStringQueue::push(const std::string& element) {
+-    this->_mutex.lock();
+-    this->_queue.push(element);
+-    this->_mutex.unlock();
++    std::lock_guard<std::mutex> lock(this->_mutex);
++    const std::string line = element + "\n";
++    std::fwrite(line.data(), 1, line.size(), stdout);
++    std::fflush(stdout);
+ }
+diff --git a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.h b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.h
+index 4b765b6..cad3483 100644
+--- a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.h
++++ b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/lockedstringqueue.h
+@@ -1,30 +1,20 @@
+ /**
+  * Laurent Bernabe - 2021
++ * Modified for Kingside, 2026: writes straight to stdout.
+  */
+ 
+ #ifndef __LOCKED_STRING_QUEUE_H
+ #define __LOCKED_STRING_QUEUE_H
+ 
+ #include <string>
+-#include <queue>
+ #include <mutex>
+ 
+ namespace loloof64 {
+     class LockedStringQueue {
+     public:
+-        ~LockedStringQueue() {
+-            this->_mutex.unlock();
+-        }
+-        bool empty() const;
+-        /*
+-         * Returns "@@@Queue locked by another thread@@@" if queue is locked by another thread,
+-         * else if no value available : "@@@Queue is empty@@@",
+-         * else the next data available in the queue.
+-         */
+-        std::string pullNext();
++        /* Prints one message, whole, whichever thread it comes from. */
+         void push(const std::string& element);
+     private:
+-        std::queue<std::string> _queue;
+         std::mutex _mutex;
+     };
+ }
+diff --git a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/main.cpp b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/main.cpp
+index 62e0ed5..3459c6b 100644
+--- a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/main.cpp
++++ b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/main.cpp
+@@ -16,25 +16,34 @@
+   along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++/*
++ * Modified for Kingside, 2026: this port has no UCI::loop, so main() feeds stdin to
++ * UCI::command() one line at a time.
++ */
++
+ #include <iostream>
++#include <string>
+ 
+ #include "bitboard.h"
+ #include "endgame.h"
++#include "evaluate.h"
+ #include "position.h"
+ #include "psqt.h"
+ #include "search.h"
+-#include "syzygy/tbprobe.h"
+ #include "thread.h"
+-#include "tt.h"
++#include "tune.h"
+ #include "uci.h"
+ 
++#include "sharedioqueues.h"
++
++loloof64::LockedStringQueue outputs;
++
+ using namespace Stockfish;
+ 
+-int main(int argc, char* argv[]) {
++int main() {
+ 
+-  std::cout << engine_info() << std::endl;
++  outputs.push(engine_info());
+ 
+-  CommandLine::init(argc, argv);
+   UCI::init(Options);
+   Tune::init();
+   PSQT::init();
+@@ -46,8 +55,14 @@ int main(int argc, char* argv[]) {
+   Search::clear(); // After threads are up
+   Eval::NNUE::init();
+ 
+-  UCI::loop(argc, argv);
++  UCI::commandInit();
++
++  std::string line;
++  while (line != "quit" && std::getline(std::cin, line))
++      UCI::command(line);
+ 
++  // Also reached when stdin closes, so the engine never outlives the app
++  UCI::command("quit");
+   Threads.set(0);
+   return 0;
+ }
+diff --git a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/stockfish.cpp b/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/stockfish.cpp
+deleted file mode 100644
+index 7f30f6e..0000000
+--- a/node_modules/react-native-stockfish-chess-engine/cpp/stockfish/stockfish.cpp
++++ /dev/null
+@@ -1,78 +0,0 @@
+-/*
+- * Using code from the Stockfish main.cpp source file.
+- */
+-#include <jni.h>
+-#include <string>
+-#include <chrono>
+-#include <thread>
+-#include <sstream>
+-#include "bitboard.h"
+-#include "endgame.h"
+-#include "position.h"
+-#include "psqt.h"
+-#include "search.h"
+-#include "syzygy/tbprobe.h"
+-#include "thread.h"
+-#include "tt.h"
+-#include "uci.h"
+-
+-#include "sharedioqueues.h"
+-
+-loloof64::LockedStringQueue outputs;
+-
+-using namespace Stockfish;
+-
+-void mainLoopProcess() {
+-    outputs.push(engine_info());
+-
+-    UCI::init(Options);
+-    Tune::init();
+-    PSQT::init();
+-    Bitboards::init();
+-    Position::init();
+-    Bitbases::init();
+-    Endgames::init();
+-    Threads.set(size_t(Options["Threads"]));
+-    Search::clear(); // After threads are up
+-    Eval::NNUE::init();
+-
+-    UCI::commandInit();
+-}
+-
+-extern "C"
+-JNIEXPORT void JNICALL
+-Java_com_reactnativestockfishchessengine_StockfishChessEngineModule_nativeMainLoop(JNIEnv * /*env*/, jobject /*thisz*/) {
+-    mainLoopProcess();
+-}
+-
+-extern "C"
+-JNIEXPORT void JNICALL
+-Java_com_reactnativestockfishchessengine_StockfishChessEngineModule_cleanThreads(JNIEnv * /*env*/, jobject /*thisz*/) {
+-    Threads.set(0);
+-}
+-
+-extern "C"
+-JNIEXPORT jstring JNICALL
+-Java_com_reactnativestockfishchessengine_StockfishChessEngineModule_nativeReadNextOutput(JNIEnv *env, jobject /*thisz*/) {
+-    std::string result;
+-
+-    if (outputs.empty()) {
+-        result = "@@@ Empty output @@@";
+-    }
+-    else {
+-        result = outputs.pullNext();
+-    }
+-
+-    return env->NewStringUTF(result.c_str());
+-}
+-extern "C"
+-JNIEXPORT void JNICALL
+-Java_com_reactnativestockfishchessengine_StockfishChessEngineModule_nativeSendCommand(JNIEnv *env, jobject /*thisz*/, jstring command) {
+-    jboolean isCopy;
+-    const char * str = env->GetStringUTFChars(command, &isCopy);
+-    auto newInput = std::string(str);
+-
+-    UCI::command(newInput);
+-
+-    env->ReleaseStringUTFChars(command, str);
+-}
+\ No newline at end of file

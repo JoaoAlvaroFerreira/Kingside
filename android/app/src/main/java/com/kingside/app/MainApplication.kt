@@ -27,6 +27,7 @@ class MainApplication : Application(), ReactApplication {
               // add(MyReactNativePackage())
               add(BackgroundWorkPackage())
               add(LineCompleteSoundPackage())
+              add(MaiaPackage())
               add(TrainingReminderPackage())
             }
 

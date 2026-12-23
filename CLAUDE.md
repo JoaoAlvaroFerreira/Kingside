@@ -76,7 +76,6 @@ Kingside is a React Native/Expo chess training app. Personal tool for a 2000+ ra
 - **Candidate-move arrows**: the board draws up to `CANDIDATE_MOVE_LIMIT` (4) continuations for the current position, thickness and opacity scaled to frequency. The source **follows the active tab** — Find Position → repertoire, Your Games → user games, Master → master games, Moves → engine arrow only — so one kind of arrow is on the board at a time.
 
 ### 🚧 In Progress
-- **Local Stockfish**: Rewritten 2026-02-16, verify works correctly on device
 - **Mistake-Driven Training**: Game Review flags deviations; training hasn't been wired to boost those line priorities yet
 
 ### 📋 TODO
@@ -529,10 +528,41 @@ its text.** Settings > Help shows them again.
 `Repertoire.inactive` (absent = active, so no migration) is toggled on the Repertoire screen. It
 narrows what counts as "in book": Game Review (`checkGames`, and `getRepertoirePositionMap`'s
 `excludedRepertoireIds` for the engine review), the training reminder and Quick Train skip
-inactive repertoires. **It never hides data** — the board's arrows, Find Position and the Training
-dashboard's own picker still see every repertoire. Quick Train (`quickTrain.ts`) ranks active
+inactive repertoires. So do Find Position and the repertoire arrows on every board
+(`useInactiveRepertoireIds`). The Repertoire screen and the Training dashboard's own picker still
+list every repertoire. Quick Train (`quickTrain.ts`) ranks active
 repertoires from line stats only and starts a `recommended`, depth-first session on the chosen one;
 sessions are single-repertoire, so it picks a repertoire rather than mixing lines across them.
+
+## Stockfish is a separate program
+
+The engine is an executable run by `StockfishChessEngineModule` with `ProcessBuilder`, talking UCI
+over stdin/stdout. **Never load it into the app with `System.loadLibrary`**: the app will carry
+Google's proprietary billing library, and the GPL very likely forbids combining the two in one
+process. For the same reason nothing about the engine may be put behind Pro.
+
+- It is named `libstockfish.so` only because Android installs and runs nothing else, and
+  `expo.useLegacyPackaging=true` is what unpacks it to disk. Without it the engine cannot start.
+- Android can kill it on its own. The module emits `stockfish-exit`; `StockfishBridge` starts a new
+  one, repeats every `setoption`, and hands the handler `ENGINE_RESTARTED` so `EngineAnalyzer`
+  runs the lost search again. An engine that dies before its first `readyok` is not retried.
+- It exits when stdin closes, so it never outlives the app.
+
+## Playing against the computer (Maia-3)
+
+Play Computer (drawer) and `PlayFrom` share `PlayScreen`. `PlayFrom` opens from **Play** beside the
+arrows and the long-press menu of any analysis board, and from the training session's ••• menu. Free on purpose, and it must stay so: Maia is AGPL, so the Stockfish rules above
+apply to it too (own process, never `System.loadLibrary`, never behind Pro).
+
+- `cpp/maia/maia.cpp` is a dependency-free C++ port of Maia-3 5M, built by the app's own CMake into
+  `libmaia.so`. It knows no chess rules: JS sends the last 8 FENs and the legal moves, it answers
+  with odds, and `maia.ts` draws a move by them (always taking the best would not play like a person).
+- The weights are `assets/maia3-5m.bin`, piped into the program's stdin at start. Remake them with
+  `scripts/convert-maia.py`; the order there and in `Model::load` must match.
+- `MaiaEngine.kt` starts it on the first move, retries once if Android killed it, and `PlayScreen`
+  stops it on leaving.
+- With *Follow master games* the reply comes from `gameCandidates('master')` while that has moves.
+- Rating and that toggle are the `computerOpponent` setting. Ratings are Lichess ratings.
 
 ## Engine output handlers
 
@@ -540,12 +570,14 @@ sessions are single-repertoire, so it picks a repertoire rather than mixing line
 while it is analysing. A single slot let any unmount or finished game review null out the handler a
 live board needed, and toggling the engine could not restore it. Release what you push.
 
-Three things keep Game Review fast; losing any one makes it crawl again:
+Four things keep Game Review fast; losing any one makes it crawl again:
 
-- `StockfishChessEngineModule` (in `patches/`) sends **everything waiting** per read. One line per
-  30ms sleep put a floor under every search, however short.
+- `StockfishChessEngineModule` (in `patches/`) blocks on the engine's output and sends **everything
+  waiting** at once. Polling with a sleep put a floor under every search, however short.
 - Review passes `depth`, so a search ends at that depth instead of always using all of `moveTime`.
   The live board omits it on purpose and uses the full time.
+- Finished reviews are kept in `game_analyses`; saving there fails silently, so check it if a review
+  reruns the engine.
 - Review never touches master games. Replaying the whole master database for every move took
   hours on a large one, for a result nothing displayed.
 
@@ -554,7 +586,7 @@ Three things keep Game Review fast; losing any one makes it crawl again:
 
 ```bash
 node node_modules/patch-package/index.js react-native-stockfish-chess-engine \
-  --include '^android.(CMakeLists\.txt|src.main.*)$'
+  --include '^(android.(CMakeLists\.txt|src.main.*)|cpp.stockfish.(main|stockfish|lockedstringqueue)\.(cpp|h))$'
 ```
 
 Without `--include` the patch swallows the native build output, and `npx` mangles the pattern on
@@ -566,6 +598,9 @@ Limits and locks are data in `services/tiers/tiers.ts`; screens ask `useEntitlem
 stops adding, never reading** — gate where something is created or a feature is started, not
 where the user's own data is shown. A release build is Pro until Play Billing exists
 (`RELEASE_TIER` in the store); debug builds start Free, switched under Settings > Developer.
+
+Draw anything Pro with `ProTouchable` and `ProLabel` (`components/tiers/ProLock.tsx`): greyed with a
+lock on Free, opening the paywall, and unmarked on Pro. A limit passes `locked` for when it is reached.
 
 ## Versioning
 
@@ -592,6 +627,13 @@ renumber downwards.
 - Generated assets in `assets/images/`: `icon.png`, `adaptive-icon.png`, `favicon.png` (full design), `splash-icon.png`/`.svg` (rook only, transparent, for splash).
 - Referenced from `app.json` (`icon`, `android.adaptiveIcon`, `web.favicon`, `expo-splash-screen` plugin).
 - Android native resources (`android/app/src/main/res/mipmap-*/ic_launcher*.webp`, `drawable-*/splashscreen_logo.png`, `values/colors.xml` splashscreen_background) are **manually generated** from the SVGs — this project does NOT use `expo prebuild` (would risk clobbering custom native Stockfish integration). To regenerate after changing `logo.svg`, re-run `rsvg-convert` at each density (mdpi 48/288, hdpi 72/432, xhdpi 96/576, xxhdpi 144/864, xxxhdpi 192/1152 for icon/splash respectively) and rebuild.
+
+## One database connection
+
+`DatabaseService.initialize()` opens the file once per process. Leaving with Back destroys the
+activity but not the process, so reopening mounts `App` and calls it again; opening a second
+connection then made every later read and write fail. Only `close()` and `deleteDatabase()` let it
+reopen.
 
 ## Startup Performance (fixed 2026-08-04 — keep these invariants)
 

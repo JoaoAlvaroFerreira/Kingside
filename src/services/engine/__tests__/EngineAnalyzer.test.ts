@@ -1,4 +1,4 @@
-import { EngineAnalyzer, AnalysisOptions } from '../EngineAnalyzer';
+import { EngineAnalyzer, AnalysisOptions, ENGINE_RESTARTED } from '../EngineAnalyzer';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const BLACK_FEN = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -50,6 +50,23 @@ describe('EngineAnalyzer', () => {
       sendLine(analyzer, 'info depth 1 seldepth 1 multipv 1 score cp 20 pv e2e4');
       sendLine(analyzer, 'bestmove e2e4');
       await expect(promise).resolves.toBeDefined();
+    });
+
+    it('runs the search again on a replacement engine', async () => {
+      const { analyzer, commands } = makeAnalyzer();
+      const promise = analyzer.analyze(START_FEN, DEFAULT_OPTS);
+      sendLine(analyzer, 'readyok');
+      sendLine(analyzer, 'info depth 9 seldepth 9 multipv 1 score cp 90 pv d2d4');
+      commands.length = 0;
+
+      sendLine(analyzer, ENGINE_RESTARTED);
+      expect(commands).toEqual(['isready']);
+      sendLine(analyzer, 'readyok');
+      expect(commands).toContain(`position fen ${START_FEN}`);
+
+      sendLine(analyzer, 'info depth 1 seldepth 1 multipv 1 score cp 20 pv e2e4');
+      sendLine(analyzer, 'bestmove e2e4');
+      await expect(promise).resolves.toMatchObject({ depth: 1, bestMove: 'e2e4' });
     });
 
     it('limits the search by depth only when asked to', () => {

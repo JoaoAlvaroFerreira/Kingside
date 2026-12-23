@@ -1,6 +1,9 @@
 import { Chess } from 'chess.js';
 import { EngineEvaluation } from '@types';
 
+/** Handed to the current handler when a dead engine was replaced: its search was lost. */
+export const ENGINE_RESTARTED = 'kingside engine-restarted';
+
 export interface AnalysisOptions {
   /** Stop here even if time is left. Omit to use all of moveTime. */
   depth?: number;
@@ -50,6 +53,14 @@ export class EngineAnalyzer {
   handleLine(line: string): void {
     const s = this.search;
     if (!s) return;
+
+    if (line === ENGINE_RESTARTED) {
+      s.fenced = false;
+      s.topDepth = 0;
+      s.pvs.clear();
+      this.send('isready');
+      return;
+    }
 
     // Readyok fence: discard all output until the engine confirms
     // it has processed our stop + isready. This guarantees no stale

@@ -57,6 +57,26 @@ import { MoveTree } from '@utils/MoveTree';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { DatabaseService } = require('../DatabaseService');
 
+// Initializing again on an open database does nothing, so every test starts with it closed
+beforeEach(() => DatabaseService.close());
+
+describe('initialize', () => {
+  beforeEach(() => mockOpenDatabaseAsync.mockClear());
+
+  it('keeps the open connection when the app mounts again', async () => {
+    await Promise.all([DatabaseService.initialize(), DatabaseService.initialize()]);
+    await DatabaseService.initialize();
+    expect(mockOpenDatabaseAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the file again after a restore closed it', async () => {
+    await DatabaseService.initialize();
+    await DatabaseService.close();
+    await DatabaseService.initialize();
+    expect(mockOpenDatabaseAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
 function makeRepertoire(overrides: Partial<Repertoire> = {}): Repertoire {
   return {
     id: `rep-${Math.random().toString(36).slice(2)}`,
@@ -126,6 +146,13 @@ beforeEach(() => {
 
 describe('DatabaseService', () => {
   describe('initialize', () => {
+    it('creates the review cache table even when the schema version is current', async () => {
+      mockDb.getFirstAsync.mockResolvedValue({ user_version: 9 });
+      await DatabaseService.initialize();
+      const sql = mockDb.execAsync.mock.calls.map(([s]: [string]) => s).join('\n');
+      expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS game_analyses/);
+    });
+
     it('opens database and creates tables', async () => {
       await DatabaseService.initialize();
       expect(mockOpenDatabaseAsync).toHaveBeenCalled();
@@ -233,6 +260,14 @@ describe('DatabaseService', () => {
       // Bounded: an early position matches most of the index.
       expect(sql).toMatch(/LIMIT \?/);
       expect(args).toEqual(['some-fen', 100]);
+    });
+
+    it('leaves excluded repertoires out before the cap applies', async () => {
+      mockDb.getAllAsync.mockResolvedValueOnce([]);
+      await DatabaseService.findChaptersByFen('some-fen', ['rep-a', 'rep-b']);
+      const [sql, args] = mockDb.getAllAsync.mock.calls.slice(-1)[0];
+      expect(sql).toMatch(/repertoire_id NOT IN \(\?,\?\)\s+LIMIT/);
+      expect(args).toEqual(['some-fen', 'rep-a', 'rep-b', 100]);
     });
 
     it('returns empty rather than throwing when the index is unavailable', async () => {
@@ -794,6 +829,14 @@ describe('DatabaseService', () => {
       const [sql, args] = calls[calls.length - 1];
       expect(sql).toMatch(/color = \?/);
       expect(args).toEqual([expect.any(String), 'black', 4]);
+    });
+
+    it('leaves excluded repertoires out of the repertoire moves', async () => {
+      mockDb.getAllAsync.mockResolvedValueOnce([]);
+      await DatabaseService.getRepertoireMoveCandidates('some-fen', 4, 'black', ['rep-a']);
+      const [sql, args] = mockDb.getAllAsync.mock.calls.slice(-1)[0];
+      expect(sql).toMatch(/color = \? AND repertoire_id NOT IN \(\?\)\s+GROUP BY/);
+      expect(args).toEqual([expect.any(String), 'black', 'rep-a', 4]);
     });
 
     it('returns empty rather than throwing when the index is unavailable', async () => {

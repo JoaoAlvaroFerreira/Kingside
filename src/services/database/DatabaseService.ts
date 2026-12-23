@@ -106,8 +106,12 @@ if (Platform.OS !== 'web') {
   SQLite = require('expo-sqlite');
 }
 
+const notInRepertoires = (ids: string[]): string =>
+  ids.length ? ` AND repertoire_id NOT IN (${ids.map(() => '?').join(',')})` : '';
+
 class DatabaseServiceClass {
   private db: any | null = null;
+  private initializing: Promise<void> | null = null;
   private isWeb = Platform.OS === 'web';
 
   /** True while the background FEN index is being built for existing games */
@@ -169,6 +173,7 @@ class DatabaseServiceClass {
       await this.db.closeAsync();
     } catch { /* already closed */ }
     this.db = null;
+    this.initializing = null;
   }
 
   /**
@@ -182,13 +187,24 @@ class DatabaseServiceClass {
       } catch { /* ignore */ }
     }
     this.db = null;
+    this.initializing = null;
     console.log('[DatabaseService] Database files deleted');
   }
 
   /**
-   * Initialize database and create tables
+   * Initialize database and create tables. Safe to call again: leaving the app with Back and
+   * reopening it mounts everything anew in the same process, and opening the file a second
+   * time breaks the connection already in use.
    */
-  async initialize(onProgress?: (msg: string) => void): Promise<void> {
+  initialize(onProgress?: (msg: string) => void): Promise<void> {
+    this.initializing ??= this.openAndMigrate(onProgress).catch(error => {
+      this.initializing = null;
+      throw error;
+    });
+    return this.initializing;
+  }
+
+  private async openAndMigrate(onProgress?: (msg: string) => void): Promise<void> {
     // Use IndexedDB on web, SQLite on native
     if (this.isWeb) {
       console.log('[DatabaseService] Using IndexedDB for web platform');
@@ -204,7 +220,7 @@ class DatabaseServiceClass {
 
     // Attempt 1: normal open with a 5-second timeout
     try {
-      this.db = await this.openWithTimeout(5000);
+      this.db ??= await this.openWithTimeout(5000);
     } catch (e) {
       // Open timed out or failed — delete WAL/SHM and retry once
       console.warn('[DatabaseService] Initial open failed, attempting WAL recovery:', e);
@@ -393,20 +409,18 @@ class DatabaseServiceClass {
       console.log('[DatabaseService] Migrated to schema v2 (start_fen column)');
     }
 
-    if (currentVersion < 4) {
-      // V4: game_analyses table — caches Stockfish evaluations per (game, color, depth)
-      await this.db!.execAsync(`
-        CREATE TABLE IF NOT EXISTS game_analyses (
-          game_id TEXT NOT NULL,
-          user_color TEXT NOT NULL,
-          analysis_depth INTEGER NOT NULL,
-          evals_json TEXT NOT NULL,
-          created_at INTEGER NOT NULL,
-          PRIMARY KEY (game_id, user_color, analysis_depth)
-        );
-      `);
-      console.log('[DatabaseService] Migrated to schema v4 (game_analyses table)');
-    }
+    // V4: caches Stockfish evaluations per (game, color, depth). Not gated on user_version:
+    // a database was found past v4 without the table, and saving to it fails silently.
+    await this.db!.execAsync(`
+      CREATE TABLE IF NOT EXISTS game_analyses (
+        game_id TEXT NOT NULL,
+        user_color TEXT NOT NULL,
+        analysis_depth INTEGER NOT NULL,
+        evals_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (game_id, user_color, analysis_depth)
+      );
+    `);
 
     // V6: repertoire_moves replaces repertoire_positions (v3-v5), normalizing the JSON
     // next_moves blob into one row per (chapter, position, move) and adding var_depth.
@@ -1503,11 +1517,8 @@ class DatabaseServiceClass {
 
     const excluded = new Set(excludedRepertoireIds);
     try {
-      const notExcluded = excludedRepertoireIds.length
-        ? ` AND repertoire_id NOT IN (${excludedRepertoireIds.map(() => '?').join(',')})`
-        : '';
       const rows = await this.db.getAllAsync(
-        `SELECT move_count, normalized_fen, move FROM repertoire_moves WHERE color = ?${notExcluded}`,
+        `SELECT move_count, normalized_fen, move FROM repertoire_moves WHERE color = ?${notInRepertoires(excludedRepertoireIds)}`,
         [color, ...excludedRepertoireIds]
       ) as Array<{ move_count: number; normalized_fen: string; move: string | null }>;
 
@@ -1540,15 +1551,18 @@ class DatabaseServiceClass {
    * previously built an in-memory index of every position in every chapter on each mount,
    * which grew unusable on a large repertoire set.
    */
-  async findChaptersByFen(normalizedFen: string): Promise<Array<{ repertoireId: string; chapterId: string }>> {
+  async findChaptersByFen(
+    normalizedFen: string,
+    excludedRepertoireIds: string[] = []
+  ): Promise<Array<{ repertoireId: string; chapterId: string }>> {
     if (this.isWeb || !this.db) return [];
 
     try {
       const rows = await this.db.getAllAsync(
         `SELECT DISTINCT repertoire_id, chapter_id FROM repertoire_moves
-         WHERE normalized_fen = ?
+         WHERE normalized_fen = ?${notInRepertoires(excludedRepertoireIds)}
          LIMIT ?`,
-        [normalizedFen, POSITION_MATCH_LIMIT]
+        [normalizedFen, ...excludedRepertoireIds, POSITION_MATCH_LIMIT]
       ) as Array<{ repertoire_id: string; chapter_id: string }>;
       return rows.map(r => ({ repertoireId: r.repertoire_id, chapterId: r.chapter_id }));
     } catch {
@@ -1570,7 +1584,8 @@ class DatabaseServiceClass {
   async getRepertoireMoveCandidates(
     fen: string,
     limit: number = CANDIDATE_MOVE_LIMIT,
-    color?: 'white' | 'black'
+    color?: 'white' | 'black',
+    excludedRepertoireIds: string[] = []
   ): Promise<MoveCandidate[]> {
     if (this.isWeb || !this.db) return [];
 
@@ -1580,11 +1595,11 @@ class DatabaseServiceClass {
       const rows = await this.db.getAllAsync(
         `SELECT move, COUNT(DISTINCT chapter_id) AS n, MIN(var_depth) AS d
          FROM repertoire_moves
-         WHERE normalized_fen = ? AND move IS NOT NULL${color ? ' AND color = ?' : ''}
+         WHERE normalized_fen = ? AND move IS NOT NULL${color ? ' AND color = ?' : ''}${notInRepertoires(excludedRepertoireIds)}
          GROUP BY move
          ORDER BY d ASC, n DESC
          LIMIT ?`,
-        color ? [normalizeFen(fen), color, limit] : [normalizeFen(fen), limit]
+        [normalizeFen(fen), ...(color ? [color] : []), ...excludedRepertoireIds, limit]
       ) as Array<{ move: string; n: number; d: number }>;
       return rows.map(r => ({ move: r.move, count: r.n, varDepth: r.d }));
     } catch {

@@ -19,7 +19,7 @@ import { BookRecord, FetchError, HeroColor } from '@types';
 import { BookService } from '@services/books/BookService';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
-import { useEntitlement } from '@hooks/useEntitlement';
+import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
 interface Props {
@@ -30,7 +30,6 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
   const [opponents, setOpponents] = useState<BookRecord[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   useKeepAwakeWhile(busy !== null);
-  const { withPro } = useEntitlement();
 
   const load = useCallback(() => {
     BookService.listBooks('opponent').then(setOpponents);
@@ -40,7 +39,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const addOpponent = () => {
-    withPro('prepareAgainst', () => navigation.navigate('BuildBook', { kind: 'opponent' }));
+    navigation.navigate('BuildBook', { kind: 'opponent' });
   };
 
   /**
@@ -195,16 +194,16 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
                 <ActivityIndicator size="small" color="#4a9eff" />
               ) : (
                 <>
-                  <TouchableOpacity
+                  <ProTouchable
+                    feature="prepareAgainst"
                     style={styles.action}
-                    onPress={() => withPro('prepareAgainst', () =>
-                      navigation.navigate('BuildBook', { refreshBookId: book.id }))}
+                    onPress={() => navigation.navigate('BuildBook', { refreshBookId: book.id })}
                   >
-                    <Text style={styles.actionText}>Refresh</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => withPro('prepareAgainst', () => addOtbGames(book))}>
-                    <Text style={styles.actionText}>Add OTB PGN</Text>
-                  </TouchableOpacity>
+                    <ProLabel feature="prepareAgainst" style={styles.actionText}>Refresh</ProLabel>
+                  </ProTouchable>
+                  <ProTouchable feature="prepareAgainst" style={styles.action} onPress={() => addOtbGames(book)}>
+                    <ProLabel feature="prepareAgainst" style={styles.actionText}>Add OTB PGN</ProLabel>
+                  </ProTouchable>
                   <TouchableOpacity style={styles.action} onPress={() => rebuild(book)}>
                     <Text style={styles.actionText}>Rebuild</Text>
                   </TouchableOpacity>
@@ -218,9 +217,9 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
         ))
       )}
 
-      <TouchableOpacity style={styles.addButton} onPress={addOpponent}>
-        <Text style={styles.addButtonText}>+ Add Opponent</Text>
-      </TouchableOpacity>
+      <ProTouchable feature="prepareAgainst" style={styles.addButton} onPress={addOpponent}>
+        <ProLabel feature="prepareAgainst" style={styles.addButtonText}>+ Add Opponent</ProLabel>
+      </ProTouchable>
     </ScrollView>
   );
 }

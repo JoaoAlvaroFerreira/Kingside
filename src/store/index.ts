@@ -25,6 +25,7 @@ import { ScreenSettingsService } from '@services/settings/ScreenSettingsService'
 import { GameReviewService } from '@services/gameReview/GameReviewService';
 import { EngineAnalyzer } from '@services/engine/EngineAnalyzer';
 import { stockfishBridge } from '@services/engine/StockfishBridge';
+import { ComputerSettings, DEFAULT_COMPUTER } from '@services/play/computerSettings';
 import { BoardTheme, DEFAULT_BOARD_THEME, sanitizeBoardTheme } from '@components/chess/boardTheme';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
@@ -49,6 +50,8 @@ interface AppState {
   resetIntros: () => Promise<void>;
   boardTheme: BoardTheme;
   setBoardTheme: (theme: BoardTheme) => Promise<void>;
+  computerOpponent: ComputerSettings;
+  saveComputerOpponent: (settings: ComputerSettings) => Promise<void>;
   lineSoundMuted: boolean;
   setLineSoundMuted: (muted: boolean) => Promise<void>;
   trainingReminder: ReminderSettings;
@@ -119,6 +122,7 @@ export const useStore = create<AppState>((set, get) => ({
   gameReviewStatuses: [],
   seenIntros: [],
   boardTheme: DEFAULT_BOARD_THEME,
+  computerOpponent: DEFAULT_COMPUTER,
   lineSoundMuted: false,
   trainingReminder: DEFAULT_REMINDER,
   tier: RELEASE_TIER,
@@ -141,7 +145,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -154,6 +158,7 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getSetting<boolean>('lineSoundMuted'),
         DatabaseService.getSetting<ReminderSettings>('trainingReminder'),
         DatabaseService.getSetting<Partial<BoardTheme>>('boardTheme'),
+        DatabaseService.getSetting<ComputerSettings>('computerOpponent'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -173,7 +178,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), computerOpponent: computerOpponent ?? DEFAULT_COMPUTER, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -197,6 +202,11 @@ export const useStore = create<AppState>((set, get) => ({
   setBoardTheme: async (boardTheme) => {
     set({ boardTheme });
     await DatabaseService.saveSetting('boardTheme', boardTheme);
+  },
+
+  saveComputerOpponent: async (computerOpponent) => {
+    set({ computerOpponent });
+    await DatabaseService.saveSetting('computerOpponent', computerOpponent);
   },
 
   setLineSoundMuted: async (lineSoundMuted) => {

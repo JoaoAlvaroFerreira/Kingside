@@ -12,6 +12,8 @@ import GameListScreen from '@screens/GameListScreen';
 import ImportPGNScreen from '@screens/ImportPGNScreen';
 import BuildBookScreen from '@screens/BuildBookScreen';
 import PrepareAgainstScreen from '@screens/PrepareAgainstScreen';
+import { useEntitlement } from '@hooks/useEntitlement';
+import { ProLabel } from '@components/tiers/ProLock';
 import RepertoireStudyScreen from '@screens/RepertoireStudyScreen';
 import TrainingDashboardScreen from '@screens/training/TrainingDashboardScreen';
 import TrainingSessionScreen from '@screens/training/TrainingSessionScreen';
@@ -20,7 +22,9 @@ import GameReviewDashboardScreen from '@screens/gameReview/GameReviewDashboardSc
 import GameReviewScreen from '@screens/gameReview/GameReviewScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import PaywallScreen from '@screens/PaywallScreen';
-import { Feature } from '@services/tiers/tiers';
+import PlayScreen, { PlayParams } from '@screens/play/PlayScreen';
+import { canUse, Feature } from '@services/tiers/tiers';
+import { useStore } from '@store';
 import DrawerContent from '@components/navigation/DrawerContent';
 import { withScreenIntro } from '@components/intro/ScreenIntro';
 
@@ -31,6 +35,8 @@ export type RootStackParamList = {
   /** `fromFen` preselects "drill from this position", handed over from the Analysis Board. */
   Training: { fromFen?: string } | undefined;
   QuickTrain: undefined;
+  Play: undefined;
+  PlayFrom: PlayParams;
   Games: undefined;
   GameReviewDashboard: undefined;
   Settings: undefined;
@@ -64,7 +70,20 @@ const Stack = createStackNavigator<RootStackParamList>();
 const AnalysisTab = withScreenIntro(AnalysisBoardScreen, 'Analysis');
 const RepertoireTab = withScreenIntro(RepertoireScreen, 'Repertoire');
 const TrainingTab = withScreenIntro(TrainingDashboardScreen, 'Training');
+function PrepareAgainstLabel({ color }: { color: string }) {
+  const { can } = useEntitlement();
+  return (
+    <ProLabel
+      feature="prepareAgainst"
+      style={{ color: can('prepareAgainst') ? color : '#777', fontSize: 16, fontWeight: '500' }}
+    >
+      Prepare Against
+    </ProLabel>
+  );
+}
+
 const PrepareAgainstTab = withScreenIntro(PrepareAgainstScreen, 'PrepareAgainst');
+const PlayTab = withScreenIntro(PlayScreen, 'Play');
 const GamesTab = withScreenIntro(GameListScreen, 'Games');
 const ReviewTab = withScreenIntro(GameReviewDashboardScreen, 'GameReviewDashboard');
 
@@ -107,7 +126,23 @@ function DrawerNavigator() {
       <Drawer.Screen
         name="PrepareAgainst"
         component={PrepareAgainstTab}
-        options={{ title: 'Prepare Against' }}
+        options={{
+          title: 'Prepare Against',
+          drawerLabel: ({ color }) => <PrepareAgainstLabel color={color} />,
+        }}
+        listeners={({ navigation }) => ({
+          drawerItemPress: event => {
+            if (canUse('prepareAgainst', useStore.getState().tier)) return;
+            event.preventDefault();
+            navigation.closeDrawer();
+            navigation.navigate('Paywall', { feature: 'prepareAgainst' });
+          },
+        })}
+      />
+      <Drawer.Screen
+        name="Play"
+        component={PlayTab}
+        options={{ title: 'Play Computer' }}
       />
       <Drawer.Screen
         name="Games"
@@ -209,6 +244,16 @@ export default function AppNavigator() {
             options={{
               headerShown: false,
               presentation: 'modal',
+            }}
+          />
+          <Stack.Screen
+            name="PlayFrom"
+            component={PlayScreen}
+            options={{
+              headerShown: true,
+              headerStyle: { backgroundColor: '#2c2c2c' },
+              headerTintColor: '#e0e0e0',
+              title: 'Play From Here',
             }}
           />
           <Stack.Screen

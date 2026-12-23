@@ -14,7 +14,7 @@ import { LineSelection, LineOrder, Guidance, RepertoireColor, Line } from '@type
 import { TrainingService } from '@services/training/TrainingService';
 import { LineExtractor } from '@services/training/LineExtractor';
 import { WEAK_LINE_THRESHOLD } from '@services/training/quickTrain';
-import { useEntitlement } from '@hooks/useEntitlement';
+import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { Feature } from '@services/tiers/tiers';
 
 
@@ -92,7 +92,6 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
   const fromFen = route?.params?.fromFen;
   const repertoires = useStore(s => s.repertoires);
   const lineStats = useStore(s => s.lineStats);
-  const { can, showPaywall } = useEntitlement();
 
   const [selectedColor, setSelectedColor] = useState<RepertoireColor | null>(null);
   const [selectedRepertoireId, setSelectedRepertoireId] = useState<string | null>(null);
@@ -317,14 +316,13 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         <Text style={styles.label}>Order</Text>
         <View style={styles.radioGroup}>
           {ORDER_OPTIONS.map(opt => (
-            <TouchableOpacity
+            <DrillOption
               key={opt.value}
-              style={styles.radioOption}
-              onPress={() => (opt.pro && !can(opt.pro) ? showPaywall(opt.pro) : setOrder(opt.value))}
-            >
-              <View style={[styles.radio, order === opt.value && styles.radioSelected]} />
-              <Text style={styles.radioText}>{opt.pro && !can(opt.pro) ? `${opt.label} · Pro` : opt.label}</Text>
-            </TouchableOpacity>
+              label={opt.label}
+              pro={opt.pro}
+              selected={order === opt.value}
+              onPress={() => setOrder(opt.value)}
+            />
           ))}
         </View>
         <Text style={styles.checkboxHint}>
@@ -337,14 +335,13 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         <Text style={styles.label}>Guidance</Text>
         <View style={styles.radioGroup}>
           {GUIDANCE_OPTIONS.map(opt => (
-            <TouchableOpacity
+            <DrillOption
               key={opt.value}
-              style={styles.radioOption}
-              onPress={() => (opt.pro && !can(opt.pro) ? showPaywall(opt.pro) : setGuidance(opt.value))}
-            >
-              <View style={[styles.radio, guidance === opt.value && styles.radioSelected]} />
-              <Text style={styles.radioText}>{opt.pro && !can(opt.pro) ? `${opt.label} · Pro` : opt.label}</Text>
-            </TouchableOpacity>
+              label={opt.label}
+              pro={opt.pro}
+              selected={guidance === opt.value}
+              onPress={() => setGuidance(opt.value)}
+            />
           ))}
         </View>
         <Text style={styles.checkboxHint}>
@@ -424,6 +421,29 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         <Text style={styles.startButtonText}>Start Training Session</Text>
       </TouchableOpacity>
     </ScrollView>
+  );
+}
+
+function DrillOption({ label, pro, selected, onPress }: {
+  label: string;
+  pro?: Feature;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const radio = <View style={[styles.radio, selected && styles.radioSelected]} />;
+  if (!pro) {
+    return (
+      <TouchableOpacity style={styles.radioOption} onPress={onPress}>
+        {radio}
+        <Text style={styles.radioText}>{label}</Text>
+      </TouchableOpacity>
+    );
+  }
+  return (
+    <ProTouchable feature={pro} style={styles.radioOption} onPress={onPress}>
+      {radio}
+      <ProLabel feature={pro} style={styles.radioText}>{label}</ProLabel>
+    </ProTouchable>
   );
 }
 

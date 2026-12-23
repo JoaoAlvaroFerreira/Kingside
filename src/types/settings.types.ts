@@ -20,6 +20,7 @@ export interface AllScreenSettings {
   repertoire: ScreenSettings;
   gameReview: ScreenSettings;
   training: ScreenSettings;
+  play: ScreenSettings;
 }
 
 export type ScreenKey = keyof AllScreenSettings;

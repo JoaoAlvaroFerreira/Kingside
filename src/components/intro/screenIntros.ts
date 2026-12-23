@@ -4,7 +4,7 @@ export const SCREEN_INTROS = {
     title: 'Analysis Board',
     points: [
       'Play moves to explore a position. Variations are kept in the move list; long-press a move to promote or delete it.',
-      'The tabs show your games, master games and which of your repertoire chapters reach this position.',
+      'The tabs show your games, master games and which chapters of your active repertoires reach this position.',
       'Arrows on the board show what gets played from here, according to the open tab.',
       'The ⚙️ button turns on the engine, which starts off, and chooses what the screen shows.',
     ],
@@ -32,6 +32,15 @@ export const SCREEN_INTROS = {
       'Add an opponent by their Chess.com or Lichess username to download and index their games.',
       'You can also add their over-the-board games from a PGN file.',
       'Prepare as White or Black to see, move by move, what they play, next to your own repertoire.',
+    ],
+  },
+  Play: {
+    title: 'Play Computer',
+    points: [
+      'Play against Maia, a computer trained to move like a person of a chosen rating, mistakes included.',
+      'Pick its rating in Settings. It can also follow your master games through the opening.',
+      'To try another move, step back and play it.',
+      'To start from any position, tap Play or long-press a move on the Analysis Board or in a repertoire chapter, or use ••• while training.',
     ],
   },
   Games: {

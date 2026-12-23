@@ -1,4 +1,5 @@
 import { NativeModules, NativeEventEmitter } from 'react-native';
+import { ENGINE_RESTARTED } from './EngineAnalyzer';
 
 type LineHandler = (line: string) => void;
 
@@ -6,13 +7,17 @@ const StockfishModule = NativeModules.StockfishChessEngine;
 
 class StockfishBridge {
   private emitter: NativeEventEmitter | null = null;
-  private subscription: { remove: () => void } | null = null;
+  private subscriptions: { remove: () => void }[] = [];
   // Latest handler wins. A single slot let one screen unmounting (or a review finishing)
   // clear the handler a still-mounted board depended on, silencing the engine for good.
   private handlers: LineHandler[] = [];
   private ready = false;
   private readyPromise: Promise<void> | null = null;
   private readyResolve: (() => void) | null = null;
+  private readyReject: ((error: Error) => void) | null = null;
+  private restarting = false;
+  // A replacement engine starts from defaults, so it is told these again
+  private options = new Map<string, string>();
   private buffer = '';
 
   start(): Promise<void> {
@@ -29,26 +34,47 @@ class StockfishBridge {
 
     // Never rejects on a timeout: a phone busy with startup can answer well late, and a
     // rejection left the engine unavailable until the app was restarted
-    this.readyPromise = new Promise<void>(resolve => {
+    this.readyPromise = new Promise<void>((resolve, reject) => {
       this.readyResolve = resolve;
+      this.readyReject = reject;
     });
 
-    this.subscription = this.emitter.addListener(
-      'stockfish-output',
-      this.onFragment,
-    );
+    this.subscriptions = [
+      this.emitter.addListener('stockfish-output', this.onFragment),
+      this.emitter.addListener('stockfish-exit', this.onExit),
+    ];
 
-    console.log('[SF] Calling mainLoop...');
-    StockfishModule.mainLoop();
-
-    this.sendCommand('uci');
-    this.sendCommand('setoption name Use NNUE value false');
-    this.sendCommand('isready');
+    this.options.set('Use NNUE', 'setoption name Use NNUE value false');
+    this.launch();
 
     return this.readyPromise;
   }
 
+  private launch(): void {
+    StockfishModule.mainLoop().catch((error: Error) => this.readyReject?.(error));
+    this.sendCommand('uci');
+    this.options.forEach(command => this.sendCommand(command));
+    this.sendCommand('isready');
+  }
+
+  // The engine is its own process, which Android may kill without touching the app
+  private onExit = (): void => {
+    if (!this.ready) {
+      // Died while starting, so another try would most likely go the same way
+      console.error('[SF] Engine stopped before it was ready');
+      this.readyReject?.(new Error('Engine stopped before it was ready'));
+      return;
+    }
+    console.warn('[SF] Engine stopped, restarting it');
+    this.ready = false;
+    this.restarting = true;
+    this.buffer = '';
+    this.launch();
+  };
+
   sendCommand(cmd: string): void {
+    const option = /^setoption name (.+?) value /.exec(cmd);
+    if (option) this.options.set(option[1], cmd);
     StockfishModule?.sendCommand(cmd);
   }
 
@@ -65,8 +91,8 @@ class StockfishBridge {
   }
 
   stop(): void {
-    this.subscription?.remove();
-    this.subscription = null;
+    this.subscriptions.forEach(subscription => subscription.remove());
+    this.subscriptions = [];
     this.emitter = null;
     if (StockfishModule) {
       try {
@@ -78,6 +104,9 @@ class StockfishBridge {
     this.ready = false;
     this.readyPromise = null;
     this.readyResolve = null;
+    this.readyReject = null;
+    this.restarting = false;
+    this.options.clear();
     this.handlers = [];
     this.buffer = '';
   }
@@ -103,10 +132,18 @@ class StockfishBridge {
         this.ready = true;
         this.readyResolve?.();
         this.readyResolve = null;
+        if (this.restarting) {
+          this.restarting = false;
+          this.toHandler(ENGINE_RESTARTED);
+        }
       }
       return;
     }
 
+    this.toHandler(line);
+  }
+
+  private toHandler(line: string): void {
     this.handlers[this.handlers.length - 1]?.(line);
   }
 }

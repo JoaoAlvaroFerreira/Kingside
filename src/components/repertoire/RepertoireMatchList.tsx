@@ -18,7 +18,7 @@ export function RepertoireMatchList({ matches, onSelect, defaultCollapsed }: Rep
   return (
     <CollapsiblePanel title={`Find Position (${matches.length})`} defaultCollapsed={defaultCollapsed} shrink>
       {matches.length === 0 ? (
-        <Text style={styles.empty}>No repertoire chapters at this position</Text>
+        <Text style={styles.empty}>No active repertoire has this position</Text>
       ) : (
         <FlatList
           style={styles.list}

@@ -31,6 +31,8 @@ interface MoveHistoryProps {
   onAddComment?: (nodeId: string) => void;
   onDeleteMove?: (nodeId: string) => void;
   onSettingsPress?: () => void;
+  /** Play against the computer from the position after this move, or from the start on null. */
+  onPlayFrom?: (nodeId: string | null) => void;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -121,6 +123,7 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   onAddComment,
   onDeleteMove,
   onSettingsPress,
+  onPlayFrom,
   canGoBack,
   canGoForward,
 }) => {
@@ -166,19 +169,28 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   onNavigateRef.current = onNavigate;
   const handlePress = useCallback((nodeId: string) => onNavigateRef.current(nodeId), []);
 
+  const hasMenu = Boolean(onPromoteToMainLine || onMarkCritical || onAddComment || onDeleteMove || onPlayFrom);
   const handleContextMenu = useCallback((move: FlatMove, event: any) => {
     event.preventDefault?.();
+    if (!hasMenu) return;
 
     // Get position for context menu
     const x = event.nativeEvent?.pageX || event.pageX || 100;
     const y = event.nativeEvent?.pageY || event.pageY || 100;
 
     setContextMenu({ nodeId: move.id, isCritical: move.isCritical || false, isVariation: !move.isMainLine, x, y });
-  }, []);
+  }, [hasMenu]);
 
   const handlePromote = () => {
     if (contextMenu && onPromoteToMainLine) {
       onPromoteToMainLine(contextMenu.nodeId);
+    }
+    setContextMenu(null);
+  };
+
+  const handlePlayFrom = () => {
+    if (contextMenu && onPlayFrom) {
+      onPlayFrom(contextMenu.nodeId);
     }
     setContextMenu(null);
   };
@@ -247,6 +259,7 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
         onGoToStart={onGoToStart}
         onGoToEnd={onGoToEnd}
         onSettingsPress={onSettingsPress}
+        onPlayPress={onPlayFrom && (() => onPlayFrom(currentNodeId))}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
       />
@@ -265,6 +278,11 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
               contextMenu && { top: contextMenu.y, left: contextMenu.x },
             ]}
           >
+            {onPlayFrom && (
+              <TouchableOpacity style={styles.contextMenuItem} onPress={handlePlayFrom}>
+                <Text style={styles.contextMenuText}>Play from position</Text>
+              </TouchableOpacity>
+            )}
             {onPromoteToMainLine && (
               <TouchableOpacity
                 style={styles.contextMenuItem}

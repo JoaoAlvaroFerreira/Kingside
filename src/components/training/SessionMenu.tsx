@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { useStore } from '@store';
 import { Guidance } from '@types';
-import { Feature } from '@services/tiers/tiers';
+import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 
 interface SessionMenuProps {
   visible: boolean;
@@ -14,8 +14,8 @@ interface SessionMenuProps {
   onAlternatives: () => void;
   onResume: () => void;
   onDeleteLine: () => void;
-  can: (feature: Feature) => boolean;
-  showPaywall: (feature: Feature) => void;
+  playDisabled: boolean;
+  onPlayFromPosition: () => void;
 }
 
 const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> = [
@@ -26,12 +26,9 @@ const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> 
 
 export function SessionMenu({
   visible, onClose, guidance, onChangeGuidance,
-  inAlternatives, alternativesDisabled, onAlternatives, onResume, onDeleteLine, can, showPaywall,
+  inAlternatives, alternativesDisabled, onAlternatives, onResume, onDeleteLine,
+  playDisabled, onPlayFromPosition,
 }: SessionMenuProps) {
-  // The menu closes first: a Modal stays above whatever screen is opened under it.
-  const offerPro = (feature: Feature) => { onClose(); showPaywall(feature); };
-  const semiLocked = !can('semiLearn');
-  const alternativesLocked = !can('alternatives');
   const soundMuted = useStore(s => s.lineSoundMuted);
   const setSoundMuted = useStore(s => s.setLineSoundMuted);
 
@@ -42,17 +39,22 @@ export function SessionMenu({
           <Text style={styles.sectionTitle}>Hints</Text>
           <View style={styles.segmented}>
             {GUIDANCE_OPTIONS.map(opt => (
-              <TouchableOpacity
+              <ProTouchable
                 key={opt.value}
-                onPress={() => (opt.value === 'semi-learn' && semiLocked
-                  ? offerPro('semiLearn')
-                  : onChangeGuidance(opt.value))}
+                feature="semiLearn"
+                locked={opt.value === 'semi-learn' ? undefined : false}
+                beforePaywall={onClose}
+                onPress={() => onChangeGuidance(opt.value)}
                 style={[styles.segment, guidance === opt.value && styles.segmentActive]}
               >
-                <Text style={styles.segmentText}>
-                  {opt.value === 'semi-learn' && semiLocked ? `${opt.label} · Pro` : opt.label}
-                </Text>
-              </TouchableOpacity>
+                <ProLabel
+                  feature="semiLearn"
+                  locked={opt.value === 'semi-learn' ? undefined : false}
+                  style={styles.segmentText}
+                >
+                  {opt.label}
+                </ProLabel>
+              </ProTouchable>
             ))}
           </View>
           <Text style={styles.hint}>{GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}</Text>
@@ -67,21 +69,34 @@ export function SessionMenu({
             />
           </View>
 
-          <TouchableOpacity
+          <ProTouchable
+            feature="alternatives"
+            locked={inAlternatives ? false : undefined}
+            beforePaywall={onClose}
             style={[styles.action, alternativesDisabled && !inAlternatives && styles.actionDisabled]}
             disabled={alternativesDisabled && !inAlternatives}
             onPress={() => {
-              if (!inAlternatives && alternativesLocked) { offerPro('alternatives'); return; }
               onClose();
               (inAlternatives ? onResume : onAlternatives)();
             }}
           >
-            <Text style={styles.actionText}>{inAlternatives ? 'Resume Line' : alternativesLocked ? 'Alternatives · Pro' : 'Alternatives'}</Text>
+            <ProLabel feature="alternatives" locked={inAlternatives ? false : undefined} style={styles.actionText}>
+              {inAlternatives ? 'Resume Line' : 'Alternatives'}
+            </ProLabel>
             <Text style={styles.hint}>
               {inAlternatives
                 ? 'Go back to the line you were drilling'
                 : 'Drill the other replies to the move before this one'}
             </Text>
+          </ProTouchable>
+
+          <TouchableOpacity
+            style={[styles.action, playDisabled && styles.actionDisabled]}
+            disabled={playDisabled}
+            onPress={() => { onClose(); onPlayFromPosition(); }}
+          >
+            <Text style={styles.actionText}>Play from position</Text>
+            <Text style={styles.hint}>Play on against the computer, then come back to this line</Text>
           </TouchableOpacity>
 
           {!inAlternatives && (

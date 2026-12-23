@@ -20,8 +20,10 @@ import { BackupService } from '@services/backup/BackupService';
 import { BookService } from '@services/books/BookService';
 import { AboutSection } from '@components/settings/AboutSection';
 import { BoardAppearanceSection } from '@components/settings/BoardAppearanceSection';
+import { ComputerOpponentSection } from '@components/settings/ComputerOpponentSection';
 import { TrainingReminderSection } from '@components/settings/TrainingReminderSection';
 import { useEntitlement } from '@hooks/useEntitlement';
+import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
@@ -36,7 +38,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
   const saveReviewSettings = useStore(s => s.saveReviewSettings);
   const resetIntros = useStore(s => s.resetIntros);
   const setDevTier = useStore(s => s.setDevTier);
-  const { tier, withPro } = useEntitlement();
+  const { tier } = useEntitlement();
   const [saving, setSaving] = useState(false);
   const reloadDatabase = useStore(s => s.reloadDatabase);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -484,6 +486,8 @@ ${msg}`)) void runRestore();
         </View>
 
 
+        <ComputerOpponentSection />
+
         <TrainingReminderSection />
 
         {/* Training Timing */}
@@ -602,14 +606,14 @@ ${msg}`)) void runRestore();
                   )}
                 </View>
                 <View style={styles.bookActions}>
-                  <TouchableOpacity
+                  <ProTouchable
+                    feature="openingBooks"
                     style={styles.bookRefresh}
-                    onPress={() => withPro('openingBooks', () =>
-                      navigation.navigate('BuildBook', { refreshBookId: book.id }))}
+                    onPress={() => navigation.navigate('BuildBook', { refreshBookId: book.id })}
                     disabled={bookBusy}
                   >
-                    <Text style={styles.bookRefreshText}>Refresh</Text>
-                  </TouchableOpacity>
+                    <ProLabel feature="openingBooks" style={styles.bookRefreshText}>Refresh</ProLabel>
+                  </ProTouchable>
                   <TouchableOpacity
                     style={styles.bookRefresh}
                     onPress={() => handleRebuild(book)}

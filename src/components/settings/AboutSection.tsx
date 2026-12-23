@@ -16,6 +16,11 @@ const CREDITS = [
     licence: 'GNU General Public License v3',
     url: 'https://github.com/official-stockfish/Stockfish',
   },
+  {
+    name: 'Maia-3 human-like chess model, by CSSLab, University of Toronto',
+    licence: 'GNU Affero General Public License v3',
+    url: 'https://github.com/CSSLab/maia3',
+  },
   ...PIECE_SETS.map(({ credit, licence, url }) => ({ name: credit, licence, url })),
   {
     name: 'Opening names from lichess-org/chess-openings',

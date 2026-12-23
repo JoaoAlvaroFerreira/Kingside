@@ -1,6 +1,6 @@
 // Mock react-native before importing StockfishBridge
 const mockSendCommand = jest.fn();
-const mockMainLoop = jest.fn();
+const mockMainLoop = jest.fn().mockResolvedValue(undefined);
 const mockShutdownStockfish = jest.fn();
 const mockAddListener = jest.fn();
 const mockRemove = jest.fn();
@@ -21,11 +21,17 @@ jest.mock('react-native', () => ({
 // Import after mock is set up
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { stockfishBridge } = require('../StockfishBridge');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { ENGINE_RESTARTED } = require('../EngineAnalyzer');
 
 // Get the listener callback registered by the bridge
 function getOutputListener(): ((text: string) => void) {
   const [, callback] = mockAddListener.mock.calls[0];
   return callback;
+}
+
+function getExitListener(): () => void {
+  return mockAddListener.mock.calls.find(([event]) => event === 'stockfish-exit')![1];
 }
 
 beforeEach(() => {
@@ -182,6 +188,52 @@ describe('StockfishBridge', () => {
       listener('info depth 1\n');
 
       expect(newer).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('engine process dying', () => {
+    async function startBridge() {
+      const p = stockfishBridge.start();
+      getOutputListener()('readyok\n');
+      await p;
+      return getOutputListener();
+    }
+
+    it('starts a new one, repeats the options and tells the handler', async () => {
+      const listener = await startBridge();
+      stockfishBridge.sendCommand('setoption name Threads value 1');
+      stockfishBridge.sendCommand('setoption name Threads value 4');
+      const handler = jest.fn();
+      stockfishBridge.pushOutputHandler(handler);
+      mockSendCommand.mockClear();
+
+      getExitListener()();
+
+      expect(mockMainLoop).toHaveBeenCalledTimes(2);
+      expect(mockSendCommand.mock.calls.map(([c]: [string]) => c)).toEqual([
+        'uci',
+        'setoption name Use NNUE value false',
+        'setoption name Threads value 4',
+        'isready',
+      ]);
+      expect(handler).not.toHaveBeenCalled();
+
+      listener('readyok\n');
+      expect(handler.mock.calls).toEqual([[ENGINE_RESTARTED]]);
+    });
+
+    it('gives up when it dies before it was ever ready', async () => {
+      const error = jest.spyOn(console, 'error').mockImplementation();
+      const p = stockfishBridge.start();
+      getExitListener()();
+      await expect(p).rejects.toThrow('before it was ready');
+      expect(mockMainLoop).toHaveBeenCalledTimes(1);
+      error.mockRestore();
+    });
+
+    it('rejects when the program cannot be started', async () => {
+      mockMainLoop.mockRejectedValueOnce(new Error('no such file'));
+      await expect(stockfishBridge.start()).rejects.toThrow('no such file');
     });
   });
 

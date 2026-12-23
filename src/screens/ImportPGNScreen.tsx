@@ -16,6 +16,7 @@ import { splitByOrientation } from '@services/pgn/splitByOrientation';
 import { BookService } from '@services/books/BookService';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { useEntitlement } from '@hooks/useEntitlement';
+import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { canAddRepertoires } from '@services/tiers/tiers';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 
@@ -100,7 +101,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const savedRef = useRef(false);
   const repertoires = useStore(s => s.repertoires);
   const addRepertoire = useStore(s => s.addRepertoire);
-  const { tier, showPaywall, withPro } = useEntitlement();
+  const { tier, showPaywall } = useEntitlement();
   const updateRepertoire = useStore(s => s.updateRepertoire);
   const addTo = addToExisting ? repertoires.find(r => r.id === addToId) : undefined;
   const addUserGames = useStore(s => s.addUserGames);
@@ -375,9 +376,11 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     }
   };
 
+  const isFull = (colors: RepertoireColor[]) => !canAddRepertoires(tier, repertoires, colors);
+
   /** False, with the paywall shown, when these would go past the Free repertoire limit. */
   const roomFor = (colors: RepertoireColor[]) => {
-    if (canAddRepertoires(tier, repertoires, colors)) return true;
+    if (!isFull(colors)) return true;
     showPaywall('repertoires');
     return false;
   };
@@ -735,22 +738,24 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                 A book is a move-frequency index over a whole account — far more games than
                 can be imported one by one. Its moves join the Master arrows on the board.
               </Text>
-              <TouchableOpacity
+              <ProTouchable
+                feature="openingBooks"
                 style={styles.lichessButton}
-                onPress={() => withPro('openingBooks', () => navigation.navigate('BuildBook'))}
+                onPress={() => navigation.navigate('BuildBook')}
               >
-                <Text style={styles.buttonText}>Build From Account…</Text>
-              </TouchableOpacity>
+                <ProLabel feature="openingBooks" style={styles.buttonText}>Build From Account…</ProLabel>
+              </ProTouchable>
               {showBookFile && (
-                <TouchableOpacity
+                <ProTouchable
+                  feature="openingBooks"
                   style={[styles.secondaryButton, isImportingBook && styles.buttonDisabled]}
-                  onPress={() => withPro('openingBooks', handleBookImport)}
+                  onPress={handleBookImport}
                   disabled={isImportingBook}
                 >
-                  <Text style={styles.buttonText}>
+                  <ProLabel feature="openingBooks" style={styles.buttonText}>
                     {isImportingBook ? 'Importing book…' : 'Import .kbook File'}
-                  </Text>
-                </TouchableOpacity>
+                  </ProLabel>
+                </ProTouchable>
               )}
 
               <View style={styles.divider}>
@@ -844,22 +849,34 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                   <View style={styles.colorToggle}>
                     <Text style={styles.label}>Playing as:</Text>
                     <View style={styles.colorButtons}>
-                      <TouchableOpacity
+                      <ProTouchable
+                        feature="repertoires"
+                        locked={isFull(['white'])}
                         style={[styles.colorBtn, color === 'white' && styles.colorBtnActive]}
                         onPress={() => setColor('white')}
                       >
-                        <Text style={[styles.colorBtnText, color === 'white' && styles.colorBtnTextActive]}>
+                        <ProLabel
+                          feature="repertoires"
+                          locked={isFull(['white'])}
+                          style={[styles.colorBtnText, color === 'white' && styles.colorBtnTextActive]}
+                        >
                           White
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
+                        </ProLabel>
+                      </ProTouchable>
+                      <ProTouchable
+                        feature="repertoires"
+                        locked={isFull(['black'])}
                         style={[styles.colorBtn, color === 'black' && styles.colorBtnActive]}
                         onPress={() => setColor('black')}
                       >
-                        <Text style={[styles.colorBtnText, color === 'black' && styles.colorBtnTextActive]}>
+                        <ProLabel
+                          feature="repertoires"
+                          locked={isFull(['black'])}
+                          style={[styles.colorBtnText, color === 'black' && styles.colorBtnTextActive]}
+                        >
                           Black
-                        </Text>
-                      </TouchableOpacity>
+                        </ProLabel>
+                      </ProTouchable>
                     </View>
                   </View>
 

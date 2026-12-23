@@ -4,7 +4,8 @@ jest.mock('@services/database/DatabaseService', () => ({ DatabaseService: {} }))
 jest.mock('@services/books/BookService', () => ({ BookService: {} }));
 jest.mock('@store', () => ({ useStore: () => false }));
 
-import { candidateWeight, opponentMovesHere } from '@hooks/useCandidateMoves';
+import { candidateWeight } from '@hooks/useCandidateMoves';
+import { opponentMovesHere } from '@services/books/gameCandidates';
 
 const c = (count: number, varDepth?: number) => ({ move: 'Nf3', count, varDepth });
 

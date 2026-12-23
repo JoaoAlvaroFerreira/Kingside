@@ -24,8 +24,10 @@ function tabCount(shown: number, hasMore?: boolean, total?: number): string {
   if (total && total > shown) return total.toLocaleString();
   return formatCount(shown, hasMore);
 }
+import { StackActions, useNavigation } from '@react-navigation/native';
 import { RepertoireMatchList } from '@components/repertoire/RepertoireMatchList';
 import { useEntitlement } from '@hooks/useEntitlement';
+import { ProLabel } from '@components/tiers/ProLock';
 import { canFindPosition, FREE_FIND_POSITION_PLIES } from '@services/tiers/tiers';
 import { MoveTree } from '@utils/MoveTree';
 import { ChapterFenMatch } from '@utils/extractRepertoirePositions';
@@ -33,6 +35,7 @@ import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame, MasterGame, ScreenKey, HeroColor, normalizeFen } from '@types';
 import { useStore } from '@store';
 import { CandidateSource } from '@hooks/useCandidateMoves';
+import { useInactiveRepertoireIds } from '@hooks/useInactiveRepertoireIds';
 import { useCompactLandscape } from '@hooks/useCompactLandscape';
 
 const EMPTY_MATCHES: ChapterFenMatch[] = [];
@@ -123,6 +126,7 @@ export function ChessAnalysisLayout({
   wideLeftPanel,
   narrowHeader,
 }: ChessAnalysisLayoutProps) {
+  const navigation = useNavigation();
   const { width, height } = useWindowDimensions();
   const screenSettings = useStore(s => s.screenSettings);
   const repertoires = useStore(s => s.repertoires);
@@ -143,6 +147,7 @@ export function ChessAnalysisLayout({
   // current position. Building an in-memory index of every position in every chapter
   // here (the previous approach) cost O(all repertoire nodes) on every mount, which is
   // unusable once the repertoire set gets large.
+  const inactiveRepertoireIds = useInactiveRepertoireIds();
   const [repertoireMatches, setRepertoireMatches] = useState<ChapterFenMatch[]>(EMPTY_MATCHES);
   useEffect(() => {
     if (!visibleTabs.findPosition || findPositionLocked) {
@@ -150,7 +155,7 @@ export function ChessAnalysisLayout({
       return;
     }
     let cancelled = false;
-    DatabaseService.findChaptersByFen(normalizeFen(currentFen)).then(hits => {
+    DatabaseService.findChaptersByFen(normalizeFen(currentFen), inactiveRepertoireIds).then(hits => {
       if (cancelled) return;
       const matches: ChapterFenMatch[] = [];
       for (const hit of hits) {
@@ -167,7 +172,7 @@ export function ChessAnalysisLayout({
       setRepertoireMatches(matches);
     });
     return () => { cancelled = true; };
-  }, [currentFen, repertoires, visibleTabs.findPosition, findPositionLocked]);
+  }, [currentFen, repertoires, inactiveRepertoireIds, visibleTabs.findPosition, findPositionLocked]);
   const lockedFindPosition = (
     <View style={styles.locked}>
       <Text style={styles.lockedText}>
@@ -188,6 +193,16 @@ export function ChessAnalysisLayout({
   const canGoBack = !moveTree.isAtStart();
   const canGoForward = !moveTree.isAtEnd();
 
+  const playFrom = (nodeId: string | null) => {
+    onNavigate(nodeId);
+    navigation.dispatch(StackActions.push('PlayFrom', {
+      moves: moveTree.getCurrentPath().map(node => node.san),
+      startFen: moveTree.getStartFen(),
+      // Read when pressed: MoveHistory keeps old handlers until the position changes
+      playAs: orientationOverride ?? useStore.getState().screenSettings[screenKey].orientation,
+    }));
+  };
+
   const navProps = {
     onGoBack,
     onGoForward,
@@ -198,14 +213,14 @@ export function ChessAnalysisLayout({
     canGoForward,
   };
 
-  const TABS: { key: AnalysisTab; label: string }[] = [
+  const TABS: { key: AnalysisTab; label: string; locked?: boolean }[] = [
     ...(moveHistoryVisible ? [{ key: 'moves' as const, label: 'Moves' }] : []),
     ...(visibleTabs.yourGames ? [{ key: 'yourGames' as const, label: `Your Games (${formatCount(userGames.length, userHasMore)})` }] : []),
     ...(visibleTabs.masterGames ? [{ key: 'masterGames' as const, label: `Master (${tabCount(masterGames.length, masterHasMore, masterTotal)})` }] : []),
     // Only present while preparing against someone, so it never competes for space
     // in ordinary analysis.
     ...(opponentName ? [{ key: 'opponent' as const, label: `${opponentName} (${tabCount((opponentGames ?? []).length, opponentHasMore, opponentTotal)})` }] : []),
-    ...(visibleTabs.findPosition ? [{ key: 'findPosition' as const, label: `Find Position (${findPositionLocked ? 'Pro' : repertoireMatches.length})` }] : []),
+    ...(visibleTabs.findPosition ? [{ key: 'findPosition' as const, label: findPositionLocked ? 'Find Position' : `Find Position (${repertoireMatches.length})`, locked: findPositionLocked }] : []),
   ];
   const effectiveActiveTab = TABS.some(t => t.key === activeTab) ? activeTab : TABS[0]?.key;
 
@@ -230,9 +245,17 @@ export function ChessAnalysisLayout({
             style={[styles.tabButton, effectiveActiveTab === tab.key && styles.tabButtonActive]}
             onPress={() => setActiveTab(tab.key)}
           >
-            <Text style={[styles.tabButtonText, effectiveActiveTab === tab.key && styles.tabButtonTextActive]}>
+            <ProLabel
+              feature="findPosition"
+              locked={!!tab.locked}
+              style={[
+                styles.tabButtonText,
+                effectiveActiveTab === tab.key && styles.tabButtonTextActive,
+                tab.locked && styles.tabButtonTextLocked,
+              ]}
+            >
               {tab.label}
-            </Text>
+            </ProLabel>
           </TouchableOpacity>
         ))}
       </View>
@@ -247,6 +270,7 @@ export function ChessAnalysisLayout({
             onNavigate={onNavigate}
             onPromoteToMainLine={onPromoteToMainLine}
             onDeleteMove={onDeleteMove}
+            onPlayFrom={playFrom}
             {...navProps}
           />
         )}
@@ -342,7 +366,7 @@ export function ChessAnalysisLayout({
 
       {!moveHistoryVisible && (
         <View style={styles.navBar}>
-          <MoveNavBar {...navProps} />
+          <MoveNavBar {...navProps} onPlayPress={() => playFrom(currentNodeId)} />
         </View>
       )}
     </>
@@ -448,6 +472,9 @@ const styles = StyleSheet.create({
   },
   tabButtonTextActive: {
     color: '#4a9eff',
+  },
+  tabButtonTextLocked: {
+    color: '#666',
   },
   tabContent: {
     flex: 1,
