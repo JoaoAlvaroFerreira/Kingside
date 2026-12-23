@@ -7,7 +7,9 @@ const StockfishModule = NativeModules.StockfishChessEngine;
 class StockfishBridge {
   private emitter: NativeEventEmitter | null = null;
   private subscription: { remove: () => void } | null = null;
-  private outputHandler: LineHandler | null = null;
+  // Latest handler wins. A single slot let one screen unmounting (or a review finishing)
+  // clear the handler a still-mounted board depended on, silencing the engine for good.
+  private handlers: LineHandler[] = [];
   private ready = false;
   private readyPromise: Promise<void> | null = null;
   private readyResolve: (() => void) | null = null;
@@ -25,17 +27,10 @@ class StockfishBridge {
     this.buffer = '';
     this.emitter = new NativeEventEmitter(StockfishModule);
 
-    const ENGINE_TIMEOUT_MS = 10000;
-
-    this.readyPromise = new Promise<void>((resolve, reject) => {
+    // Never rejects on a timeout: a phone busy with startup can answer well late, and a
+    // rejection left the engine unavailable until the app was restarted
+    this.readyPromise = new Promise<void>(resolve => {
       this.readyResolve = resolve;
-
-      setTimeout(() => {
-        if (!this.ready) {
-          console.error('[SF] Engine init timed out after ' + ENGINE_TIMEOUT_MS + 'ms');
-          reject(new Error('Stockfish engine did not respond with readyok within ' + ENGINE_TIMEOUT_MS + 'ms'));
-        }
-      }, ENGINE_TIMEOUT_MS);
     });
 
     this.subscription = this.emitter.addListener(
@@ -57,8 +52,12 @@ class StockfishBridge {
     StockfishModule?.sendCommand(cmd);
   }
 
-  setOutputHandler(handler: LineHandler | null): void {
-    this.outputHandler = handler;
+  /** Routes engine output to `handler` until the returned release is called. */
+  pushOutputHandler(handler: LineHandler): () => void {
+    this.handlers.push(handler);
+    return () => {
+      this.handlers = this.handlers.filter(h => h !== handler);
+    };
   }
 
   get isReady(): boolean {
@@ -79,7 +78,7 @@ class StockfishBridge {
     this.ready = false;
     this.readyPromise = null;
     this.readyResolve = null;
-    this.outputHandler = null;
+    this.handlers = [];
     this.buffer = '';
   }
 
@@ -108,7 +107,7 @@ class StockfishBridge {
       return;
     }
 
-    this.outputHandler?.(line);
+    this.handlers[this.handlers.length - 1]?.(line);
   }
 }
 

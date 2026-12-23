@@ -3,7 +3,7 @@
  */
 
 import {
-  FetchSpec, GameSourceId, Line, LineStats, Repertoire, RepertoireColor, UserGame,
+  FetchSpec, GameSourceId, isRepertoireActive, Line, LineStats, Repertoire, RepertoireColor, UserGame,
 } from '@types';
 import { getGameSource, scanGame } from '@services/gameSources';
 import { buildRepertoireIndex, findGameOutcome, GameOutcome, RepertoireIndex } from './repertoireDeviation';
@@ -100,12 +100,13 @@ export function checkGames(
   accounts: PlayerAccounts,
   repertoires: Repertoire[]
 ): CheckedGame[] {
+  const active = repertoires.filter(isRepertoireActive);
   const indexes: Partial<Record<RepertoireColor, RepertoireIndex>> = {};
   const checked: CheckedGame[] = [];
   for (const game of games) {
     const color = playerColor(game, accounts);
     if (!color) continue;
-    indexes[color] ??= buildRepertoireIndex(repertoires, color);
+    indexes[color] ??= buildRepertoireIndex(active, color);
     checked.push({
       game,
       color,

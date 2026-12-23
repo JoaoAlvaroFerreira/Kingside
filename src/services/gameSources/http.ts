@@ -21,6 +21,12 @@ const MAX_ATTEMPTS = 4;
  */
 const REQUEST_TIMEOUT_MS = 120_000;
 
+/**
+ * Hosts that told us to back off, and until when. Lichess extends a block for clients that
+ * keep asking, so a user tapping "Check" again must not reach the network until it lapses.
+ */
+const blockedUntil = new Map<string, number>();
+
 export function throwIfAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new FetchCancelled();
 }
@@ -62,6 +68,14 @@ export async function httpGet(
   onStatus?: (message: string) => void
 ): Promise<string> {
   let lastWasRateLimit = false;
+  const host = hostOf(url);
+  const waitLeft = (blockedUntil.get(host) ?? 0) - Date.now();
+  if (waitLeft > 0) {
+    throw new FetchError(
+      'rate-limited',
+      `${host} asked this device to slow down. Try again in ${Math.ceil(waitLeft / 1000)}s.`
+    );
+  }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     throwIfAborted(signal);
 
@@ -100,9 +114,13 @@ export async function httpGet(
       throw new FetchError('user-not-found', 'That account was not found.');
     }
     if (response.status === 429 || response.status === 404) {
-      onStatus?.('Rate limited — waiting 60s…');
+      const retryAfter = Number(response.headers.get('Retry-After'));
+      const waitMs = retryAfter > 0 ? Math.min(retryAfter * 1000, 5 * 60_000) : RATE_LIMIT_WAIT_MS;
+      onStatus?.(`Rate limited — waiting ${Math.ceil(waitMs / 1000)}s…`);
       lastWasRateLimit = true;
-      await delay(RATE_LIMIT_WAIT_MS, signal);
+      blockedUntil.set(host, Date.now() + waitMs);
+      await delay(waitMs, signal);
+      blockedUntil.delete(host);
       continue;
     }
     if (response.status >= 500 && attempt < MAX_ATTEMPTS - 1) {
@@ -120,6 +138,7 @@ export async function httpGet(
     }
     return body;
   }
+  if (lastWasRateLimit) blockedUntil.set(host, Date.now() + RATE_LIMIT_WAIT_MS);
   throw new FetchError(
     'rate-limited',
     lastWasRateLimit

@@ -24,7 +24,8 @@ import {
 } from 'react-native';
 import { SvgXml, Svg, Path } from 'react-native-svg';
 import { Chess } from 'chess.js';
-import { PIECE_SVGS } from './pieceAssets';
+import { PIECE_SET_SVGS, PieceSetId } from '../boardTheme';
+import { useStore } from '@store';
 
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 const PROMOTION_PIECES: PromotionPiece[] = ['q', 'r', 'b', 'n'];
@@ -98,15 +99,18 @@ const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
 // --- Memoized sub-components ---
 
-const MemoizedPiece = React.memo(({ pieceKey, size }: { pieceKey: string; size: number }) => (
-  <SvgXml xml={PIECE_SVGS[pieceKey]} width={size} height={size} />
-), (prev, next) => prev.pieceKey === next.pieceKey && prev.size === next.size);
+const MemoizedPiece = React.memo(({ pieceKey, size, pieceSet }: { pieceKey: string; size: number; pieceSet: PieceSetId }) => (
+  <SvgXml xml={PIECE_SET_SVGS[pieceSet][pieceKey]} width={size} height={size} />
+), (prev, next) => prev.pieceKey === next.pieceKey && prev.size === next.size && prev.pieceSet === next.pieceSet);
 MemoizedPiece.displayName = 'MemoizedPiece';
 
 interface SquareProps {
   squareName: string;
   pieceKey: string | null;
   isLight: boolean;
+  lightColor: string;
+  darkColor: string;
+  pieceSet: PieceSetId;
   isSelected: boolean;
   isValidMove: boolean;
   isDragSource: boolean;
@@ -120,6 +124,9 @@ interface SquareProps {
 const MemoizedSquare = React.memo(({
   pieceKey,
   isLight,
+  lightColor,
+  darkColor,
+  pieceSet,
   isSelected,
   isValidMove,
   isDragSource,
@@ -131,7 +138,7 @@ const MemoizedSquare = React.memo(({
 }: SquareProps) => {
   const showPiece = pieceKey && !isDragSource && !isAnimatingTo;
   const labelStyle = {
-    color: isLight ? styles.darkSquare.backgroundColor : styles.lightSquare.backgroundColor,
+    color: isLight ? darkColor : lightColor,
     fontSize: squareSize * 0.2,
     lineHeight: squareSize * 0.24,
   };
@@ -140,14 +147,14 @@ const MemoizedSquare = React.memo(({
       style={[
         styles.square,
         { width: squareSize, height: squareSize },
-        isLight ? styles.lightSquare : styles.darkSquare,
-        isSelected && styles.selectedSquare,
-        isValidMove && styles.validMoveSquare,
+        { backgroundColor: isLight ? lightColor : darkColor },
       ]}
     >
+      {isSelected && <View pointerEvents="none" style={styles.selectedOverlay} />}
+      {isValidMove && <View pointerEvents="none" style={styles.validMoveOverlay} />}
       {rankLabel && <Text style={[styles.rankLabel, labelStyle]}>{rankLabel}</Text>}
       {fileLabel && <Text style={[styles.fileLabel, labelStyle]}>{fileLabel}</Text>}
-      {showPiece && <MemoizedPiece pieceKey={pieceKey} size={squareSize * 0.85} />}
+      {showPiece && <MemoizedPiece pieceKey={pieceKey} size={squareSize * 0.85} pieceSet={pieceSet} />}
       {isValidMove && !hasPiece && <View style={styles.validMoveDot} />}
       {isValidMove && hasPiece && !isDragSource && (
         <View style={[styles.captureRing, { width: squareSize - 6, height: squareSize - 6 }]} />
@@ -157,6 +164,9 @@ const MemoizedSquare = React.memo(({
 }, (prev, next) =>
   prev.pieceKey === next.pieceKey &&
   prev.isLight === next.isLight &&
+  prev.lightColor === next.lightColor &&
+  prev.darkColor === next.darkColor &&
+  prev.pieceSet === next.pieceSet &&
   prev.isSelected === next.isSelected &&
   prev.isValidMove === next.isValidMove &&
   prev.isDragSource === next.isDragSource &&
@@ -190,6 +200,8 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
   candidateArrows,
   nagBadge,
 }) => {
+  const boardTheme = useStore(st => st.boardTheme);
+  const pieceSet = boardTheme.pieceSet;
   const { width, height } = useWindowDimensions();
 
   const boardSize = boardSizePixels || Math.min(Math.min(width, height) - 40, 480);
@@ -561,6 +573,9 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                       squareName={squareName}
                       pieceKey={pieceKey}
                       isLight={isLight}
+                      lightColor={boardTheme.light}
+                      darkColor={boardTheme.dark}
+                      pieceSet={pieceSet}
                       isSelected={isSelected}
                       isValidMove={isValidMove}
                       isDragSource={isDragSource}
@@ -591,7 +606,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                 ]}
                 pointerEvents="none"
               >
-                <MemoizedPiece pieceKey={animOverlay.pieceKey} size={squareSize * 0.85} />
+                <MemoizedPiece pieceKey={animOverlay.pieceKey} size={squareSize * 0.85} pieceSet={pieceSet} />
               </Animated.View>
             )}
 
@@ -608,7 +623,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                 ]}
                 pointerEvents="none"
               >
-                <MemoizedPiece pieceKey={ghostOverlay.pieceKey} size={squareSize * 0.85} />
+                <MemoizedPiece pieceKey={ghostOverlay.pieceKey} size={squareSize * 0.85} pieceSet={pieceSet} />
               </View>
             )}
 
@@ -625,7 +640,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                 ]}
                 pointerEvents="none"
               >
-                <MemoizedPiece pieceKey={dragOverlay.piece} size={squareSize * 0.95} />
+                <MemoizedPiece pieceKey={dragOverlay.piece} size={squareSize * 0.95} pieceSet={pieceSet} />
               </Animated.View>
             )}
           </View>
@@ -733,7 +748,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                       boardDataRef.current.onMove?.(promotion.from, promotion.to, piece);
                     }}
                   >
-                    <MemoizedPiece pieceKey={getPieceKey(currentTurn, piece)} size={squareSize} />
+                    <MemoizedPiece pieceKey={getPieceKey(currentTurn, piece)} size={squareSize} pieceSet={pieceSet} />
                   </Pressable>
                 ))}
               </View>
@@ -792,17 +807,14 @@ const styles = StyleSheet.create({
     right: 5,
     fontWeight: '600',
   },
-  lightSquare: {
-    backgroundColor: '#f0d9b5',
+  // Tints, not opaque fills: a fixed colour vanished on boards of a similar hue
+  selectedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255, 220, 40, 0.55)',
   },
-  darkSquare: {
-    backgroundColor: '#b58863',
-  },
-  selectedSquare: {
-    backgroundColor: '#baca44',
-  },
-  validMoveSquare: {
-    backgroundColor: '#829769',
+  validMoveOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(20, 85, 30, 0.35)',
   },
   validMoveDot: {
     position: 'absolute',

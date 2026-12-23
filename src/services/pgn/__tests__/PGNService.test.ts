@@ -321,23 +321,23 @@ describe('PGNService', () => {
     });
   });
 
-  describe('sanitizeChessablePgn', () => {
+  describe('sanitizePgn', () => {
     it('strips @@...@@ markers', () => {
-      const input = '1. e4 @@some chessable text@@ e5';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const input = '1. e4 @@some text@@ e5';
+      const result = PGNService.sanitizePgn(input);
       expect(result).toBe('1. e4  e5');
       expect(result).not.toContain('@@');
     });
 
     it('strips multiple @@...@@ markers', () => {
       const input = '1. e4 @@bold@@ e5 @@another@@';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).not.toContain('@@');
     });
 
     it('converts [text] in move section to {text} comments', () => {
       const input = '[Event "Test"]\n\n1. e4 [Idea: control center] e5';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toContain('{Idea: control center}');
       // Header preserved
       expect(result).toContain('[Event "Test"]');
@@ -345,27 +345,27 @@ describe('PGNService', () => {
 
     it('preserves header lines unchanged', () => {
       const input = '[Event "Test"]\n[White "Alice"]\n\n1. e4 e5';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toContain('[Event "Test"]');
       expect(result).toContain('[White "Alice"]');
     });
 
     it('flattens nested {} in move text', () => {
       const input = '1. e4 {This is important {key idea} back to normal} e5';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toContain('{This is important key idea back to normal}');
     });
 
     it('handles [text] adjacent to existing {comment}', () => {
       const input = '1. e4 {A good move} [Important idea] e5';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toContain('{A good move}');
       expect(result).toContain('{Important idea}');
     });
 
     it('handles combined @@, [], and nested {}', () => {
       const input = '1. e4 @@marker@@ {Outer {inner}} [bold text] e5';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).not.toContain('@@');
       expect(result).toContain('{Outer inner}');
       expect(result).toContain('{bold text}');
@@ -373,20 +373,20 @@ describe('PGNService', () => {
 
     it('returns plain PGN unchanged', () => {
       const input = '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 *';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toBe(input);
     });
 
     it('converts [text] on its own line in the move section', () => {
       const input = '[Event "Test"]\n\n1. e4 e5\n[Important idea]\n2. Nf3';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toContain('{Important idea}');
       expect(result).toContain('[Event "Test"]');
     });
 
     it('handles new game headers after moves (multi-game)', () => {
       const input = '[Event "G1"]\n\n1. e4 e5 1-0\n\n[Event "G2"]\n\n1. d4 d5 0-1';
-      const result = PGNService.sanitizeChessablePgn(input);
+      const result = PGNService.sanitizePgn(input);
       expect(result).toContain('[Event "G1"]');
       expect(result).toContain('[Event "G2"]');
     });
@@ -414,7 +414,7 @@ describe('PGNService', () => {
     });
   });
 
-  describe('Chessable PGN integration', () => {
+  describe('Annotated PGN integration', () => {
     const wrapPgn = (moves: string) =>
       `[Event "?"]\n[White "A"]\n[Black "B"]\n[Result "*"]\n\n${moves} *`;
 

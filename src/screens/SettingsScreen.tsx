@@ -19,6 +19,7 @@ import { useStore } from '@store';
 import { BackupService } from '@services/backup/BackupService';
 import { BookService } from '@services/books/BookService';
 import { AboutSection } from '@components/settings/AboutSection';
+import { BoardAppearanceSection } from '@components/settings/BoardAppearanceSection';
 import { TrainingReminderSection } from '@components/settings/TrainingReminderSection';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { BookBuilder } from '@services/books/BookBuilder';
@@ -435,6 +436,8 @@ ${msg}`)) void runRestore();
             </Text>
           </View>
         </View>
+
+        <BoardAppearanceSection />
 
         {/* Display Options */}
         <View style={styles.section}>

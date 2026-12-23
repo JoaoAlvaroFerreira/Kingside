@@ -27,10 +27,8 @@ export function useEngine(fen: string, enabled: boolean) {
   useEffect(() => {
     const analyzer = new EngineAnalyzer(cmd => stockfishBridge.sendCommand(cmd));
     analyzerRef.current = analyzer;
-    stockfishBridge.setOutputHandler(line => analyzer.handleLine(line));
 
     return () => {
-      stockfishBridge.setOutputHandler(null);
       analyzer.destroy();
       analyzerRef.current = null;
     };
@@ -51,6 +49,10 @@ export function useEngine(fen: string, enabled: boolean) {
 
     const analyzer = analyzerRef.current;
     let cancelled = false;
+
+    // Held only while this board is analysing, so a screen that is off, unmounted or
+    // interrupted by a game review never leaves another board without the engine's output
+    const releaseOutput = stockfishBridge.pushOutputHandler(line => analyzer.handleLine(line));
 
     setEvaluation(null);
     setIsAnalyzing(true);
@@ -87,6 +89,7 @@ export function useEngine(fen: string, enabled: boolean) {
       cancelled = true;
       clearTimeout(timer);
       analyzer.cancel();
+      releaseOutput();
     };
   }, [fen, enabled, isReady, depth, moveTime, multiPV]);
 

@@ -9,14 +9,18 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.uimanager.ViewManager
 
-/** Plays on the sonification stream: it follows silent mode and leaves the user's music playing. */
+/**
+ * Plays on the game stream: it follows the media volume and, as SoundPool never requests
+ * audio focus, leaves the user's music playing. The sonification stream was tried first,
+ * but it follows the ring/notification volume, which phones commonly keep at zero.
+ */
 class LineCompleteSoundModule(context: ReactApplicationContext) :
     ReactContextBaseJavaModule(context) {
 
   private val pool = SoundPool.Builder()
       .setMaxStreams(1)
       .setAudioAttributes(AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+          .setUsage(AudioAttributes.USAGE_GAME)
           .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
           .build())
       .build()

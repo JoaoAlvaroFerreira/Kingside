@@ -63,12 +63,13 @@ export const GameReviewService = {
     analyzer: EngineAnalyzer,
     analysisOptions: AnalysisOptions,
     onProgress?: (current: number, total: number) => void,
+    inactiveRepertoireIds: string[] = [],
   ): Promise<GameReviewSession> {
     console.log('[GameReview] Starting review with userColor:', userColor);
 
     // Load pre-built position index from DB (indexed at repertoire import time)
     console.log('[GameReview] Loading position map from database...');
-    const positionMap = await DatabaseService.getRepertoirePositionMap(userColor);
+    const positionMap = await DatabaseService.getRepertoirePositionMap(userColor, inactiveRepertoireIds);
     console.log(`[GameReview] Position map loaded with ${positionMap.size} unique move counts`);
 
     const chess = new Chess();

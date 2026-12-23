@@ -520,6 +520,22 @@ The six drawer feature screens explain themselves on first open: text in
 ids kept in the `seenIntros` setting. **A change to what a screen does should be checked against
 its text.** Settings > Help shows them again.
 
+## Active repertoires and Quick Train
+
+`Repertoire.inactive` (absent = active, so no migration) is toggled on the Repertoire screen. It
+narrows what counts as "in book": Game Review (`checkGames`, and `getRepertoirePositionMap`'s
+`excludedRepertoireIds` for the engine review), the training reminder and Quick Train skip
+inactive repertoires. **It never hides data** — the board's arrows, Find Position and the Training
+dashboard's own picker still see every repertoire. Quick Train (`quickTrain.ts`) ranks active
+repertoires from line stats only and starts a `recommended`, depth-first session on the chosen one;
+sessions are single-repertoire, so it picks a repertoire rather than mixing lines across them.
+
+## Engine output handlers
+
+`stockfishBridge.pushOutputHandler` is a stack, not a slot, and `useEngine` holds a handler only
+while it is analysing. A single slot let any unmount or finished game review null out the handler a
+live board needed, and toggling the engine could not restore it. Release what you push.
+
 ## Free and Pro
 
 Limits and locks are data in `services/tiers/tiers.ts`; screens ask `useEntitlement`. **A limit
@@ -906,12 +922,12 @@ still avoid adding them to touch handlers, which is where they measurably lag th
   unwinds *before* any `addRepertoire`/`addUserGames`/`addMasterGames` call, and the user
   is told nothing was saved. The old code set a `setTimeout` that only flipped a flag, so
   a "timed out" import still finished and saved. Any new write in the import path must sit
-  after a `throwIfAborted()` — including chessable model games, which are built early but
+  after a `throwIfAborted()` — including model games, which are built early but
   written only once the chapter loop completes.
 - **Long work holds the screen on** with `useKeepAwakeWhile`; a new long-running screen needs
   it too. `buildChapters` checkpoints by moves, so one huge game still shows progress and
   can be cancelled.
-- **Aborts are only observed at yield points** (`processBatch` batches, the chessable group
+- **Aborts are only observed at yield points** (`processBatch` batches, the model-game group
   loops). A new long synchronous loop needs its own `throwIfAborted()`.
 - **BOM handling**: Files starting with ﻿ are cleaned automatically
 - **Moves-only accepted**: Simple move lists like "1. e4 e5 2. Nf3" work

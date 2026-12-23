@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import Constants from 'expo-constants';
+import { PIECE_SETS } from '@components/chess/boardTheme';
 
 const SOURCE_URL = 'https://github.com/JoaoAlvaroFerreira/Kingside';
 
@@ -15,11 +16,7 @@ const CREDITS = [
     licence: 'GNU General Public License v3',
     url: 'https://github.com/official-stockfish/Stockfish',
   },
-  {
-    name: 'cburnett chess pieces, by Colin M.L. Burnett',
-    licence: 'GPL v2 or later',
-    url: 'https://github.com/lichess-org/lila/tree/master/public/piece/cburnett',
-  },
+  ...PIECE_SETS.map(({ credit, licence, url }) => ({ name: credit, licence, url })),
   {
     name: 'Opening names from lichess-org/chess-openings',
     licence: 'CC0',

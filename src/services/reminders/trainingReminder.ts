@@ -5,7 +5,7 @@
 
 import { NativeModules } from 'react-native';
 import { useStore } from '@store';
-import { LineStats, Repertoire } from '@types';
+import { isRepertoireActive, LineStats, Repertoire } from '@types';
 import { ReminderSettings } from './reminderSettings';
 
 interface NativeTrainingReminder {
@@ -27,7 +27,7 @@ export function firstReminderAt(
   { hour, minute }: ReminderSettings,
   now: Date
 ): number | null {
-  const chapters = new Set(repertoires.flatMap(r => r.chapters.map(ch => ch.id)));
+  const chapters = new Set(repertoires.filter(isRepertoireActive).flatMap(r => r.chapters.map(ch => ch.id)));
   let earliestDue = Infinity;
   for (const stat of lineStats) {
     if (!chapters.has(stat.chapterId)) continue;

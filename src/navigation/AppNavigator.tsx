@@ -15,6 +15,7 @@ import PrepareAgainstScreen from '@screens/PrepareAgainstScreen';
 import RepertoireStudyScreen from '@screens/RepertoireStudyScreen';
 import TrainingDashboardScreen from '@screens/training/TrainingDashboardScreen';
 import TrainingSessionScreen from '@screens/training/TrainingSessionScreen';
+import QuickTrainScreen from '@screens/training/QuickTrainScreen';
 import GameReviewDashboardScreen from '@screens/gameReview/GameReviewDashboardScreen';
 import GameReviewScreen from '@screens/gameReview/GameReviewScreen';
 import SettingsScreen from '@screens/SettingsScreen';
@@ -29,6 +30,7 @@ export type RootStackParamList = {
   Repertoire: undefined;
   /** `fromFen` preselects "drill from this position", handed over from the Analysis Board. */
   Training: { fromFen?: string } | undefined;
+  QuickTrain: undefined;
   Games: undefined;
   GameReviewDashboard: undefined;
   Settings: undefined;
@@ -96,6 +98,11 @@ function DrawerNavigator() {
         name="Training"
         component={TrainingTab}
         options={{ title: 'Training' }}
+      />
+      <Drawer.Screen
+        name="QuickTrain"
+        component={QuickTrainScreen}
+        options={{ title: 'Quick Train' }}
       />
       <Drawer.Screen
         name="PrepareAgainst"

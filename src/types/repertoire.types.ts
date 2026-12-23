@@ -58,9 +58,13 @@ export interface Repertoire {
   openingType: OpeningType;       // Auto-classified via ECO
   eco: string;
   chapters: Chapter[];
+  /** Inactive repertoires are skipped by game review and Quick Train. Absent means active. */
+  inactive?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const isRepertoireActive = (repertoire: Repertoire): boolean => !repertoire.inactive;
 
 // ============================================
 // USER GAMES

@@ -80,7 +80,7 @@ describe('StockfishBridge', () => {
     it('processes complete lines ending with newline', async () => {
       const listener = await startBridge();
       const handler = jest.fn();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       listener('info depth 5 score cp 20\n');
       expect(handler).toHaveBeenCalledWith('info depth 5 score cp 20');
     });
@@ -88,7 +88,7 @@ describe('StockfishBridge', () => {
     it('handles events without trailing newline (appends newline)', async () => {
       const listener = await startBridge();
       const handler = jest.fn();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       // No trailing newline — bridge should append one and flush
       listener('bestmove e2e4');
       expect(handler).toHaveBeenCalledWith('bestmove e2e4');
@@ -97,7 +97,7 @@ describe('StockfishBridge', () => {
     it('handles multiple lines in single event', async () => {
       const listener = await startBridge();
       const handler = jest.fn();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       listener('info depth 1 score cp 10\ninfo depth 2 score cp 15\n');
       expect(handler).toHaveBeenCalledTimes(2);
     });
@@ -105,7 +105,7 @@ describe('StockfishBridge', () => {
     it('skips empty lines', async () => {
       const listener = await startBridge();
       const handler = jest.fn();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       listener('\n\n\n');
       expect(handler).not.toHaveBeenCalled();
     });
@@ -113,7 +113,7 @@ describe('StockfishBridge', () => {
     it('trims whitespace from lines', async () => {
       const listener = await startBridge();
       const handler = jest.fn();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       listener('  bestmove e2e4  \n');
       expect(handler).toHaveBeenCalledWith('bestmove e2e4');
     });
@@ -124,7 +124,7 @@ describe('StockfishBridge', () => {
       const handler = jest.fn();
       stockfishBridge.start();
       const listener = getOutputListener();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       listener('info depth 5\n'); // before readyok
       expect(handler).not.toHaveBeenCalled();
     });
@@ -136,18 +136,52 @@ describe('StockfishBridge', () => {
       await p;
 
       const handler = jest.fn();
-      stockfishBridge.setOutputHandler(handler);
+      stockfishBridge.pushOutputHandler(handler);
       listener('info depth 1 score cp 20\n');
       expect(handler).toHaveBeenCalledWith('info depth 1 score cp 20');
     });
 
-    it('handles null outputHandler without throwing', async () => {
+    it('handles having no output handler without throwing', async () => {
       const p = stockfishBridge.start();
       const listener = getOutputListener();
       listener('readyok\n');
       await p;
-      stockfishBridge.setOutputHandler(null);
       expect(() => listener('bestmove e2e4\n')).not.toThrow();
+    });
+
+    it('releasing the newest handler hands output back to the previous one', async () => {
+      const p = stockfishBridge.start();
+      const listener = getOutputListener();
+      listener('readyok\n');
+      await p;
+
+      const board = jest.fn();
+      const review = jest.fn();
+      stockfishBridge.pushOutputHandler(board);
+      const release = stockfishBridge.pushOutputHandler(review);
+      listener('info depth 1\n');
+      release();
+      listener('info depth 2\n');
+
+      expect(review).toHaveBeenCalledTimes(1);
+      expect(board).toHaveBeenCalledTimes(1);
+      expect(board).toHaveBeenCalledWith('info depth 2');
+    });
+
+    it('releasing an older handler leaves the newest in charge', async () => {
+      const p = stockfishBridge.start();
+      const listener = getOutputListener();
+      listener('readyok\n');
+      await p;
+
+      const older = jest.fn();
+      const newer = jest.fn();
+      const releaseOlder = stockfishBridge.pushOutputHandler(older);
+      stockfishBridge.pushOutputHandler(newer);
+      releaseOlder();
+      listener('info depth 1\n');
+
+      expect(newer).toHaveBeenCalledTimes(1);
     });
   });
 

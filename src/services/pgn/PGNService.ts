@@ -70,12 +70,12 @@ function isHeaderLine(str: string, i: number): boolean {
 
 export class PGNService {
   /**
-   * Sanitize Chessable-specific PGN tokens before parsing.
+   * Sanitize annotation tokens some PGN exports embed (@@ markers, bracketed text).
    * - Strips @@...@@ markers
    * - Converts [text] in move sections to {text} comments
    * - Flattens nested {} so the parser sees one comment per block
    */
-  static sanitizeChessablePgn(pgn: string): string {
+  static sanitizePgn(pgn: string): string {
     // 1. Strip @@...@@ markers globally
     const result = pgn.replace(/@@[^@]*@@/g, '');
 
@@ -126,7 +126,7 @@ export class PGNService {
           inComment = false;
           continue; // Re-process in header mode
         }
-        // Chessable bracket text — convert to comment
+        // Bracketed text — convert to comment
         output += '{';
       } else if (!inComment && ch === ']') {
         output += '}';
@@ -162,8 +162,8 @@ export class PGNService {
     // Clean input: strip BOM and trim
     let cleanPgn = normalizeMovetext(pgnString.replace(/^\uFEFF/, '')).trim();
 
-    // Sanitize Chessable-specific tokens
-    cleanPgn = this.sanitizeChessablePgn(cleanPgn);
+    // Sanitize annotation tokens
+    cleanPgn = this.sanitizePgn(cleanPgn);
 
     // Check if input is just moves (no headers)
     const hasHeaders = /^\[/.test(cleanPgn);

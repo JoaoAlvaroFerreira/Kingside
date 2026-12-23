@@ -17,6 +17,7 @@ import {
   ScreenKey,
   ScreenSettings,
   AnalysisProgress,
+  isRepertoireActive,
 } from '@types';
 import { SettingsService } from '@services/settings/SettingsService';
 import { Tier } from '@services/tiers/tiers';
@@ -24,6 +25,7 @@ import { ScreenSettingsService } from '@services/settings/ScreenSettingsService'
 import { GameReviewService } from '@services/gameReview/GameReviewService';
 import { EngineAnalyzer } from '@services/engine/EngineAnalyzer';
 import { stockfishBridge } from '@services/engine/StockfishBridge';
+import { BoardTheme, DEFAULT_BOARD_THEME, sanitizeBoardTheme } from '@components/chess/boardTheme';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
 import { DEFAULT_REMINDER, ReminderSettings } from '@services/reminders/reminderSettings';
@@ -45,6 +47,8 @@ interface AppState {
   seenIntros: string[];
   markIntroSeen: (id: string) => Promise<void>;
   resetIntros: () => Promise<void>;
+  boardTheme: BoardTheme;
+  setBoardTheme: (theme: BoardTheme) => Promise<void>;
   lineSoundMuted: boolean;
   setLineSoundMuted: (muted: boolean) => Promise<void>;
   trainingReminder: ReminderSettings;
@@ -114,6 +118,7 @@ export const useStore = create<AppState>((set, get) => ({
   screenSettings: ScreenSettingsService.getDefaults(),
   gameReviewStatuses: [],
   seenIntros: [],
+  boardTheme: DEFAULT_BOARD_THEME,
   lineSoundMuted: false,
   trainingReminder: DEFAULT_REMINDER,
   tier: RELEASE_TIER,
@@ -136,7 +141,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -148,6 +153,7 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getSetting<Tier>('devTier'),
         DatabaseService.getSetting<boolean>('lineSoundMuted'),
         DatabaseService.getSetting<ReminderSettings>('trainingReminder'),
+        DatabaseService.getSetting<Partial<BoardTheme>>('boardTheme'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -167,7 +173,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -186,6 +192,11 @@ export const useStore = create<AppState>((set, get) => ({
   setDevTier: async (tier) => {
     set({ tier });
     await DatabaseService.saveSetting('devTier', tier);
+  },
+
+  setBoardTheme: async (boardTheme) => {
+    set({ boardTheme });
+    await DatabaseService.saveSetting('boardTheme', boardTheme);
   },
 
   setLineSoundMuted: async (lineSoundMuted) => {
@@ -426,8 +437,9 @@ export const useStore = create<AppState>((set, get) => ({
       const analyzer = new EngineAnalyzer((cmd) => stockfishBridge.sendCommand(cmd));
       analyzer.configure(state.reviewSettings.engine.threads);
 
-      // Wire up bridge output to analyzer
-      stockfishBridge.setOutputHandler((line: string) => analyzer.handleLine(line));
+      // Takes the engine's output for the review; released below so a board's own
+      // analysis gets it back afterwards
+      const releaseOutput = stockfishBridge.pushOutputHandler((line: string) => analyzer.handleLine(line));
 
       const analysisOptions = {
         depth: state.reviewSettings.engine.depth,
@@ -451,13 +463,13 @@ export const useStore = create<AppState>((set, get) => ({
               },
             });
           },
+          state.repertoires.filter(r => !isRepertoireActive(r)).map(r => r.id),
         );
 
         set({ currentReviewSession: session });
         console.log('Store: Game review session started, key moves:', session.keyMoveIndices.length);
       } finally {
-        // Clean up: remove our output handler
-        stockfishBridge.setOutputHandler(null);
+        releaseOutput();
       }
     } finally {
       set({ isAnalyzing: false, analysisProgress: null });

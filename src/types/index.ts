@@ -25,7 +25,7 @@ export type {
   RepertoireViewerState,
 } from './repertoire.types';
 
-export { computeFensFromMoves, normalizeFen } from './repertoire.types';
+export { computeFensFromMoves, normalizeFen, isRepertoireActive } from './repertoire.types';
 
 export type {
   // Training types

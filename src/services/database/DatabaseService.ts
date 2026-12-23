@@ -1494,14 +1494,21 @@ class DatabaseServiceClass {
    * Load the pre-built FEN index for a color as an in-memory PositionMap.
    * This is O(rows) instead of re-walking all chapter move trees.
    */
-  async getRepertoirePositionMap(color: 'white' | 'black'): Promise<PositionMap> {
+  async getRepertoirePositionMap(
+    color: 'white' | 'black',
+    excludedRepertoireIds: string[] = []
+  ): Promise<PositionMap> {
     if (this.isWeb) return WebDatabaseService.getRepertoirePositionMap(color);
     if (!this.db) throw new Error('Database not initialized');
 
+    const excluded = new Set(excludedRepertoireIds);
     try {
+      const notExcluded = excludedRepertoireIds.length
+        ? ` AND repertoire_id NOT IN (${excludedRepertoireIds.map(() => '?').join(',')})`
+        : '';
       const rows = await this.db.getAllAsync(
-        'SELECT move_count, normalized_fen, move FROM repertoire_moves WHERE color = ?',
-        [color]
+        `SELECT move_count, normalized_fen, move FROM repertoire_moves WHERE color = ?${notExcluded}`,
+        [color, ...excludedRepertoireIds]
       ) as Array<{ move_count: number; normalized_fen: string; move: string | null }>;
 
       const map: PositionMap = new Map();
@@ -1517,7 +1524,7 @@ class DatabaseServiceClass {
       console.warn('[DatabaseService] repertoire_moves unavailable, building position map in-memory');
       const repertoires = await this.getAllRepertoires();
       const combined: PositionMap = new Map();
-      for (const rep of repertoires.filter(r => r.color === color)) {
+      for (const rep of repertoires.filter(r => r.color === color && !excluded.has(r.id))) {
         for (const chapter of rep.chapters) {
           try { mergePositionMaps(combined, extractChapterPositions(chapter)); } catch { /* skip malformed */ }
         }

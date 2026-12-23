@@ -69,7 +69,7 @@ jest.mock('@services/database/MigrationService', () => ({
 jest.mock('@services/engine/StockfishBridge', () => ({
   stockfishBridge: {
     sendCommand: jest.fn(),
-    setOutputHandler: jest.fn(),
+    pushOutputHandler: jest.fn(() => jest.fn()),
   },
 }));
 

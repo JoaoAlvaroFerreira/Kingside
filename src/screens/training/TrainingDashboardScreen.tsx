@@ -13,11 +13,10 @@ import { useStore } from '@store';
 import { LineSelection, LineOrder, Guidance, RepertoireColor, Line } from '@types';
 import { TrainingService } from '@services/training/TrainingService';
 import { LineExtractor } from '@services/training/LineExtractor';
+import { WEAK_LINE_THRESHOLD } from '@services/training/quickTrain';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { Feature } from '@services/tiers/tiers';
 
-/** Mistake rate at or above which a line is reported as one you are struggling with. */
-const WEAK_LINE_THRESHOLD = 0.3;
 
 const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string; hint: string }> = [
   {

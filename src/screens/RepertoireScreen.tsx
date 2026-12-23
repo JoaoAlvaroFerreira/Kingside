@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, Platform, Switch } from 'react-native';
 import { useStore } from '@store';
-import { RepertoireColor, OpeningType, Repertoire } from '@types';
+import { RepertoireColor, OpeningType, Repertoire, isRepertoireActive } from '@types';
 import { getChapterStats, formatLastStudied } from '@utils/chapterUtils';
 
 interface RepertoireScreenProps {
@@ -68,6 +68,12 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
     setEditingRepertoire(null);
     setEditedName('');
   };
+
+  const handleToggleActive = (repertoire: Repertoire) =>
+    updateRepertoireMetadata({
+      ...repertoire,
+      inactive: isRepertoireActive(repertoire) ? true : undefined,
+    });
 
   const handleCancelEdit = () => {
     setEditingRepertoire(null);
@@ -276,7 +282,10 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
               </Text>
             ) : (
               filteredRepertoires.map((repertoire) => (
-                <View key={repertoire.id} style={styles.repertoireCard}>
+                <View
+                  key={repertoire.id}
+                  style={[styles.repertoireCard, !isRepertoireActive(repertoire) && styles.inactiveCard]}
+                >
                   <View style={styles.cardHeader}>
                     <TouchableOpacity
                       style={styles.cardHeaderMain}
@@ -306,6 +315,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
                       </View>
                       <Text style={styles.repertoireInfo}>
                         {repertoire.eco} • {repertoire.chapters.length} chapter{repertoire.chapters.length !== 1 ? 's' : ''}
+                        {!isRepertoireActive(repertoire) && ' • inactive'}
                       </Text>
                     </TouchableOpacity>
 
@@ -328,6 +338,13 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
                       </View>
                     ) : (
                       <View style={styles.cardActions}>
+                        <View style={styles.activeToggle}>
+                          <Text style={styles.activeToggleLabel}>Active</Text>
+                          <Switch
+                            value={isRepertoireActive(repertoire)}
+                            onValueChange={() => handleToggleActive(repertoire)}
+                          />
+                        </View>
                         <TouchableOpacity
                           style={styles.editButton}
                           onPress={() => handleStartEdit(repertoire)}
@@ -429,6 +446,18 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
 }
 
 const styles = StyleSheet.create({
+  inactiveCard: {
+    opacity: 0.55,
+  },
+  activeToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  activeToggleLabel: {
+    color: '#bbb',
+    fontSize: 12,
+  },
   showMoreButton: {
     paddingVertical: 10,
     alignItems: 'center',
@@ -590,6 +619,7 @@ const styles = StyleSheet.create({
   },
   cardActions: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     marginLeft: 12,
   },
