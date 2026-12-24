@@ -19,6 +19,7 @@ import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame } from '@types';
 import { RecentGamesPanel } from '@components/gameReview/RecentGamesPanel';
 import { ACCOUNTS_SETTING, PlayerAccounts, playerColor } from '@services/gameReview/recentGames';
+import { savedGameColor } from '@services/games/myGame';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { useFocusEffect } from '@react-navigation/native';
@@ -32,6 +33,7 @@ type FilterTab = 'all' | 'reviewed' | 'unreviewed';
 export default function GameReviewDashboardScreen({ navigation }: GameReviewDashboardScreenProps) {
   const userGamesCount = useStore(s => s.userGamesCount);
   const gameReviewStatuses = useStore(s => s.gameReviewStatuses);
+  const userName = useStore(s => s.userName);
   const startGameReview = useStore(s => s.startGameReview);
   const isAnalyzing = useStore(s => s.isAnalyzing);
   const analysisProgress = useStore(s => s.analysisProgress);
@@ -146,13 +148,13 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
       return;
     }
 
-    setColorPromptGameId(unreviewedGames[0].id);
+    await handleReviewGame(unreviewedGames[0].id);
   };
 
   const handleReviewGame = async (gameId: string) => {
     const game = games.find(g => g.id === gameId);
     const accounts = await DatabaseService.getSetting<PlayerAccounts>(ACCOUNTS_SETTING);
-    const color = game && accounts && playerColor(game, accounts);
+    const color = game && (playerColor(game, accounts ?? {}) ?? savedGameColor(game, userName));
     if (color) await handleColorSelected(gameId, color);
     else setColorPromptGameId(gameId);
   };

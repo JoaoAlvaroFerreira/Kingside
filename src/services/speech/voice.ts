@@ -1,22 +1,27 @@
 import { NativeModules, PermissionsAndroid } from 'react-native';
+import { distinctVoices, PhoneVoice } from './distinctVoices';
 import { VoiceSettings } from './voiceSettings';
-
-export interface PhoneVoice {
-  name: string;
-  /** Country code of the accent, such as US or GB. */
-  country: string;
-  quality: number;
-}
 
 const Voice = NativeModules.KingsideVoice;
 
 export const voiceAvailable = Boolean(Voice);
 
-/** English voices installed on the phone, best first within each accent. */
-export async function listVoices(): Promise<PhoneVoice[]> {
-  const voices: PhoneVoice[] = await Voice.voices();
-  return voices.sort((a, b) =>
-    a.country.localeCompare(b.country) || b.quality - a.quality || a.name.localeCompare(b.name));
+let sounds: Record<string, string | null> = {};
+
+/**
+ * English voices on the phone, best first within each accent, each sound once. `chosen` is
+ * the one kept when it sounds like another.
+ */
+export async function listVoices(chosen?: string): Promise<PhoneVoice[]> {
+  let voices: PhoneVoice[] = await Voice.voices();
+  // A speech service that has only just started lists nothing for a moment
+  for (let tries = 0; voices.length === 0 && tries < 5; tries++) {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    voices = await Voice.voices();
+  }
+  const untried = voices.map(v => v.name).filter(name => !sounds[name]);
+  if (untried.length > 0) sounds = { ...sounds, ...await Voice.soundOf(untried) };
+  return distinctVoices(voices, sounds, chosen);
 }
 
 /** Resolves when it has been said, or cut off by the next thing to say. */

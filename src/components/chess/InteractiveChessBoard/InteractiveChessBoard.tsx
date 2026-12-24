@@ -19,17 +19,14 @@ import {
   PanResponder,
   Animated,
   GestureResponderEvent,
-  Pressable,
   PanResponderGestureState,
 } from 'react-native';
 import { SvgXml, Svg, Path } from 'react-native-svg';
 import { Chess } from 'chess.js';
 import { PIECE_SET_SVGS, PieceSetId } from '../boardTheme';
 import { useStore } from '@store';
+import { PromotionPicker, PromotionPiece } from './PromotionPicker';
 
-export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
-const PROMOTION_PIECES: PromotionPiece[] = ['q', 'r', 'b', 'n'];
-const PIECE_NAMES = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
 
 interface InteractiveChessBoardProps {
   fen: string;
@@ -733,26 +730,15 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
 
           {/* Promotion picker; tapping off the pieces takes the move back */}
           {promotion && (
-            <Pressable
-              style={[styles.promotionOverlay, { width: boardSize, height: boardSize }]}
-              onPress={() => setPromotion(null)}
-            >
-              <View style={styles.promotionRow}>
-                {PROMOTION_PIECES.map(piece => (
-                  <Pressable
-                    key={piece}
-                    accessibilityLabel={`Promote to ${PIECE_NAMES[piece]}`}
-                    style={styles.promotionChoice}
-                    onPress={() => {
-                      setPromotion(null);
-                      boardDataRef.current.onMove?.(promotion.from, promotion.to, piece);
-                    }}
-                  >
-                    <MemoizedPiece pieceKey={getPieceKey(currentTurn, piece)} size={squareSize} pieceSet={pieceSet} />
-                  </Pressable>
-                ))}
-              </View>
-            </Pressable>
+            <PromotionPicker
+              color={currentTurn}
+              boardSize={boardSize}
+              onCancel={() => setPromotion(null)}
+              onPick={piece => {
+                setPromotion(null);
+                boardDataRef.current.onMove?.(promotion.from, promotion.to, piece);
+              }}
+            />
           )}
         </View>
       </View>
@@ -761,18 +747,6 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
 };
 
 const styles = StyleSheet.create({
-  promotionOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-    elevation: 20,
-  },
-  promotionRow: { flexDirection: 'row', gap: 8 },
-  promotionChoice: { backgroundColor: '#e0e0e0', borderRadius: 6, padding: 4 },
   boardContainer: {
   },
   boardWrapper: {

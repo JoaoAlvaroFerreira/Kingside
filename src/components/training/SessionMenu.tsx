@@ -2,6 +2,8 @@ import React from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { useStore } from '@store';
 import { Guidance } from '@types';
+import { SpeechSpeed } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
+import { voiceAvailable } from '@services/speech/voice';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 
 interface SessionMenuProps {
@@ -16,6 +18,7 @@ interface SessionMenuProps {
   onDeleteLine: () => void;
   playDisabled: boolean;
   onPlayFromPosition: () => void;
+  isBlindfold: boolean;
 }
 
 const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> = [
@@ -27,8 +30,10 @@ const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> 
 export function SessionMenu({
   visible, onClose, guidance, onChangeGuidance,
   inAlternatives, alternativesDisabled, onAlternatives, onResume, onDeleteLine,
-  playDisabled, onPlayFromPosition,
+  playDisabled, onPlayFromPosition, isBlindfold,
 }: SessionMenuProps) {
+  const voice = useStore(s => s.voice);
+  const saveVoice = useStore(s => s.saveVoice);
   const soundMuted = useStore(s => s.lineSoundMuted);
   const setSoundMuted = useStore(s => s.setLineSoundMuted);
 
@@ -58,6 +63,13 @@ export function SessionMenu({
             ))}
           </View>
           <Text style={styles.hint}>{GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}</Text>
+
+          {isBlindfold && voiceAvailable && (
+            <View style={styles.switchRow}>
+              <Text style={styles.actionText}>Speech speed</Text>
+              <SpeechSpeed rate={voice.rate} onChange={rate => saveVoice({ ...voice, rate })} />
+            </View>
+          )}
 
           <View style={styles.switchRow}>
             <Text style={styles.actionText}>Line complete sound</Text>

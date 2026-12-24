@@ -3,7 +3,7 @@ export const SCREEN_INTROS = {
   Analysis: {
     title: 'Analysis Board',
     points: [
-      'Play moves to explore a position. Variations are kept in the move list; long-press a move to promote or delete it.',
+      'Play moves to explore a position. Variations are kept in the move list; long-press a move to promote or delete it, or to add its line to My Games.',
       'The tabs show your games, master games and which chapters of your active repertoires reach this position.',
       'Arrows on the board show what gets played from here, according to the open tab.',
       'The ⚙️ button turns on the engine, which starts off, and chooses what the screen shows.',
@@ -23,6 +23,7 @@ export const SCREEN_INTROS = {
       'Pick a colour and a repertoire. Choose chapters, or leave them all unticked to drill everything.',
       'Choose which lines to drill, in what order, and how much help you want.',
       'Play your moves on the board. Lines you struggle with come back sooner.',
+      'With Blindfold the pieces are hidden and moves are read to you; tap two squares or say yours. Listen only reads the lines aloud.',
       'During a session, Alternatives drills your answers to your opponent’s other replies.',
     ],
   },
@@ -38,7 +39,9 @@ export const SCREEN_INTROS = {
     title: 'Play Computer',
     points: [
       'Play against Maia, a computer trained to move like a person of a chosen rating, mistakes included.',
-      'Pick its rating in Settings. It can also follow your master games through the opening.',
+      'Pick its rating in Settings › Engine. It can also follow your master games through the opening.',
+      'Turn on Blindfold to play with the pieces hidden. Hold a button to see them for a moment, or have the whole game repeated to you.',
+      'A finished game can be added to My Games.',
       'To try another move, step back and play it.',
       'To start from any position, open the gear menu or long-press a move on the Analysis Board or in a repertoire chapter, or use ••• while training.',
     ],
@@ -47,7 +50,7 @@ export const SCREEN_INTROS = {
     title: 'Game List',
     points: [
       'Your own games and master games, kept in separate tabs.',
-      'Import them from a PGN file, pasted text or Lichess.',
+      'Import them from a PGN file, pasted text or Lichess, or add your own from the Analysis Board and Play Computer.',
       'Tap a game to replay it on the analysis board.',
     ],
   },

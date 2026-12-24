@@ -6,6 +6,8 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -21,6 +23,8 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.uimanager.ViewManager
+import java.io.File
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -35,6 +39,8 @@ class VoiceModule(private val context: ReactApplicationContext) :
   private var ready: Boolean? = null
   private val waiting = mutableListOf<(TextToSpeech?) -> Unit>()
   private val speaking = ConcurrentHashMap<String, Promise>()
+  private val probes = mutableMapOf<String, (Boolean) -> Unit>()
+  private val handler = Handler(Looper.getMainLooper())
   private var utterances = 0
 
   private var recognizer: SpeechRecognizer? = null
@@ -75,10 +81,12 @@ class VoiceModule(private val context: ReactApplicationContext) :
           .build())
       setOnUtteranceProgressListener(object : UtteranceProgressListener() {
         override fun onStart(id: String) {}
-        override fun onDone(id: String) = finish(id)
-        override fun onStop(id: String, interrupted: Boolean) = finish(id)
+        override fun onDone(id: String) = if (id.startsWith(PROBE)) probed(id, true) else finish(id)
+        override fun onStop(id: String, interrupted: Boolean) =
+            if (id.startsWith(PROBE)) probed(id, false) else finish(id)
         @Deprecated("Deprecated in Java")
-        override fun onError(id: String) = finish(id)
+        override fun onError(id: String) =
+            if (id.startsWith(PROBE)) probed(id, false) else finish(id)
       })
     }
     waiting.forEach { it(if (ok) tts else null) }
@@ -109,9 +117,56 @@ class VoiceModule(private val context: ReactApplicationContext) :
     promise.resolve(list)
   }
 
-  @Suppress("DEPRECATION")
+  /**
+   * What each voice really sounds like, as a hash of one phrase it renders to a file. A phone
+   * lists voices it has no data for and quietly speaks with another one instead; those
+   * hash the same. Null for a voice that could not be tried.
+   */
   @ReactMethod
-  fun speak(text: String, voice: String?, rate: Double, promise: Promise) = withTts { tts ->
+  fun soundOf(names: ReadableArray, promise: Promise) = withTts { tts ->
+    val voices = try { tts?.voices.orEmpty().associateBy { it.name } } catch (e: Exception) { emptyMap() }
+    val sounds = Arguments.createMap()
+    val left = names.toArrayList().map { it.toString() }.toMutableList()
+
+    fun next() {
+      val name = left.removeFirstOrNull()
+      if (name == null) { promise.resolve(sounds); return }
+      val voice = voices[name]
+      val file = File(context.cacheDir, "voice-probe.wav")
+      val id = "$PROBE${utterances++}"
+      // Answered by the listener or by the timeout, whichever comes first
+      val answer = { ok: Boolean ->
+        if (probes.remove(id) != null) {
+          sounds.putString(name, if (ok && file.length() > 0) hash(file) else null)
+          file.delete()
+          next()
+        }
+      }
+      probes[id] = answer
+      if (tts == null || voice == null) { answer(false); return }
+      tts.voice = voice
+      tts.setSpeechRate(1f)
+      if (tts.synthesizeToFile(PROBE_TEXT, null, file, id) != TextToSpeech.SUCCESS) answer(false)
+      else handler.postDelayed({ answer(false) }, PROBE_TIMEOUT_MS)
+    }
+    next()
+  }
+
+  private fun probed(id: String, ok: Boolean) {
+    handler.post { probes[id]?.invoke(ok) }
+  }
+
+  private fun hash(file: File) = MessageDigest.getInstance("MD5").digest(file.readBytes())
+      .joinToString("") { "%02x".format(it) }
+
+  @ReactMethod
+  fun speak(text: String, voice: String?, rate: Double, promise: Promise) =
+      say(text, voice, rate, promise, retry = true)
+
+  @Suppress("DEPRECATION")
+  private fun say(
+      text: String, voice: String?, rate: Double, promise: Promise, retry: Boolean
+  ) { withTts { tts ->
     if (tts == null) {
       promise.reject("no_speech", "This phone has no text to speech")
       return@withTts
@@ -124,7 +179,27 @@ class VoiceModule(private val context: ReactApplicationContext) :
     // Lowers the user's music while speaking
     audio.requestAudioFocus(null, AudioManager.STREAM_MUSIC,
         AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-    if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) finish(id)
+    if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS) {
+      watch(id)
+    } else if (retry) {
+      // Android stops or loses the speech service on its own; a new connection starts it again
+      speaking.remove(id)
+      tts.shutdown()
+      this.tts = null
+      ready = null
+      say(text, voice, rate, promise, retry = false)
+    } else {
+      finish(id)
+    }
+  } }
+
+  /** A service that dies while speaking never reports the end, so nobody would stop waiting. */
+  private fun watch(id: String) {
+    handler.postDelayed({
+      if (speaking.containsKey(id)) {
+        if (tts?.isSpeaking == true) watch(id) else finish(id)
+      }
+    }, WATCH_MS)
   }
 
   @ReactMethod
@@ -216,6 +291,13 @@ class VoiceModule(private val context: ReactApplicationContext) :
     recognizer?.destroy()
     recognizer = null
     promise?.let(answer)
+  }
+
+  private companion object {
+    const val WATCH_MS = 2000L
+    const val PROBE = "probe-"
+    const val PROBE_TEXT = "Knight takes D5"
+    const val PROBE_TIMEOUT_MS = 3000L
   }
 
   private fun heard(texts: List<String>, onDevice: Boolean) = Arguments.createMap().apply {

@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { ScreenKey, ScreenSettings } from '@types';
 import { useStore } from '@store';
+import { SpeechSpeed } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
+import { voiceAvailable } from '@services/speech/voice';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -22,6 +24,8 @@ interface SettingsModalProps {
   currentSettings: ScreenSettings;
   /** Play against the computer from the position on the board. */
   onPlayFromPosition?: () => void;
+  /** While the pieces are hidden: how fast moves are read. */
+  showSpeechSpeed?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -30,6 +34,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   screenKey,
   currentSettings,
   onPlayFromPosition,
+  showSpeechSpeed,
 }) => {
   const updateScreenSettings = useStore(s => s.updateScreenSettings);
 
@@ -39,6 +44,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [moveHistoryVisible, setMoveHistoryVisible] = useState(currentSettings.moveHistoryVisible);
   const [boardSize, setBoardSize] = useState(currentSettings.boardSize || 'small');
   const [visibleTabs, setVisibleTabs] = useState(currentSettings.visibleTabs);
+
+  const voice = useStore(s => s.voice);
+  const saveVoice = useStore(s => s.saveVoice);
+  /** Null until changed here, so a speed set elsewhere is not overwritten. */
+  const [rate, setRate] = useState<number | null>(null);
 
   const showTabSettings = screenKey === 'analysis' || screenKey === 'repertoire';
 
@@ -51,6 +61,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       boardSize,
       visibleTabs,
     });
+    if (rate !== null) await saveVoice({ ...voice, rate });
+    setRate(null);
     onClose();
   };
 
@@ -68,6 +80,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setMoveHistoryVisible(currentSettings.moveHistoryVisible);
     setBoardSize(currentSettings.boardSize || 'small');
     setVisibleTabs(currentSettings.visibleTabs);
+    setRate(null);
     onClose();
   };
 
@@ -88,6 +101,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </View>
 
           <ScrollView style={styles.content}>
+            {showSpeechSpeed && voiceAvailable && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Speech Speed</Text>
+                <SpeechSpeed rate={rate ?? voice.rate} onChange={setRate} />
+              </View>
+            )}
+
             {/* Orientation */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Orientation</Text>

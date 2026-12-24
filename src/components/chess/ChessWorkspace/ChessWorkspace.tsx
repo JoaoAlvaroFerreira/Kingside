@@ -9,7 +9,8 @@
 import React, { useState, useMemo } from 'react';
 import { View, StyleSheet, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { InteractiveChessBoard } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
-import type { PromotionPiece } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
+import type { PromotionPiece } from '@components/chess/InteractiveChessBoard/PromotionPicker';
+import { BlindfoldBoard } from '@components/chess/BlindfoldBoard/BlindfoldBoard';
 import { EvalBar, KeyMoveMarker } from '@components/chess/EvalBar/EvalBar';
 import { EngineLines } from '@components/chess/EngineLines/EngineLines';
 import { MoveTree } from '@utils/MoveTree';
@@ -51,6 +52,9 @@ interface ChessWorkspaceProps {
 
   // Orientation override (e.g., from repertoire.color)
   orientationOverride?: 'white' | 'black';
+
+  /** Hides the pieces, and with them everything that would give them away. */
+  blindfold?: { peeking: boolean };
 
   // Hint arrow (UCI format e.g. "e2e4") — shown independently of engine state
   hintArrow?: string;
@@ -101,6 +105,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   screenKey,
   showSettingsGear = true,
   orientationOverride,
+  blindfold,
   hintArrow,
   hintArrowColor,
   currentMoveIndexOverride,
@@ -118,7 +123,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   const [engineLinesHeight, setEngineLinesHeight] = useState(0);
 
   const orientation = orientationOverride || settings.orientation;
-  const engineEnabled = Boolean(settings.engineEnabled);
+  const engineEnabled = Boolean(settings.engineEnabled) && !blindfold;
   const coordinatesVisible = settings.coordinatesVisible;
 
   // Run the engine internally when no external eval is provided.
@@ -224,19 +229,28 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
                 visible={evalBarVisible}
               />
             )}
-            <InteractiveChessBoard
+            {blindfold && !blindfold.peeking ? (
+              <BlindfoldBoard
+                fen={fen}
+                onMove={onMove}
+                orientation={orientation}
+                showCoordinates={coordinatesVisible}
+                disabled={disabled}
+                boardSize={actualBoardSize}
+              />
+            ) : <InteractiveChessBoard
               fen={fen}
               onMove={onMove}
               orientation={orientation}
               showCoordinates={coordinatesVisible}
-              disabled={disabled}
+              disabled={disabled || Boolean(blindfold)}
               boardSizePixels={actualBoardSize}
               bestMove={hintArrow || (evalBarVisible ? activeEval?.bestMove : undefined)}
               arrowColor={hintArrow ? (hintArrowColor || 'rgba(198, 40, 40, 0.75)') : undefined}
               pgnarrows={pgnarrows}
               candidateArrows={candidateArrows}
               nagBadge={nagBadge}
-            />
+            />}
           </View>
         </View>
 

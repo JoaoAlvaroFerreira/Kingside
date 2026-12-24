@@ -70,9 +70,9 @@ describe('chooseComputerMove', () => {
 
 describe('gameResult', () => {
   it('names mate, repetition and an unfinished game', () => {
-    expect(gameResult(START, ['f3', 'e5', 'g4', 'Qh4#'])).toBe('Checkmate. Black wins');
+    expect(gameResult(START, ['f3', 'e5', 'g4', 'Qh4#'])).toEqual({ text: 'Checkmate. Black wins', score: '0-1' });
     const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
-    expect(gameResult(START, [...shuffle, ...shuffle])).toBe('Draw by repetition');
+    expect(gameResult(START, [...shuffle, ...shuffle])).toEqual({ text: 'Draw by repetition', score: '1/2-1/2' });
     expect(gameResult(START, shuffle)).toBeNull();
   });
 });

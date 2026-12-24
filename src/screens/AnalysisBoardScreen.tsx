@@ -2,6 +2,8 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Chess } from 'chess.js';
 import { useFocusEffect } from '@react-navigation/native';
 import { ChessAnalysisLayout } from '@components/chess/ChessAnalysisLayout/ChessAnalysisLayout';
+import { AddGameModal } from '@components/games/AddGameModal';
+import { useStore } from '@store';
 import { MoveTree } from '@utils/MoveTree';
 import { UserGame, MasterGame, HeroColor, computeFensFromMoves, normalizeFen } from '@types';
 import { PGNService } from '@services/pgn/PGNService';
@@ -40,6 +42,9 @@ export default function AnalysisBoardScreen({ route, navigation }: AnalysisBoard
     { id: string; name: string; color?: HeroColor } | null
   >(null);
   const [showMoves, setShowMoves] = useState(0);
+  /** The moves being added to My Games, while that form is open. */
+  const [adding, setAdding] = useState<string[] | null>(null);
+  const ownOrientation = useStore(s => s.screenSettings.analysis.orientation);
   const opponentBookId = opponent?.id;
   const opponentName = opponent?.name;
   const opponentColor = opponent?.color;
@@ -209,7 +214,7 @@ export default function AnalysisBoardScreen({ route, navigation }: AnalysisBoard
     navigation?.navigate('Training', { fromFen: currentFen });
   }, [navigation, currentFen]);
 
-  return (
+  return (<>
     <ChessAnalysisLayout
       moveTree={moveTree}
       currentFen={currentFen}
@@ -240,6 +245,15 @@ export default function AnalysisBoardScreen({ route, navigation }: AnalysisBoard
       onSelectGame={handleSelectGame}
       onSelectRepertoireMatch={handleSelectRepertoireMatch}
       onDrillFromPosition={handleDrillFromPosition}
+      onAddToMyGames={nodeId => setAdding(moveTree.getLineThrough(nodeId))}
     />
-  );
+    {adding && (
+      <AddGameModal
+        moves={adding}
+        startFen={moveTree.getStartFen()}
+        playedAs={orientation ?? ownOrientation}
+        onClose={() => setAdding(null)}
+      />
+    )}
+  </>);
 }

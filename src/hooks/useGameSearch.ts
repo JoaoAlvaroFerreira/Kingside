@@ -21,6 +21,8 @@ export function useGameSearch(fen: string, opponentBookId?: string, opponentColo
   const [opponentTotal, setOpponentTotal] = useState(0);
   const [masterTotal, setMasterTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  // Adding a game changes the answer too, for the very position it was added from
+  const userGamesCount = useStore(s => s.userGamesCount);
   const playerMovesOnly = useStore(s => s.reviewSettings.books.playerMovesOnly);
   // Keyed on every input to the search, not just the FEN: the position is only one of the
   // things that decides the answer, and memoizing on it alone left the board showing the
@@ -40,7 +42,7 @@ export function useGameSearch(fen: string, opponentBookId?: string, opponentColo
   useEffect(() => {
     if (!fen) return;
     const normalized = normalizeFen(fen);
-    const searchKey = `${normalized}|${playerMovesOnly}|${bookRevision}|${opponentBookId ?? ''}|${opponentColor ?? ''}`;
+    const searchKey = `${normalized}|${playerMovesOnly}|${bookRevision}|${userGamesCount}|${opponentBookId ?? ''}|${opponentColor ?? ''}`;
     if (searchKey === lastSearchedRef.current) return;
 
     let cancelled = false;
@@ -89,7 +91,7 @@ export function useGameSearch(fen: string, opponentBookId?: string, opponentColo
       }
     })();
     return () => { cancelled = true; };
-  }, [fen, bookRevision, playerMovesOnly, opponentBookId, opponentColor, resetCount]);
+  }, [fen, bookRevision, userGamesCount, playerMovesOnly, opponentBookId, opponentColor, resetCount]);
 
   const reset = useCallback(() => {
     lastSearchedRef.current = null;

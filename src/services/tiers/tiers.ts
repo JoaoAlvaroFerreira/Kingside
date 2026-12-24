@@ -31,6 +31,10 @@ export const PRO_FEATURES = {
     title: 'Width-first drilling',
     description: 'Take every line a few moves deep before going deeper.',
   },
+  blindfold: {
+    title: 'Blindfold training',
+    description: 'Drill lines without seeing the pieces, or have them read aloud.',
+  },
   alternatives: {
     title: 'Alternatives',
     description: 'Mid-drill, practise your answers to the opponent’s other replies.',

@@ -12,6 +12,7 @@ import {
   Modal,
   Pressable,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { FlatMove } from '../../../utils/MoveTree';
 import { MoveNavBar } from './MoveNavBar';
@@ -33,6 +34,8 @@ interface MoveHistoryProps {
   onSettingsPress?: () => void;
   /** Play against the computer from the position after this move. */
   onPlayFrom?: (nodeId: string) => void;
+  /** Save the line this move belongs to as one of the user's games. */
+  onAddToMyGames?: (nodeId: string) => void;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -124,6 +127,7 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   onDeleteMove,
   onSettingsPress,
   onPlayFrom,
+  onAddToMyGames,
   canGoBack,
   canGoForward,
 }) => {
@@ -169,7 +173,8 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   onNavigateRef.current = onNavigate;
   const handlePress = useCallback((nodeId: string) => onNavigateRef.current(nodeId), []);
 
-  const hasMenu = Boolean(onPromoteToMainLine || onMarkCritical || onAddComment || onDeleteMove || onPlayFrom);
+  const window = useWindowDimensions();
+  const hasMenu = Boolean(onPromoteToMainLine || onMarkCritical || onAddComment || onDeleteMove || onPlayFrom || onAddToMyGames);
   const handleContextMenu = useCallback((move: FlatMove, event: any) => {
     event.preventDefault?.();
     if (!hasMenu) return;
@@ -191,6 +196,13 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   const handlePlayFrom = () => {
     if (contextMenu && onPlayFrom) {
       onPlayFrom(contextMenu.nodeId);
+    }
+    setContextMenu(null);
+  };
+
+  const handleAddToMyGames = () => {
+    if (contextMenu && onAddToMyGames) {
+      onAddToMyGames(contextMenu.nodeId);
     }
     setContextMenu(null);
   };
@@ -274,12 +286,21 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
           <View
             style={[
               styles.contextMenu,
-              contextMenu && { top: contextMenu.y, left: contextMenu.x },
+              contextMenu && {
+                // Away from the nearest edges, so every item stays on screen
+                ...(contextMenu.y > window.height / 2 ? { bottom: window.height - contextMenu.y } : { top: contextMenu.y }),
+                ...(contextMenu.x > window.width / 2 ? { right: window.width - contextMenu.x } : { left: contextMenu.x }),
+              },
             ]}
           >
             {onPlayFrom && (
               <TouchableOpacity style={styles.contextMenuItem} onPress={handlePlayFrom}>
                 <Text style={styles.contextMenuText}>Play from position</Text>
+              </TouchableOpacity>
+            )}
+            {onAddToMyGames && (
+              <TouchableOpacity style={styles.contextMenuItem} onPress={handleAddToMyGames}>
+                <Text style={styles.contextMenuText}>Add to My Games</Text>
               </TouchableOpacity>
             )}
             {onPromoteToMainLine && (

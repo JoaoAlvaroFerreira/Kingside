@@ -69,7 +69,7 @@ export interface LineStats {
 // ============================================
 
 /**
- * A training session is three independent choices, not one "mode".
+ * A training session is four independent choices, not one "mode".
  *
  * They were previously flattened into a `mode` enum plus a row of booleans, which meant
  * every new drilling idea multiplied against every existing flag. Keeping them separate
@@ -96,6 +96,12 @@ export type LineOrder = 'depth-first' | 'width-first' | 'random';
 export type Guidance = 'none' | 'learn' | 'semi-learn';
 
 /**
+ * How the line reaches the user: on the board, on a board with the pieces hidden, or only
+ * read aloud with nothing to answer. The last two leave the line's schedule alone.
+ */
+export type Presentation = 'board' | 'blindfold' | 'listen';
+
+/**
  * Configuration for starting a training session
  */
 export interface TrainingConfig {
@@ -104,8 +110,9 @@ export interface TrainingConfig {
   selection: LineSelection;
   order: LineOrder;
   guidance: Guidance;
+  presentation?: Presentation;    // Absent means 'board'
 
-  // Pool filters — independent of the three axes above
+  // Pool filters — independent of the axes above
   maxDepth?: number;              // Optional: limit drilling depth
   opponentBranchingOnly?: boolean;  // Skip user-move variations (only branch on opponent moves)
 }
@@ -120,6 +127,7 @@ export interface TrainingSession {
   color: RepertoireColor;         // Which side user plays
   order: LineOrder;
   guidance: Guidance;
+  presentation?: Presentation;    // Absent means 'board'
   maxDepth: number | null;        // null = no limit
 
   // Lines to drill (active batch, max ACTIVE_BATCH_SIZE at a time)

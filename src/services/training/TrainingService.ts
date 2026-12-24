@@ -109,6 +109,7 @@ export const TrainingService = {
       color: repertoire.color,
       order: config.order,
       guidance: config.guidance,
+      presentation: config.presentation,
       maxDepth: config.maxDepth ?? null,
       lines: activeLines,
       holdbackLines,

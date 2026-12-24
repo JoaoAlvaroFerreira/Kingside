@@ -526,7 +526,7 @@ repertoires or the setting change; native re-arms it daily and after a reboot.
 The six drawer feature screens explain themselves on first open: text in
 `components/intro/screenIntros.ts`, wrapped on in `AppNavigator` with `withScreenIntro`, dismissed
 ids kept in the `seenIntros` setting. **A change to what a screen does should be checked against
-its text.** Settings > Help shows them again.
+its text.** Settings > About shows them again.
 
 ## Active repertoires and Quick Train
 
@@ -571,17 +571,56 @@ apply to it too (own process, never `System.loadLibrary`, never behind Pro).
 - With *Follow master games* the reply comes from `gameCandidates('master')` while that has moves.
 - Rating and that toggle are the `computerOpponent` setting. Ratings are Lichess ratings.
 
+## Adding a game by hand
+
+`services/games/myGame.ts` turns moves into a `UserGame` under the `userName` setting
+(Settings > Data, default "User"), never an online username, which would pass it off as a game played
+there. Maia is saved as "Maia (1900)". An imported PGN keeps its names; one with none gets the user
+as White and "Opponent" as Black (`nameImported`). Game Review reads the side from these names
+(`savedGameColor`), but asks for Analysis Board games and imports that had no names.
+Long-pressing a move on the Analysis Board takes the whole line through it (`getLineThrough`) and
+asks for side, opponent and result (`AddGameModal`). A finished game against Maia needs no
+questions: its button replaces Switch sides once there is a result.
+
+## Settings tabs
+
+`SettingsScreen` is split into Board, Engine, Training, Voice, Data and About. Most settings apply
+as they are changed; the Save button only appears on tabs marked `saves` in `TABS`, and saves the
+fields of all of them.
+
 ## Voice (Android)
 
 `Voice.kt` wraps the phone's own text to speech and speech recognition; `services/speech` holds the
-rest. Built for blindfold training and play, and tried out in Settings > Voice.
+rest. Used by blindfold training and play, and tried out in Settings > Voice.
 
 - `spokenMove` writes a SAN move as it is said. `matchSpokenMove` goes the other way, and only ever
   answers with legal moves: exact first, then with parts left out, then with a rhyming letter
   (b, c, d, e, g), which it marks as a guess. Several moves back means ask the user which.
 - Recognition runs on the device where Android offers it. The offline model is a separate download,
   so without it the ordinary recognizer answers, which may send audio out: `onDevice` says which.
-- Voices needing a network connection are left out.
+- Voices needing a network connection are left out, and so are duplicates: a phone lists voices it
+  has no data for and speaks with another instead. `soundOf` renders one phrase per voice to a file
+  and `distinctVoices` keeps each sound once per accent.
+
+## Blindfold
+
+`BlindfoldBoard` replaces the board while the pieces are hidden (`ChessWorkspace`'s `blindfold`
+prop, which also turns the engine off). **It must react the same to every square**: a dot, a
+highlight or a refused tap that depends on the position tells where the pieces are. Holding a button
+swaps the normal board in, read-only.
+
+- `useBlindfold` holds speech, the microphone and peeking for both screens. An impossible move is
+  only reported, never counted as a mistake, so it must not reach `processUserMove`. A move the
+  microphone guessed is offered as a button, not played.
+- **Training** (`presentation: 'blindfold'`, Pro) writes no line stats and no `seen_moves`.
+  `announceDrillPosition` says only what is new since the last position the user followed, or the
+  whole way there when the drill jumps to another line. Guidance is said and written, not drawn.
+- **Listen** (`presentation: 'listen'`, Pro) is `ListenScreen`, which takes the same
+  `TrainingConfig` and only reads the lines. `readLines` is the loop, `spokenComment` turns moves and
+  evaluation signs inside comments into words.
+- **Play** has a Blindfold switch. It is free, like everything on Maia.
+- Voice, move list, comments and pause are the `blindfold` setting. Speed belongs to `voice`, and is
+  offered wherever the pieces are hidden: Play's gear, training's ••• menu and the Listen screen.
 
 ## Engine output handlers
 
@@ -616,7 +655,7 @@ Windows.
 Limits and locks are data in `services/tiers/tiers.ts`; screens ask `useEntitlement`. **A limit
 stops adding, never reading** — gate where something is created or a feature is started, not
 where the user's own data is shown. A release build is Pro until Play Billing exists
-(`RELEASE_TIER` in the store); debug builds start Free, switched under Settings > Developer.
+(`RELEASE_TIER` in the store); debug builds start Free, switched under Settings > About.
 
 Draw anything Pro with `ProTouchable` and `ProLabel` (`components/tiers/ProLock.tsx`): greyed with a
 lock on Free, opening the paywall, and unmarked on Pro. A limit passes `locked` for when it is reached.
@@ -720,22 +759,23 @@ the early positions where the ranking matters most. This is a different cap from
 Repertoire candidates are **not filtered by color** by default, matching Find Position: what
 matters is which chapters contain the position, not which side's repertoire they came from.
 
-## Training Configuration: three axes, not one "mode"
+## Training Configuration: four axes, not one "mode"
 
-A drill is three independent choices, and `TrainingConfig` keeps them apart:
+A drill is four independent choices, and `TrainingConfig` keeps them apart:
 
 - **`selection`** — which lines go in the pool (`all`, `due`, `recommended`, `from-position`)
 - **`order`** — how the pool is walked (`depth-first`, `width-first`, `random`)
 - **`guidance`** — whether the board shows the answer (`none`, `learn`, `semi-learn`)
+- **`presentation`** — how the line reaches you (`board`, `blindfold`, `listen`; absent is `board`)
 
-`maxDepth` and `opponentBranchingOnly` are pool filters and sit outside the three.
+`maxDepth` and `opponentBranchingOnly` are pool filters and sit outside the four.
 
 These were previously a `mode` enum plus a row of booleans (`includeOnlyDueLines`,
 `learnMode`), which put a traversal order, a pool filter and a display setting side by side
 as peers — so every new drilling idea added a boolean that multiplied against all the
-others. **Add a new drilling idea by extending one of the three, never by adding a flag.**
+others. **Add a new drilling idea by extending one of the four, never by adding a flag.**
 
-`TrainingSession` mirrors `order` and `guidance`; it does not keep `selection`, which has
+`TrainingSession` mirrors `order`, `guidance` and `presentation`; it does not keep `selection`, which has
 already done its work by the time the pool exists. Route params for the `TrainingSession`
 screen are the `TrainingConfig` itself — the session is rebuilt from them on mount, so the
 params and the config must stay the same shape.

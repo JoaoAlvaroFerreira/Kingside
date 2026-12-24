@@ -89,6 +89,8 @@ interface ChessAnalysisLayoutProps {
   showMovesSignal?: number;
   /** Hand the current position to the training dashboard. Omit to hide the action. */
   onDrillFromPosition?: () => void;
+  /** Save the line through a move as one of the user's games. Omit to hide the action. */
+  onAddToMyGames?: (nodeId: string) => void;
 
   // Optional content injected into the wide layout (e.g. left panel for repertoire)
   wideLeftPanel?: React.ReactNode;
@@ -126,6 +128,7 @@ export function ChessAnalysisLayout({
   onSelectRepertoireMatch,
   showMovesSignal,
   onDrillFromPosition,
+  onAddToMyGames,
   wideLeftPanel,
   narrowHeader,
 }: ChessAnalysisLayoutProps) {
@@ -275,6 +278,7 @@ export function ChessAnalysisLayout({
             onPromoteToMainLine={onPromoteToMainLine}
             onDeleteMove={onDeleteMove}
             onPlayFrom={playFrom}
+            onAddToMyGames={onAddToMyGames}
             {...navProps}
           />
         )}
@@ -402,7 +406,9 @@ export function ChessAnalysisLayout({
   // ── Landscape: board left, tabs beside it ──
   if (isSideBySide) {
     return (
-      <View style={styles.container}>
+      // Keyed apart from the portrait layout: a view that has already been resized when it starts
+      // being measured never reports its size
+      <View key="landscape" style={styles.container}>
         <View style={styles.wideRow}>
           {wideLeftPanel}
           <View style={styles.wideMain} onLayout={compact.onLayout}>
@@ -421,7 +427,7 @@ export function ChessAnalysisLayout({
 
   // ── Narrow / portrait layout: tabbed ──
   return (
-    <View style={styles.container} onLayout={compact.onLayout}>
+    <View key="portrait" style={styles.container} onLayout={compact.onLayout}>
       <View onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>{narrowHeader}</View>
 
       <ChessWorkspace

@@ -35,6 +35,7 @@ export type {
   LineSelection,
   LineOrder,
   Guidance,
+  Presentation,
   TrainingConfig,
   TrainingSession,
   DrillResult,

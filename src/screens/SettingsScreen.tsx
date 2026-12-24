@@ -22,13 +22,27 @@ import { AboutSection } from '@components/settings/AboutSection';
 import { BoardAppearanceSection } from '@components/settings/BoardAppearanceSection';
 import { ComputerOpponentSection } from '@components/settings/ComputerOpponentSection';
 import { TrainingReminderSection } from '@components/settings/TrainingReminderSection';
+import { UserNameSection } from '@components/settings/UserNameSection';
 import { VoiceSection } from '@components/settings/VoiceSection';
+import { voiceAvailable } from '@services/speech/voice';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
+
+type SettingsTab = 'board' | 'engine' | 'training' | 'voice' | 'data' | 'about';
+
+/** `saves` marks the tabs holding settings that wait for the Save button. */
+const TABS: { key: SettingsTab; label: string; saves?: boolean }[] = [
+  { key: 'board', label: 'Board' },
+  { key: 'engine', label: 'Engine', saves: true },
+  { key: 'training', label: 'Training', saves: true },
+  ...(voiceAvailable ? [{ key: 'voice' as const, label: 'Voice' }] : []),
+  { key: 'data', label: 'Data', saves: true },
+  { key: 'about', label: 'About' },
+];
 
 interface SettingsScreenProps {
   navigation: any;
@@ -41,6 +55,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
   const setDevTier = useStore(s => s.setDevTier);
   const { tier } = useEntitlement();
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<SettingsTab>('board');
   const reloadDatabase = useStore(s => s.reloadDatabase);
   const [backupBusy, setBackupBusy] = useState(false);
   const [books, setBooks] = useState<BookRecord[]>([]);
@@ -369,343 +384,366 @@ ${msg}`)) void runRestore();
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-        {/* Engine Settings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Engine Configuration</Text>
-          <Text style={styles.sectionDescription}>
-            Local Stockfish engine for position analysis and move classification
-          </Text>
+      <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {TABS.map(({ key, label }) => (
+            <TouchableOpacity
+              key={key}
+              style={[styles.tab, tab === key && styles.tabActive]}
+              onPress={() => setTab(key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === key }}
+            >
+              <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
 
-          <View style={styles.row}>
-            <View style={[styles.field, styles.fieldHalf]}>
-              <Text style={styles.label}>Analysis Time (ms)</Text>
-              <TextInput
-                style={styles.input}
-                value={moveTime}
-                onChangeText={setMoveTime}
-                placeholder="1000"
-                keyboardType="numeric"
-                placeholderTextColor="#666"
-              />
-              <Text style={styles.hint}>How long the engine thinks about each position. 100-10000 (default: 1000)</Text>
-            </View>
+      <ScrollView key={tab} style={styles.scrollView} contentContainerStyle={styles.content}>
+        {tab === 'board' && <>
+          <BoardAppearanceSection />
+        </>}
 
-            <View style={[styles.field, styles.fieldHalf]}>
-              <Text style={styles.label}>Depth</Text>
-              <TextInput
-                style={styles.input}
-                value={depth}
-                onChangeText={setDepth}
-                placeholder="12"
-                keyboardType="numeric"
-                placeholderTextColor="#666"
-              />
-              <Text style={styles.hint}>How deep Game Review searches each position, unless the time runs out first. Lower is faster. The board always uses the full time. 1-30 (default: 12)</Text>
-            </View>
-          </View>
-
-          <View style={styles.row}>
-            <View style={[styles.field, styles.fieldHalf]}>
-              <Text style={styles.label}>Threads</Text>
-              <TextInput
-                style={styles.input}
-                value={threads}
-                onChangeText={setThreads}
-                placeholder="1"
-                keyboardType="numeric"
-                placeholderTextColor="#666"
-              />
-              <Text style={styles.hint}>CPU cores Stockfish may use. Higher is stronger but drains battery. 1-4 (default: 1)</Text>
-            </View>
-
-            <View style={[styles.field, styles.fieldHalf]}>
-              <Text style={styles.label}>MultiPV</Text>
-              <TextInput
-                style={styles.input}
-                value={multiPV}
-                onChangeText={setMultiPV}
-                placeholder="3"
-                keyboardType="numeric"
-                placeholderTextColor="#666"
-              />
-              <Text style={styles.hint}>How many candidate lines the engine reports at once. 1-5 lines (default: 3)</Text>
-            </View>
-          </View>
-
-          <View style={styles.infoNote}>
-            <Text style={styles.noteText}>
-              Move classification uses Lichess-style win probability analysis. Blunders, mistakes, and inaccuracies are detected automatically based on win% changes.
+        {tab === 'engine' && <>
+          {/* Engine Settings */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Engine Configuration</Text>
+            <Text style={styles.sectionDescription}>
+              Local Stockfish engine for position analysis and move classification
             </Text>
-          </View>
-        </View>
 
-        <BoardAppearanceSection />
+            <View style={styles.row}>
+              <View style={[styles.field, styles.fieldHalf]}>
+                <Text style={styles.label}>Analysis Time (ms)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={moveTime}
+                  onChangeText={setMoveTime}
+                  placeholder="1000"
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.hint}>How long the engine thinks about each position. 100-10000 (default: 1000)</Text>
+              </View>
 
-        {/* Display Options */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Display Options</Text>
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchLabel}>
-              <Text style={styles.label}>Show Evaluation Bar</Text>
-              <Text style={styles.hint}>Display vertical eval bar during review</Text>
+              <View style={[styles.field, styles.fieldHalf]}>
+                <Text style={styles.label}>Depth</Text>
+                <TextInput
+                  style={styles.input}
+                  value={depth}
+                  onChangeText={setDepth}
+                  placeholder="12"
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.hint}>How deep Game Review searches each position, unless the time runs out first. Lower is faster. The board always uses the full time. 1-30 (default: 12)</Text>
+              </View>
             </View>
-            <Switch
-              value={showEvalBar}
-              onValueChange={setShowEvalBar}
-              trackColor={{ false: '#444', true: '#4a9eff' }}
-              thumbColor={showEvalBar ? '#fff' : '#bbb'}
-            />
-          </View>
 
-          <View style={styles.switchRow}>
-            <View style={styles.switchLabel}>
-              <Text style={styles.label}>Show Best Move</Text>
-              <Text style={styles.hint}>{"Highlight engine's best move on board"}</Text>
+            <View style={styles.row}>
+              <View style={[styles.field, styles.fieldHalf]}>
+                <Text style={styles.label}>Threads</Text>
+                <TextInput
+                  style={styles.input}
+                  value={threads}
+                  onChangeText={setThreads}
+                  placeholder="1"
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.hint}>CPU cores Stockfish may use. Higher is stronger but drains battery. 1-4 (default: 1)</Text>
+              </View>
+
+              <View style={[styles.field, styles.fieldHalf]}>
+                <Text style={styles.label}>MultiPV</Text>
+                <TextInput
+                  style={styles.input}
+                  value={multiPV}
+                  onChangeText={setMultiPV}
+                  placeholder="3"
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.hint}>How many candidate lines the engine reports at once. 1-5 lines (default: 3)</Text>
+              </View>
             </View>
-            <Switch
-              value={showBestMove}
-              onValueChange={setShowBestMove}
-              trackColor={{ false: '#444', true: '#4a9eff' }}
-              thumbColor={showBestMove ? '#fff' : '#bbb'}
-            />
+
+            <View style={styles.infoNote}>
+              <Text style={styles.noteText}>
+                Move classification uses Lichess-style win probability analysis. Blunders, mistakes, and inaccuracies are detected automatically based on win% changes.
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Auto-Advance Delay (ms)</Text>
-            <TextInput
-              style={styles.input}
-              value={autoAdvanceDelay}
-              onChangeText={setAutoAdvanceDelay}
-              placeholder="0"
-              keyboardType="numeric"
-              placeholderTextColor="#666"
-            />
-            <Text style={styles.hint}>Auto-step to the next move during review. 0 = manual navigation (default: 0)</Text>
-          </View>
-        </View>
+          {/* Game Review */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Game Review</Text>
 
+            <View style={styles.switchRow}>
+              <View style={styles.switchLabel}>
+                <Text style={styles.label}>Show Evaluation Bar</Text>
+                <Text style={styles.hint}>Display vertical eval bar during review</Text>
+              </View>
+              <Switch
+                value={showEvalBar}
+                onValueChange={setShowEvalBar}
+                trackColor={{ false: '#444', true: '#4a9eff' }}
+                thumbColor={showEvalBar ? '#fff' : '#bbb'}
+              />
+            </View>
 
-        <ComputerOpponentSection />
+            <View style={styles.switchRow}>
+              <View style={styles.switchLabel}>
+                <Text style={styles.label}>Show Best Move</Text>
+                <Text style={styles.hint}>{"Highlight engine's best move on board"}</Text>
+              </View>
+              <Switch
+                value={showBestMove}
+                onValueChange={setShowBestMove}
+                trackColor={{ false: '#444', true: '#4a9eff' }}
+                thumbColor={showBestMove ? '#fff' : '#bbb'}
+              />
+            </View>
 
-        <VoiceSection />
-
-        <TrainingReminderSection />
-
-        {/* Training Timing */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Training Timing</Text>
-          <Text style={styles.sectionDescription}>
-            Control feedback delays during variation training
-          </Text>
-
-          <View style={styles.row}>
-            <View style={[styles.field, styles.fieldHalf]}>
-              <Text style={styles.label}>Correct Delay (ms)</Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>Auto-Advance Delay (ms)</Text>
               <TextInput
                 style={styles.input}
-                value={correctDelay}
-                onChangeText={setCorrectDelay}
+                value={autoAdvanceDelay}
+                onChangeText={setAutoAdvanceDelay}
+                placeholder="0"
+                keyboardType="numeric"
+                placeholderTextColor="#666"
+              />
+              <Text style={styles.hint}>Auto-step to the next move during review. 0 = manual navigation (default: 0)</Text>
+            </View>
+          </View>
+
+          <ComputerOpponentSection />
+        </>}
+
+        {tab === 'training' && <>
+          <TrainingReminderSection />
+
+          {/* Training Timing */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Training Timing</Text>
+            <Text style={styles.sectionDescription}>
+              Control feedback delays during variation training
+            </Text>
+
+            <View style={styles.row}>
+              <View style={[styles.field, styles.fieldHalf]}>
+                <Text style={styles.label}>Correct Delay (ms)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={correctDelay}
+                  onChangeText={setCorrectDelay}
+                  placeholder="150"
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.hint}>0-5000 (default: 150)</Text>
+              </View>
+
+              <View style={[styles.field, styles.fieldHalf]}>
+                <Text style={styles.label}>Incorrect Delay (ms)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={incorrectDelay}
+                  onChangeText={setIncorrectDelay}
+                  placeholder="500"
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+                <Text style={styles.hint}>0-5000 (default: 500)</Text>
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Line Complete Delay (ms)</Text>
+              <TextInput
+                style={styles.input}
+                value={lineCompleteDelay}
+                onChangeText={setLineCompleteDelay}
                 placeholder="150"
                 keyboardType="numeric"
                 placeholderTextColor="#666"
               />
-              <Text style={styles.hint}>0-5000 (default: 150)</Text>
+              <Text style={styles.hint}>Pause before advancing to next line in learn mode (default: 150)</Text>
             </View>
 
-            <View style={[styles.field, styles.fieldHalf]}>
-              <Text style={styles.label}>Incorrect Delay (ms)</Text>
-              <TextInput
-                style={styles.input}
-                value={incorrectDelay}
-                onChangeText={setIncorrectDelay}
-                placeholder="500"
-                keyboardType="numeric"
-                placeholderTextColor="#666"
-              />
-              <Text style={styles.hint}>0-5000 (default: 500)</Text>
-            </View>
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Line Complete Delay (ms)</Text>
-            <TextInput
-              style={styles.input}
-              value={lineCompleteDelay}
-              onChangeText={setLineCompleteDelay}
-              placeholder="150"
-              keyboardType="numeric"
-              placeholderTextColor="#666"
-            />
-            <Text style={styles.hint}>Pause before advancing to next line in learn mode (default: 150)</Text>
-          </View>
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchLabel}>
-              <Text style={styles.label}>Opponent Animation</Text>
-              <Text style={styles.hint}>Brief pause to animate opponent moves (adds ~200ms)</Text>
-            </View>
-            <Switch
-              value={opponentAnimation}
-              onValueChange={setOpponentAnimation}
-              trackColor={{ false: '#444', true: '#4a9eff' }}
-              thumbColor={opponentAnimation ? '#fff' : '#bbb'}
-            />
-          </View>
-        </View>
-
-        {/* Backup & Restore */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Backup & Restore</Text>
-          <Text style={styles.sectionDescription}>
-            Save a copy of your repertoires, games and settings, or restore one.
-          </Text>
-
-          <TouchableOpacity
-            style={[styles.backupButton, backupBusy && styles.saveButtonDisabled]}
-            onPress={handleExport}
-            disabled={backupBusy}
-          >
-            <Text style={styles.backupButtonText}>Export Backup</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.restoreButton, backupBusy && styles.saveButtonDisabled]}
-            onPress={handleRestore}
-            disabled={backupBusy}
-          >
-            <Text style={styles.backupButtonText}>Restore From Backup</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.hint}>
-            Restoring replaces everything currently in the app.
-          </Text>
-        </View>
-
-        {/* Opening Books */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Opening Books</Text>
-          <Text style={styles.sectionDescription}>
-            Prebuilt move-frequency indexes. Their moves feed the Master arrows on the board.
-          </Text>
-
-          {books.length === 0 ? (
-            <Text style={styles.hint}>
-              No books installed. Import one from Import Master Games.
-            </Text>
-          ) : (
-            books.map(book => (
-              <View key={book.id} style={styles.bookRow}>
-                <View style={styles.bookInfo}>
-                  <Text style={styles.bookName}>{book.name}</Text>
-                  <Text style={styles.bookMeta}>
-                    {book.gameCount.toLocaleString()} games ·{' '}
-                    {book.positionCount.toLocaleString()} positions ·{' '}
-                    {(book.sizeBytes / 1048576).toFixed(0)} MB
-                  </Text>
-                  {!!book.player && (
-                    <Text style={styles.bookMeta}>Player: {book.player}</Text>
-                  )}
-                </View>
-                <View style={styles.bookActions}>
-                  <ProTouchable
-                    feature="openingBooks"
-                    style={styles.bookRefresh}
-                    onPress={() => navigation.navigate('BuildBook', { refreshBookId: book.id })}
-                    disabled={bookBusy}
-                  >
-                    <ProLabel feature="openingBooks" style={styles.bookRefreshText}>Refresh</ProLabel>
-                  </ProTouchable>
-                  <TouchableOpacity
-                    style={styles.bookRefresh}
-                    onPress={() => handleRebuild(book)}
-                    disabled={bookBusy}
-                  >
-                    <Text style={styles.bookRefreshText}>Rebuild</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.bookDelete}
-                    onPress={() => handleDeleteBook(book.id, book.name)}
-                    disabled={bookBusy}
-                  >
-                    <Text style={styles.bookDeleteText}>Delete</Text>
-                  </TouchableOpacity>
-                </View>
+            <View style={styles.switchRow}>
+              <View style={styles.switchLabel}>
+                <Text style={styles.label}>Opponent Animation</Text>
+                <Text style={styles.hint}>Brief pause to animate opponent moves (adds ~200ms)</Text>
               </View>
-            ))
-          )}
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchLabel}>
-              <Text style={styles.label}>Player Moves Only</Text>
-              <Text style={styles.hint}>
-                Show only the moves the book&apos;s own player chose, instead of every move
-                played from the position. Positions where the opponent is to move will show
-                nothing.
-              </Text>
+              <Switch
+                value={opponentAnimation}
+                onValueChange={setOpponentAnimation}
+                trackColor={{ false: '#444', true: '#4a9eff' }}
+                thumbColor={opponentAnimation ? '#fff' : '#bbb'}
+              />
             </View>
-            <Switch
-              value={playerMovesOnly}
-              onValueChange={setPlayerMovesOnly}
-              trackColor={{ false: '#3a3a3c', true: '#4a9eff' }}
-              thumbColor="#fff"
-            />
           </View>
+        </>}
 
-          <Text style={styles.hint}>
-            Refresh fetches only the months a book does not have yet. Books are not
-            included in backups — they are large and can be rebuilt from their source.
-          </Text>
-        </View>
+        {tab === 'voice' && <VoiceSection />}
 
-        {/* Save Button */}
-        <TouchableOpacity
-          style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-          onPress={handleSave}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.saveButtonText}>Save Settings</Text>
-          )}
-        </TouchableOpacity>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            Settings are saved locally and persist across sessions.
-          </Text>
-        </View>
-
-        {/* Help */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Help</Text>
-          <Text style={styles.sectionDescription}>
-            Each feature screen explains itself the first time you open it.
-          </Text>
-          <TouchableOpacity
-            style={styles.backupButton}
-            onPress={async () => {
-              await resetIntros();
-              Alert.alert('Introductions Reset', 'They will appear again as you open each screen.');
-            }}
-          >
-            <Text style={styles.backupButtonText}>Show Introductions Again</Text>
-          </TouchableOpacity>
-        </View>
-
-        {__DEV__ && (
+        {tab === 'data' && <>
+          {/* Backup & Restore */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Developer</Text>
-            <View style={styles.devRow}>
-              <Text style={styles.devLabel}>Pro tier (debug builds only)</Text>
-              <Switch value={tier === 'pro'} onValueChange={on => setDevTier(on ? 'pro' : 'free')} />
-            </View>
-          </View>
-        )}
+            <Text style={styles.sectionTitle}>Backup & Restore</Text>
+            <Text style={styles.sectionDescription}>
+              Save a copy of your repertoires, games and settings, or restore one.
+            </Text>
 
-        <AboutSection />
+            <TouchableOpacity
+              style={[styles.backupButton, backupBusy && styles.saveButtonDisabled]}
+              onPress={handleExport}
+              disabled={backupBusy}
+            >
+              <Text style={styles.backupButtonText}>Export Backup</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.restoreButton, backupBusy && styles.saveButtonDisabled]}
+              onPress={handleRestore}
+              disabled={backupBusy}
+            >
+              <Text style={styles.backupButtonText}>Restore From Backup</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.hint}>
+              Restoring replaces everything currently in the app.
+            </Text>
+          </View>
+
+          <UserNameSection />
+
+          {/* Opening Books */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Opening Books</Text>
+            <Text style={styles.sectionDescription}>
+              Prebuilt move-frequency indexes. Their moves feed the Master arrows on the board.
+            </Text>
+
+            {books.length === 0 ? (
+              <Text style={styles.hint}>
+                No books installed. Import one from Import Master Games.
+              </Text>
+            ) : (
+              books.map(book => (
+                <View key={book.id} style={styles.bookRow}>
+                  <View style={styles.bookInfo}>
+                    <Text style={styles.bookName}>{book.name}</Text>
+                    <Text style={styles.bookMeta}>
+                      {book.gameCount.toLocaleString()} games ·{' '}
+                      {book.positionCount.toLocaleString()} positions ·{' '}
+                      {(book.sizeBytes / 1048576).toFixed(0)} MB
+                    </Text>
+                    {!!book.player && (
+                      <Text style={styles.bookMeta}>Player: {book.player}</Text>
+                    )}
+                  </View>
+                  <View style={styles.bookActions}>
+                    <ProTouchable
+                      feature="openingBooks"
+                      style={styles.bookRefresh}
+                      onPress={() => navigation.navigate('BuildBook', { refreshBookId: book.id })}
+                      disabled={bookBusy}
+                    >
+                      <ProLabel feature="openingBooks" style={styles.bookRefreshText}>Refresh</ProLabel>
+                    </ProTouchable>
+                    <TouchableOpacity
+                      style={styles.bookRefresh}
+                      onPress={() => handleRebuild(book)}
+                      disabled={bookBusy}
+                    >
+                      <Text style={styles.bookRefreshText}>Rebuild</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.bookDelete}
+                      onPress={() => handleDeleteBook(book.id, book.name)}
+                      disabled={bookBusy}
+                    >
+                      <Text style={styles.bookDeleteText}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchLabel}>
+                <Text style={styles.label}>Player Moves Only</Text>
+                <Text style={styles.hint}>
+                  Show only the moves the book&apos;s own player chose, instead of every move
+                  played from the position. Positions where the opponent is to move will show
+                  nothing.
+                </Text>
+              </View>
+              <Switch
+                value={playerMovesOnly}
+                onValueChange={setPlayerMovesOnly}
+                trackColor={{ false: '#3a3a3c', true: '#4a9eff' }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            <Text style={styles.hint}>
+              Refresh fetches only the months a book does not have yet. Books are not
+              included in backups — they are large and can be rebuilt from their source.
+            </Text>
+          </View>
+        </>}
+
+        {tab === 'about' && <>
+          {/* Help */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Help</Text>
+            <Text style={styles.sectionDescription}>
+              Each feature screen explains itself the first time you open it.
+            </Text>
+            <TouchableOpacity
+              style={styles.backupButton}
+              onPress={async () => {
+                await resetIntros();
+                Alert.alert('Introductions Reset', 'They will appear again as you open each screen.');
+              }}
+            >
+              <Text style={styles.backupButtonText}>Show Introductions Again</Text>
+            </TouchableOpacity>
+          </View>
+
+          {__DEV__ && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Developer</Text>
+              <View style={styles.devRow}>
+                <Text style={styles.devLabel}>Pro tier (debug builds only)</Text>
+                <Switch value={tier === 'pro'} onValueChange={on => setDevTier(on ? 'pro' : 'free')} />
+              </View>
+            </View>
+          )}
+
+          <AboutSection />
+        </>}
+
+        {/* The sections in their own files save each change at once */}
+        {TABS.find(t => t.key === tab)?.saves && (
+          <TouchableOpacity
+            style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+            onPress={handleSave}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.saveButtonText}>Save Settings</Text>
+            )}
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </View>
   );
@@ -754,6 +792,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  tabs: { flexGrow: 1, backgroundColor: '#2a2a2a' },
+  tab: {
+    flexGrow: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12,
+    borderBottomWidth: 2, borderBottomColor: 'transparent',
+  },
+  tabActive: { borderBottomColor: '#4a9eff' },
+  tabText: { color: '#aaa', fontSize: 14, fontWeight: '600' },
+  tabTextActive: { color: '#fff' },
   scrollView: {
     flex: 1,
   },
@@ -912,16 +958,5 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
-  },
-  footer: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#444',
-  },
-  footerText: {
-    fontSize: 12,
-    color: '#999',
-    textAlign: 'center',
   },
 });

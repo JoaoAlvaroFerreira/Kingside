@@ -27,6 +27,7 @@ import { EngineAnalyzer } from '@services/engine/EngineAnalyzer';
 import { stockfishBridge } from '@services/engine/StockfishBridge';
 import { ComputerSettings, DEFAULT_COMPUTER } from '@services/play/computerSettings';
 import { DEFAULT_VOICE, VoiceSettings } from '@services/speech/voiceSettings';
+import { BlindfoldSettings, DEFAULT_BLINDFOLD } from '@services/blindfold/blindfoldSettings';
 import { BoardTheme, DEFAULT_BOARD_THEME, sanitizeBoardTheme } from '@components/chess/boardTheme';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
@@ -53,8 +54,13 @@ interface AppState {
   setBoardTheme: (theme: BoardTheme) => Promise<void>;
   computerOpponent: ComputerSettings;
   saveComputerOpponent: (settings: ComputerSettings) => Promise<void>;
+  /** The player's name in games saved in the app; empty means the default. */
+  userName: string;
+  saveUserName: (userName: string) => Promise<void>;
   voice: VoiceSettings;
   saveVoice: (settings: VoiceSettings) => Promise<void>;
+  blindfold: BlindfoldSettings;
+  saveBlindfold: (changes: Partial<BlindfoldSettings>) => Promise<void>;
   lineSoundMuted: boolean;
   setLineSoundMuted: (muted: boolean) => Promise<void>;
   trainingReminder: ReminderSettings;
@@ -126,7 +132,9 @@ export const useStore = create<AppState>((set, get) => ({
   seenIntros: [],
   boardTheme: DEFAULT_BOARD_THEME,
   computerOpponent: DEFAULT_COMPUTER,
+  userName: '',
   voice: DEFAULT_VOICE,
+  blindfold: DEFAULT_BLINDFOLD,
   lineSoundMuted: false,
   trainingReminder: DEFAULT_REMINDER,
   tier: RELEASE_TIER,
@@ -149,7 +157,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent, voice] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent, voice, blindfold, userName] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -164,6 +172,8 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getSetting<Partial<BoardTheme>>('boardTheme'),
         DatabaseService.getSetting<ComputerSettings>('computerOpponent'),
         DatabaseService.getSetting<VoiceSettings>('voice'),
+        DatabaseService.getSetting<BlindfoldSettings>('blindfold'),
+        DatabaseService.getSetting<string>('userName'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -183,7 +193,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), computerOpponent: computerOpponent ?? DEFAULT_COMPUTER, voice: voice ?? DEFAULT_VOICE, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), computerOpponent: computerOpponent ?? DEFAULT_COMPUTER, userName: userName ?? '', voice: voice ?? DEFAULT_VOICE, blindfold: { ...DEFAULT_BLINDFOLD, ...blindfold }, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -214,9 +224,20 @@ export const useStore = create<AppState>((set, get) => ({
     await DatabaseService.saveSetting('voice', voice);
   },
 
+  saveBlindfold: async (changes) => {
+    const blindfold = { ...get().blindfold, ...changes };
+    set({ blindfold });
+    await DatabaseService.saveSetting('blindfold', blindfold);
+  },
+
   saveComputerOpponent: async (computerOpponent) => {
     set({ computerOpponent });
     await DatabaseService.saveSetting('computerOpponent', computerOpponent);
+  },
+
+  saveUserName: async (userName) => {
+    set({ userName });
+    await DatabaseService.saveSetting('userName', userName);
   },
 
   setLineSoundMuted: async (lineSoundMuted) => {

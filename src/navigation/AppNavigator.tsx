@@ -1,4 +1,4 @@
-import { LineSelection, LineOrder, Guidance, HeroColor } from '@types';
+import { HeroColor, TrainingConfig } from '@types';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createStackNavigator } from '@react-navigation/stack';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -17,6 +17,7 @@ import { ProLabel } from '@components/tiers/ProLock';
 import RepertoireStudyScreen from '@screens/RepertoireStudyScreen';
 import TrainingDashboardScreen from '@screens/training/TrainingDashboardScreen';
 import TrainingSessionScreen from '@screens/training/TrainingSessionScreen';
+import ListenScreen from '@screens/training/ListenScreen';
 import QuickTrainScreen from '@screens/training/QuickTrainScreen';
 import GameReviewDashboardScreen from '@screens/gameReview/GameReviewDashboardScreen';
 import GameReviewScreen from '@screens/gameReview/GameReviewScreen';
@@ -45,16 +46,8 @@ export type RootStackParamList = {
   ImportPGN: { target: 'repertoire' | 'my-games' | 'master-games' };
   BuildBook: { refreshBookId?: string } | undefined;
   RepertoireStudy: { repertoireId: string; chapterId: string; atFen?: string };
-  TrainingSession: {
-    repertoireId: string;
-    chapterId?: string;
-    selection: LineSelection;
-    order: LineOrder;
-    guidance: Guidance;
-    maxDepth?: number;
-    opponentBranchingOnly?: boolean;
-    resume?: boolean;
-  };
+  TrainingSession: TrainingConfig & { resume?: boolean };
+  Listen: TrainingConfig;
   GameReview: { gameId: string };
   LineAnalysis: { line: { moves: string[]; startFen?: string } };
   RepertoireLibrary?: undefined;
@@ -244,6 +237,16 @@ export default function AppNavigator() {
             options={{
               headerShown: false,
               presentation: 'modal',
+            }}
+          />
+          <Stack.Screen
+            name="Listen"
+            component={ListenScreen}
+            options={{
+              headerShown: true,
+              headerStyle: { backgroundColor: '#2c2c2c' },
+              headerTintColor: '#e0e0e0',
+              title: 'Listen',
             }}
           />
           <Stack.Screen

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, Platform, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { nameImported } from '@services/games/myGame';
 import { PGNService } from '@services/pgn/PGNService';
 import { decodeCp1252, isMisdecoded } from '@services/pgn/decodePgn';
 import { buildChapters } from '@services/pgn/buildChapters';
@@ -105,6 +106,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const updateRepertoire = useStore(s => s.updateRepertoire);
   const addTo = addToExisting ? repertoires.find(r => r.id === addToId) : undefined;
   const addUserGames = useStore(s => s.addUserGames);
+  const userName = useStore(s => s.userName);
   const addMasterGames = useStore(s => s.addMasterGames);
   const cancelRequestedRef = useRef(false);
   const deadlineRef = useRef(0);
@@ -509,7 +511,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
         // Process user games in batches
         const userGames = await processBatch(games, 50, (g) => ({
           id: generateId(),
-          ...PGNService.toUserGame(g),
+          ...nameImported(PGNService.toUserGame(g), userName),
           pgn: PGNService.toPGNString(g),
           importedAt: new Date(),
         }), 'Processing user games');

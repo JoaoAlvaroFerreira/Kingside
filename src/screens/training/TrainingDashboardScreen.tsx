@@ -10,7 +10,8 @@ import {
   Alert,
 } from 'react-native';
 import { useStore } from '@store';
-import { LineSelection, LineOrder, Guidance, RepertoireColor, Line } from '@types';
+import { LineSelection, LineOrder, Guidance, Presentation, RepertoireColor, Line } from '@types';
+import { voiceAvailable } from '@services/speech/voice';
 import { TrainingService } from '@services/training/TrainingService';
 import { LineExtractor } from '@services/training/LineExtractor';
 import { WEAK_LINE_THRESHOLD } from '@services/training/quickTrain';
@@ -81,6 +82,26 @@ const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string; pr
   },
 ];
 
+const PRESENTATION_OPTIONS: Array<{ value: Presentation; label: string; hint: string; pro?: Feature }> = [
+  {
+    value: 'board',
+    label: 'On the board',
+    hint: 'The usual drill, with the pieces in view.',
+  },
+  {
+    value: 'blindfold',
+    label: 'Blindfold',
+    pro: 'blindfold',
+    hint: 'The pieces are hidden and the replies are read to you. Tap two squares or say your move. Does not change when a line is due.',
+  },
+  ...(voiceAvailable ? [{
+    value: 'listen' as const,
+    label: 'Listen',
+    pro: 'blindfold' as const,
+    hint: 'Just listen while the lines are read aloud, one after the other. Nothing to answer.',
+  }] : []),
+];
+
 interface TrainingDashboardScreenProps {
   navigation: any;
   route?: { params?: { fromFen?: string } };
@@ -99,6 +120,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
   const [selectionKind, setSelectionKind] = useState<LineSelection['kind']>(fromFen ? 'from-position' : 'all');
   const [order, setOrder] = useState<LineOrder>('depth-first');
   const [guidance, setGuidance] = useState<Guidance>('none');
+  const [presentation, setPresentation] = useState<Presentation>('board');
   const [maxDepth, setMaxDepth] = useState<string>('');
   const [opponentBranchingOnly, setOpponentBranchingOnly] = useState(false);
 
@@ -190,7 +212,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
       return;
     }
 
-    navigation.navigate('TrainingSession', {
+    navigation.navigate(presentation === 'listen' ? 'Listen' : 'TrainingSession', {
       repertoireId: selectedRepertoire.id,
       chapterIds: selectedChapterIds.length > 0 ? selectedChapterIds : undefined,
       selection: (selectionKind === 'from-position' && fromFen
@@ -198,6 +220,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         : { kind: selectionKind }) as LineSelection,
       order,
       guidance,
+      presentation,
       maxDepth: maxDepth ? parseInt(maxDepth, 10) * 2 : undefined,
       opponentBranchingOnly,
     });
@@ -330,8 +353,27 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         </Text>
       </View>
 
-      {/* Guidance */}
+      {/* Presentation */}
       <View style={styles.section}>
+        <Text style={styles.label}>Pieces</Text>
+        <View style={styles.radioGroup}>
+          {PRESENTATION_OPTIONS.map(opt => (
+            <DrillOption
+              key={opt.value}
+              label={opt.label}
+              pro={opt.pro}
+              selected={presentation === opt.value}
+              onPress={() => setPresentation(opt.value)}
+            />
+          ))}
+        </View>
+        <Text style={styles.checkboxHint}>
+          {PRESENTATION_OPTIONS.find(o => o.value === presentation)?.hint}
+        </Text>
+      </View>
+
+      {/* Guidance */}
+      {presentation !== 'listen' && <View style={styles.section}>
         <Text style={styles.label}>Guidance</Text>
         <View style={styles.radioGroup}>
           {GUIDANCE_OPTIONS.map(opt => (
@@ -347,7 +389,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         <Text style={styles.checkboxHint}>
           {GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}
         </Text>
-      </View>
+      </View>}
 
       {/* Max Moves */}
       <View style={styles.section}>
@@ -418,7 +460,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         onPress={handleStartSession}
         disabled={!selectedRepertoire}
       >
-        <Text style={styles.startButtonText}>Start Training Session</Text>
+        <Text style={styles.startButtonText}>{presentation === 'listen' ? 'Start Listening' : 'Start Training Session'}</Text>
       </TouchableOpacity>
     </ScrollView>
   );

@@ -464,6 +464,21 @@ describe('MoveTree', () => {
       expect(tree.findNodeIdByFen(target)).toBe(mainId);
     });
 
+    it('gives the whole line through a move, without moving the cursor', () => {
+      const tree = new MoveTree();
+      tree.addMove('e4');
+      const e4 = tree.getCurrentNode()!.id;
+      ['e5', 'Nf3'].forEach(m => tree.addMove(m));
+      tree.navigateToNode(e4);
+      tree.addMove('c5');
+      const c5 = tree.getCurrentNode()!.id;
+      tree.addMove('d4');
+
+      expect(tree.getLineThrough(c5)).toEqual(['e4', 'c5', 'd4']);
+      expect(tree.getLineThrough(e4)).toEqual(['e4', 'e5', 'Nf3']);
+      expect(tree.getCurrentNode()!.san).toBe('d4');
+    });
+
     it('returns null for a position the tree does not contain', () => {
       const tree = new MoveTree();
       tree.addMove('e4');

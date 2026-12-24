@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -16,10 +16,16 @@ import { LineCompleteFlash } from '@components/training/LineCompleteFlash';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '@store';
 import { Guidance, TrainingSession, TrainingConfig, TrainingTimingSettings, normalizeFen } from '@types';
+import { LineExtractor } from '@services/training/LineExtractor';
 import { TrainingService } from '@services/training/TrainingService';
 import { SessionSnapshot } from '@services/training/SessionSnapshot';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace';
+import { BlindfoldPanel } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
+import { useBlindfold } from '@hooks/useBlindfold';
+import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
+import { Announcement, announceDrillPosition, announceMoves } from '@services/blindfold/announcement';
+import { spokenMove } from '@services/speech/spokenMove';
 import { VariationSelector } from '@components/training/VariationSelector';
 import { SessionMenu } from '@components/training/SessionMenu';
 import { Chess } from 'chess.js';
@@ -73,6 +79,10 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   const [seenMoves, setSeenMoves] = useState<Set<string>>(() => new Set());
   const guidance = session?.guidance ?? 'none';
   const showsComments = guidance !== 'none';
+  const isBlindfold = session?.presentation === 'blindfold';
+  // Blindfold drills say nothing about how well a line is known on the board
+  const recordsStats = guidance !== 'learn' && !isBlindfold;
+  const showMoveList = useStore(s => s.blindfold.showMoves);
 
   const seenKey = (fen: string, san: string) => `${normalizeFen(fen)}|${san}`;
 
@@ -125,13 +135,14 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     }
   };
 
-  const begin = (newSession: TrainingSession, repertoireId: string) => {
+  const begin = async (newSession: TrainingSession, repertoireId: string) => {
+    // First, or a blindfold drill would read out a move that is no longer taught
+    if (newSession.guidance === 'semi-learn') {
+      setSeenMoves(await DatabaseService.getSeenMoves(repertoireId));
+    }
+
     setSession(newSession);
     setTrainingSession(newSession);
-
-    if (newSession.guidance === 'semi-learn') {
-      DatabaseService.getSeenMoves(repertoireId).then(setSeenMoves);
-    }
 
     // Set initial position
     const position = TrainingService.getCurrentPosition(newSession);
@@ -213,10 +224,14 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         const key = seenKey(currentFen, result.expectedMove);
         if (seenMoves.has(key)) {
           setSeenMoves(prev => { const next = new Set(prev); next.delete(key); return next; });
-          void DatabaseService.unmarkMoveSeen(session.repertoireId, currentFen, result.expectedMove);
+          if (!isBlindfold) void DatabaseService.unmarkMoveSeen(session.repertoireId, currentFen, result.expectedMove);
         }
       }
       setFeedback(result.feedback === 'alternative' ? 'alternative' : 'incorrect');
+      if (isBlindfold) {
+        const opening = result.feedback === 'alternative' ? 'Also yours. This line plays' : 'No.';
+        blind.say(`${opening} ${spokenMove(result.expectedMove)}`);
+      }
       try {
         const hint = new Chess(currentFen);
         const move = hint.move(result.expectedMove);
@@ -234,7 +249,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
       const key = seenKey(currentFen, result.expectedMove);
       if (!seenMoves.has(key)) {
         setSeenMoves(prev => new Set(prev).add(key));
-        void DatabaseService.markMoveSeen(session.repertoireId, currentFen, result.expectedMove);
+        if (!isBlindfold) void DatabaseService.markMoveSeen(session.repertoireId, currentFen, result.expectedMove);
       }
     }
 
@@ -324,6 +339,36 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     }
   };
 
+  const blind = useBlindfold(currentFen, handleMove);
+  const { say } = blind;
+  useKeepAwakeWhile(isBlindfold);
+
+  const [announcement, setAnnouncement] = useState<Announcement>({ text: '', speech: '' });
+  const announcedKey = useRef<string | null>(null);
+  /** The last position the user has followed in their head. */
+  const knownFen = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!session || !isBlindfold || isAnimating) return;
+    if (session.awaitingRating) {
+      announcedKey.current = null;
+      return;
+    }
+    const line = session.lines[session.currentLineIndex];
+    const next = line?.moves.filter(m => m.isUserMove)[session.currentMoveIndex];
+    const key = `${session.id}|${line?.id}|${session.currentMoveIndex}`;
+    if (!next || announcedKey.current === key) return;
+
+    announcedKey.current = key;
+    const { text, speech } = announceDrillPosition(line, session.currentMoveIndex, knownFen.current);
+    knownFen.current = next.fen;
+    const said = learnArrowUci
+      ? { text: `${text}\nPlay ${next.san}`.trim(), speech: [speech, `play ${spokenMove(next.san)}`].filter(Boolean).join('. ') }
+      : { text, speech };
+    setAnnouncement(said);
+    say(said.speech);
+  }, [session, isBlindfold, isAnimating, learnArrowUci, say]);
+
   const finishLine = async () => {
     if (!session?.awaitingRating) return;
 
@@ -332,7 +377,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
       lineStats
     );
 
-    if (session.guidance !== 'learn') {
+    if (recordsStats) {
       await updateLineStats(updatedStats);
       // Width-first can finish shorter lines as a side effect of drilling a longer one.
       for (const covered of alsoCompleted) await updateLineStats(covered);
@@ -403,7 +448,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     if (!session?.awaitingRating) return;
     const failed = TrainingService.failLineAndRestart(session, lineStats);
     showRestartedLine();
-    await updateLineStats(failed);
+    if (recordsStats) await updateLineStats(failed);
   };
 
   const handleRepeatVariation = () => {
@@ -504,7 +549,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
 
   const endSession = () => {
     // A line finished a moment ago has not been advanced past yet, but it was drilled
-    if (session?.awaitingRating && !inAlternatives && guidance !== 'learn') {
+    if (session?.awaitingRating && !inAlternatives && recordsStats) {
       const { updatedStats, alsoCompleted } = TrainingService.completeLineAndAdvance(session, lineStats);
       for (const stats of [updatedStats, ...alsoCompleted]) void updateLineStats(stats);
     }
@@ -620,6 +665,20 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   }
 
   const isWideScreen = width > 900;
+  // The list writes out every move already played
+  const showsLines = !isBlindfold || showMoveList;
+  const blindfoldPanel = isBlindfold && (
+    <View style={styles.blindfoldPanel}>
+      <BlindfoldPanel
+        blindfold={blind}
+        announcement={announcement}
+        soFar={announceMoves(LineExtractor.revealedMoves(
+          session.lines[session.currentLineIndex], session.currentMoveIndex
+        )).speech}
+        canMove={!isAnimating && !session.awaitingRating}
+      />
+    </View>
+  );
 
   // In wide landscape mode, the board shares a row with the variation selector.
   // Cap the board so it fits in the available height (minus header + padding)
@@ -643,6 +702,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         onDeleteLine={() => handleLongPressLine(session.currentLineIndex)}
         playDisabled={isAnimating}
         onPlayFromPosition={handlePlayFromPosition}
+        isBlindfold={isBlindfold}
       />
 
       {/* Progress Header */}
@@ -651,10 +711,12 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
           <View style={[
             styles.modeBadge,
             showsComments && styles.modeBadgeLearn,
+            isBlindfold && styles.modeBadgeBlind,
             inAlternatives && styles.modeBadgeAlt,
           ]}>
             <Text style={styles.modeBadgeText}>
               {inAlternatives ? 'Alts'
+                : isBlindfold ? 'Blind'
                 : guidance === 'learn' ? 'Learn'
                 : guidance === 'semi-learn' ? 'Semi' : 'Drill'}
             </Text>
@@ -690,12 +752,13 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
           <View style={[styles.boardContainer, isWideScreen && { maxWidth: (maxBoardSize || width * 0.45) + 20 }]}>
             <ChessWorkspace
               fen={currentFen}
-              onMove={handleMove}
+              onMove={isBlindfold ? blind.tryMove : handleMove}
+              blindfold={isBlindfold ? { peeking: blind.peeking } : undefined}
               disabled={isAnimating || session.awaitingRating}
               screenKey="training"
               showSettingsGear={false}
               orientationOverride={session.color}
-              hintArrow={learnArrowUci ?? hintArrowUci}
+              hintArrow={isBlindfold ? undefined : learnArrowUci ?? hintArrowUci}
               hintArrowColor={learnArrowUci ? 'rgba(156, 39, 176, 0.7)' : undefined}
               verticalOffset={HEADER_HEIGHT}
               maxBoardSize={maxBoardSize}
@@ -706,6 +769,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
           {/* Variation Selector */}
           {isWideScreen && (
             <View style={{ flex: 1, maxHeight: maxBoardSize || undefined }}>
+              {blindfoldPanel}
+              {showsLines &&
               <VariationSelector
                 lines={session.lines}
                 currentLineIndex={session.currentLineIndex}
@@ -716,10 +781,12 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
                 showAll={guidance === 'learn'}
                 holdbackCount={session.holdbackLines.length}
                 onLoadMore={handleLoadMore}
-              />
+              />}
             </View>
           )}
         </View>
+
+        {!isWideScreen && blindfoldPanel}
 
         {/* Comment Boxes (learn and semi-learn) */}
         {showsComments && (opponentComment || currentComment) && (
@@ -793,7 +860,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         )}
 
         {/* Variation Selector (narrow screens) */}
-        {!isWideScreen && (
+        {!isWideScreen && showsLines && (
           <View style={styles.variationSelectorNarrow}>
             <VariationSelector
               lines={session.lines}
@@ -856,6 +923,9 @@ const styles = StyleSheet.create({
   },
   modeBadgeLearn: {
     backgroundColor: '#1976d2',
+  },
+  modeBadgeBlind: {
+    backgroundColor: '#5e35b1',
   },
   modeBadgeText: {
     color: '#fff',
@@ -922,6 +992,10 @@ const styles = StyleSheet.create({
   },
   boardContainer: {
     alignItems: 'center',
+  },
+  blindfoldPanel: {
+    marginHorizontal: 12,
+    marginTop: 8,
   },
   variationSelectorNarrow: {
     marginHorizontal: 12,

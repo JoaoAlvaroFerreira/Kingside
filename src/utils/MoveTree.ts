@@ -230,6 +230,15 @@ export class MoveTree {
     return path;
   }
 
+  /** The whole line a move belongs to: the way to it, then on along first children. */
+  getLineThrough(nodeId: string): string[] {
+    const moves: string[] = [];
+    const node = this.findNode(nodeId);
+    for (let n = node; n; n = n.parent) moves.unshift(n.san);
+    for (let n = node?.children[0]; n; n = n.children[0]) moves.push(n.san);
+    return moves;
+  }
+
   /**
    * Get main line moves (array of SANs)
    */

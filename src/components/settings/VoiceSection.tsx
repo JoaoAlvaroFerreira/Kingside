@@ -5,8 +5,9 @@ import { useStore } from '@store';
 import { MIC_TEST_FEN, MIC_TEST_MOVES } from '@services/speech/micTest';
 import { matchSpokenMove, spokenMove } from '@services/speech/spokenMove';
 import {
-  listen, listVoices, mayListen, PhoneVoice, speak, stopListening, stopSpeaking, voiceAvailable,
+  listen, listVoices, mayListen, speak, stopListening, stopSpeaking, voiceAvailable,
 } from '@services/speech/voice';
+import { PhoneVoice } from '@services/speech/distinctVoices';
 import { VOICE_RATES, VoiceSettings } from '@services/speech/voiceSettings';
 
 const SAMPLE = ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6', 'Bg5', 'e6', 'f4', 'Nbd7', 'Qf3', 'Qc7', 'O-O-O']
@@ -27,7 +28,7 @@ export function VoiceSection() {
 
   useEffect(() => {
     if (!voiceAvailable) return;
-    listVoices().then(setVoices).catch(() => setVoices([]));
+    listVoices(useStore.getState().voice.name).then(setVoices).catch(() => setVoices([]));
     return () => { stopSpeaking(); stopListening(); };
   }, []);
 
@@ -47,10 +48,10 @@ export function VoiceSection() {
     <View style={styles.section}>
       <Text style={styles.title}>Voice</Text>
       <Text style={styles.hint}>
-        For blindfold training and play, which are on their way. Tap a voice to hear it read an
-        opening. These are the voices installed on your phone; Android settings can add more.
+        Used for blindfold training and play. Tap a voice to hear it read an opening. These are the voices installed on your phone; Android settings can add more.
       </Text>
 
+      {!voices && <Text style={styles.label}>Listening to the voices on this phone…</Text>}
       {voices?.length === 0 && <Text style={styles.label}>No English voices found on this phone.</Text>}
       {accents.map(country => (
         <View key={country}>
