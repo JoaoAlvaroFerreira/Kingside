@@ -40,6 +40,9 @@ import { useCompactLandscape } from '@hooks/useCompactLandscape';
 
 const EMPTY_MATCHES: ChapterFenMatch[] = [];
 
+/** The tab bar, a few moves and the arrows. Everything else gives way before these do. */
+const MIN_TABS_HEIGHT = 180;
+
 type AnalysisTab = 'moves' | 'yourGames' | 'masterGames' | 'opponent' | 'findPosition';
 
 interface ChessAnalysisLayoutProps {
@@ -138,6 +141,7 @@ export function ChessAnalysisLayout({
   const { tier, showPaywall } = useEntitlement();
   const findPositionLocked = !canFindPosition(tier, currentFen);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   useEffect(() => {
     if (showMovesSignal && moveHistoryVisible) setActiveTab('moves');
@@ -366,7 +370,7 @@ export function ChessAnalysisLayout({
 
       {!moveHistoryVisible && (
         <View style={styles.navBar}>
-          <MoveNavBar {...navProps} onPlayPress={() => playFrom(currentNodeId)} />
+          <MoveNavBar {...navProps} />
         </View>
       )}
     </>
@@ -391,6 +395,7 @@ export function ChessAnalysisLayout({
       onClose={() => setSettingsVisible(false)}
       screenKey={screenKey}
       currentSettings={screenSettings[screenKey]}
+      onPlayFromPosition={() => playFrom(currentNodeId)}
     />
   );
 
@@ -404,7 +409,7 @@ export function ChessAnalysisLayout({
             <ChessWorkspace
               {...boardProps}
               maxBoardSize={compact.maxBoardSize}
-              sidePanel={<View style={styles.sidePanel}>{tabbedSection}</View>}
+              sidePanel={<View style={styles.tabs}>{tabbedSection}</View>}
               sidePanelHeight={compact.layoutHeight}
             />
           </View>
@@ -416,12 +421,15 @@ export function ChessAnalysisLayout({
 
   // ── Narrow / portrait layout: tabbed ──
   return (
-    <View style={styles.container}>
-      {narrowHeader}
+    <View style={styles.container} onLayout={compact.onLayout}>
+      <View onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>{narrowHeader}</View>
 
-      <ChessWorkspace {...boardProps} />
+      <ChessWorkspace
+        {...boardProps}
+        maxHeight={compact.layoutHeight && compact.layoutHeight - headerHeight - MIN_TABS_HEIGHT}
+      />
 
-      {tabbedSection}
+      <View style={styles.tabs}>{tabbedSection}</View>
 
       {settingsModal}
     </View>
@@ -443,8 +451,10 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   // ── Tabbed layout (below the board in portrait, beside it in landscape) ──
-  sidePanel: {
-    flex: 1,
+  tabs: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: MIN_TABS_HEIGHT,
   },
   tabBar: {
     flexDirection: 'row',

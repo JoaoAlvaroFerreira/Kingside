@@ -71,6 +71,7 @@ describe('StockfishBridge', () => {
       // resolve to clean up
       const listener = getOutputListener();
       listener('readyok\n');
+      stockfishBridge.stop();
     });
   });
 
@@ -238,6 +239,21 @@ describe('StockfishBridge', () => {
   });
 
   describe('cleanup', () => {
+    it('keeps running for a new screen when the one it replaced stops it', async () => {
+      const p = stockfishBridge.start();
+      getOutputListener()('readyok\n');
+      await p;
+      await stockfishBridge.start();
+      mockShutdownStockfish.mockClear();
+
+      stockfishBridge.stop();
+      expect(stockfishBridge.isReady).toBe(true);
+      expect(mockShutdownStockfish).not.toHaveBeenCalled();
+
+      stockfishBridge.stop();
+      expect(mockShutdownStockfish).toHaveBeenCalledTimes(1);
+    });
+
     it('stop removes event subscription', async () => {
       const p = stockfishBridge.start();
       const listener = getOutputListener();

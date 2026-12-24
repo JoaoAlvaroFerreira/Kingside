@@ -12,8 +12,6 @@ interface MoveNavBarProps {
   onGoToStart: () => void;
   onGoToEnd: () => void;
   onSettingsPress?: () => void;
-  /** Play on against the computer from this position. */
-  onPlayPress?: () => void;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -24,7 +22,6 @@ export function MoveNavBar({
   onGoToStart,
   onGoToEnd,
   onSettingsPress,
-  onPlayPress,
   canGoBack,
   canGoForward,
 }: MoveNavBarProps) {
@@ -37,15 +34,6 @@ export function MoveNavBar({
 
   return (
     <View style={styles.navigation}>
-      {onPlayPress && (
-        <TouchableOpacity
-          style={styles.playButton}
-          onPress={onPlayPress}
-          accessibilityLabel="Play from here against the computer"
-        >
-          <Text style={styles.playText}>Play</Text>
-        </TouchableOpacity>
-      )}
       <View style={styles.navButtons}>
         {buttons.map(({ icon, onPress, enabled }) => (
           <TouchableOpacity
@@ -91,19 +79,6 @@ const styles = StyleSheet.create({
   navButtonText: {
     color: '#e0e0e0',
     fontSize: 18,
-  },
-  playButton: {
-    position: 'absolute',
-    left: 0,
-    backgroundColor: '#4a4a4a',
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 4,
-  },
-  playText: {
-    color: '#e0e0e0',
-    fontSize: 14,
-    fontWeight: '600',
   },
   settingsButton: {
     position: 'absolute',

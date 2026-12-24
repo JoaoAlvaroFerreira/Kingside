@@ -19,8 +19,11 @@ class StockfishBridge {
   // A replacement engine starts from defaults, so it is told these again
   private options = new Map<string, string>();
   private buffer = '';
+  // Android can rebuild the activity, and the new screen mounts before the old one unmounts
+  private users = 0;
 
   start(): Promise<void> {
+    this.users++;
     if (this.readyPromise) return this.readyPromise;
 
     console.log('[SF] Starting engine...');
@@ -91,6 +94,8 @@ class StockfishBridge {
   }
 
   stop(): void {
+    this.users = Math.max(0, this.users - 1);
+    if (this.users > 0) return;
     this.subscriptions.forEach(subscription => subscription.remove());
     this.subscriptions = [];
     this.emitter = null;

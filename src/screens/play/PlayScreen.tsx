@@ -18,6 +18,9 @@ import { RepertoireColor } from '@types';
 /** An instant answer feels like the board misfiring. */
 const MIN_REPLY_MS = 400;
 
+/** The status, the buttons, a few moves and the arrows. */
+const MIN_PANEL_HEIGHT = 240;
+
 export interface PlayParams {
   /** The moves that led to the position, which Maia takes into account. */
   moves: string[];
@@ -169,7 +172,7 @@ export default function PlayScreen({ navigation, route }: PlayScreenProps) {
         />
       ) : (
         <>
-          <ChessWorkspace {...board} />
+          <ChessWorkspace {...board} maxHeight={compact.layoutHeight && compact.layoutHeight - MIN_PANEL_HEIGHT} />
           {panel}
         </>
       )}
@@ -193,7 +196,7 @@ function Action({ label, onPress, disabled }: { label: string; onPress: () => vo
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#2c2c2c' },
-  panel: { flex: 1, paddingHorizontal: 8, paddingTop: 8, gap: 8 },
+  panel: { flexGrow: 1, flexShrink: 0, flexBasis: MIN_PANEL_HEIGHT, paddingHorizontal: 8, paddingTop: 8, gap: 8 },
   opponent: { color: '#aaa', fontSize: 12 },
   status: { color: '#e0e0e0', fontSize: 15, marginTop: 2 },
   result: { color: '#fff', fontWeight: '700' },

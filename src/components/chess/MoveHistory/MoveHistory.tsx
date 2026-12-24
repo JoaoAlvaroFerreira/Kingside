@@ -31,8 +31,8 @@ interface MoveHistoryProps {
   onAddComment?: (nodeId: string) => void;
   onDeleteMove?: (nodeId: string) => void;
   onSettingsPress?: () => void;
-  /** Play against the computer from the position after this move, or from the start on null. */
-  onPlayFrom?: (nodeId: string | null) => void;
+  /** Play against the computer from the position after this move. */
+  onPlayFrom?: (nodeId: string) => void;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -259,7 +259,6 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
         onGoToStart={onGoToStart}
         onGoToEnd={onGoToEnd}
         onSettingsPress={onSettingsPress}
-        onPlayPress={onPlayFrom && (() => onPlayFrom(currentNodeId))}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
       />

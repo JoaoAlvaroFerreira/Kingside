@@ -22,6 +22,10 @@ import { useCandidateMoves, CandidateSource } from '@hooks/useCandidateMoves';
 
 /** Below this board size the side column is too short for a full-height comment. */
 const SHORT_BOARD = 400;
+/** Kept free for a comment even when there is none, so the board does not resize between moves. */
+const COMMENT_RESERVE = 48;
+/** Padding above the board and the gap under it. */
+const STACK_GAPS = 8;
 
 interface ChessWorkspaceProps {
   // Board control
@@ -72,6 +76,9 @@ interface ChessWorkspaceProps {
   // constrained container whose width is smaller than what useWindowDimensions reports.
   maxBoardSize?: number;
 
+  /** Stacked layout only: height the board, engine lines and comment may take together. */
+  maxHeight?: number;
+
   // Content for a column beside the board, under the engine lines. Forces the side-by-side
   // arrangement, with the board sized by maxBoardSize rather than half the window.
   sidePanel?: React.ReactNode;
@@ -99,6 +106,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   currentMoveIndexOverride,
   verticalOffset = 0,
   maxBoardSize,
+  maxHeight,
   sidePanel,
   sidePanelHeight,
 }) => {
@@ -107,6 +115,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   const settings = screenSettings[screenKey];
 
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [engineLinesHeight, setEngineLinesHeight] = useState(0);
 
   const orientation = orientationOverride || settings.orientation;
   const engineEnabled = Boolean(settings.engineEnabled);
@@ -141,10 +150,12 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
     : moveTree?.getCurrentNode()?.comment;
 
   const halfWindow = width * 0.5 - evalBarReserved - boardBorder;
-  const windowHeightBudget = height - 80 - verticalOffset;
+  const heightBudget = maxHeight === undefined
+    ? height - 80 - verticalOffset
+    : maxHeight - (engineLineCount > 0 ? engineLinesHeight : 0) - (moveTree ? COMMENT_RESERVE : 0) - boardBorder - STACK_GAPS;
   const availableForBoard = sidePanel && maxBoardSize
     ? maxBoardSize
-    : Math.min(isWideScreen ? halfWindow : width - evalBarReserved - boardBorder, windowHeightBudget);
+    : Math.min(isWideScreen ? halfWindow : width - evalBarReserved - boardBorder, heightBudget);
 
   // Board size setting scales the board down from max available.
   // XL = 100% (current behavior), smaller sizes free up space for move history / tabs.
@@ -200,7 +211,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
       <View style={[styles.mainContent, isWideScreen && styles.mainContentWide]}>
 
         {/* ── Left / top: board + optional eval bar ── */}
-        <View style={styles.boardSection}>
+        <View style={!isWideScreen && styles.boardSection}>
           <View style={styles.boardRow}>
             {evalBarVisible && (
               <EvalBar
@@ -244,7 +255,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
 
         {/* ── Narrow: engine lines below board ── */}
         {!isWideScreen && engineLineCount > 0 && (
-          <View style={styles.engineLinesNarrow}>
+          <View style={styles.engineLinesNarrow} onLayout={e => setEngineLinesHeight(e.nativeEvent.layout.height)}>
             <EngineLines evaluation={activeEval} lineCount={engineLineCount} />
           </View>
         )}
@@ -277,6 +288,7 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: 4,
     alignItems: 'center',
+    flexShrink: 1,
   },
   // Wide: fill the parent flex container
   containerWide: {
@@ -284,16 +296,17 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   mainContent: {
+    alignSelf: 'stretch',
     gap: 4,
   },
   mainContentWide: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    alignSelf: 'stretch',
     gap: 8,
   },
   boardSection: {
+    alignSelf: 'center',
   },
   boardRow: {
     flexDirection: 'row',
@@ -303,6 +316,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     marginHorizontal: 8,
     marginTop: 4,
+    flexShrink: 1,
     backgroundColor: '#3a3a3a',
     borderRadius: 6,
     borderLeftWidth: 3,

@@ -20,6 +20,8 @@ interface SettingsModalProps {
   onClose: () => void;
   screenKey: ScreenKey;
   currentSettings: ScreenSettings;
+  /** Play against the computer from the position on the board. */
+  onPlayFromPosition?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -27,6 +29,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   screenKey,
   currentSettings,
+  onPlayFromPosition,
 }) => {
   const updateScreenSettings = useStore(s => s.updateScreenSettings);
 
@@ -49,6 +52,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       visibleTabs,
     });
     onClose();
+  };
+
+  // Saves first, so a changed orientation is also the side you play
+  const handlePlay = async () => {
+    await handleSave();
+    onPlayFromPosition?.();
   };
 
   const handleCancel = () => {
@@ -315,6 +324,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Text style={styles.saveButtonText}>Save</Text>
             </TouchableOpacity>
           </View>
+          {onPlayFromPosition && (
+            <TouchableOpacity style={styles.playButton} onPress={handlePlay}>
+              <Text style={styles.playButtonText}>Play from position</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </Modal>
@@ -452,6 +466,19 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     fontSize: 11,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  playButton: {
+    marginHorizontal: 12,
+    marginBottom: 12,
+    paddingVertical: 12,
+    borderRadius: 4,
+    backgroundColor: '#455a64',
+    alignItems: 'center',
+  },
+  playButtonText: {
+    fontSize: 13,
     fontWeight: '600',
     color: '#fff',
   },

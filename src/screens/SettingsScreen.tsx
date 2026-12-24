@@ -22,6 +22,7 @@ import { AboutSection } from '@components/settings/AboutSection';
 import { BoardAppearanceSection } from '@components/settings/BoardAppearanceSection';
 import { ComputerOpponentSection } from '@components/settings/ComputerOpponentSection';
 import { TrainingReminderSection } from '@components/settings/TrainingReminderSection';
+import { VoiceSection } from '@components/settings/VoiceSection';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { BookBuilder } from '@services/books/BookBuilder';
@@ -487,6 +488,8 @@ ${msg}`)) void runRestore();
 
 
         <ComputerOpponentSection />
+
+        <VoiceSection />
 
         <TrainingReminderSection />
 

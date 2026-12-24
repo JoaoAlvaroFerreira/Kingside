@@ -29,6 +29,7 @@ class MainApplication : Application(), ReactApplication {
               add(LineCompleteSoundPackage())
               add(MaiaPackage())
               add(TrainingReminderPackage())
+              add(VoicePackage())
             }
 
           override fun getJSMainModuleName(): String = ".expo/.virtual-metro-entry"

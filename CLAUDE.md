@@ -374,6 +374,11 @@ bars. Game Review does the same only on a short screen (`isCompact`, height < 60
 Turning Move History off removes the Moves tab, not the arrows: `MoveNavBar` then sits under
 the tabs, so it is also where the settings gear stays reachable.
 
+In portrait nothing scrolls, so the tabs keep `MIN_TABS_HEIGHT` whatever is above them: a long
+comment shrinks first, then the board (`ChessWorkspace`'s `maxHeight`). Without that floor, engine
+lines plus a comment pushed the arrows off the screen. Anything new above the tabs must be measured
+into it.
+
 ## Repertoire import
 
 One automatic path, no format checkboxes: `parsePgn` -> `buildChapters` (`services/pgn`).
@@ -547,11 +552,13 @@ process. For the same reason nothing about the engine may be put behind Pro.
   one, repeats every `setoption`, and hands the handler `ENGINE_RESTARTED` so `EngineAnalyzer`
   runs the lost search again. An engine that dies before its first `readyok` is not retried.
 - It exits when stdin closes, so it never outlives the app.
+- `StockfishBridge` counts its users: when Android rebuilds the activity (a text size change), the
+  new screen mounts before the old one unmounts, and a plain stop left the engine dead.
 
 ## Playing against the computer (Maia-3)
 
-Play Computer (drawer) and `PlayFrom` share `PlayScreen`. `PlayFrom` opens from **Play** beside the
-arrows and the long-press menu of any analysis board, and from the training session's ••• menu. Free on purpose, and it must stay so: Maia is AGPL, so the Stockfish rules above
+Play Computer (drawer) and `PlayFrom` share `PlayScreen`. `PlayFrom` opens from the bottom of the
+gear menu and the long-press menu of any analysis board (never beside the arrows), and from the training session's ••• menu. Free on purpose, and it must stay so: Maia is AGPL, so the Stockfish rules above
 apply to it too (own process, never `System.loadLibrary`, never behind Pro).
 
 - `cpp/maia/maia.cpp` is a dependency-free C++ port of Maia-3 5M, built by the app's own CMake into
@@ -563,6 +570,18 @@ apply to it too (own process, never `System.loadLibrary`, never behind Pro).
   stops it on leaving.
 - With *Follow master games* the reply comes from `gameCandidates('master')` while that has moves.
 - Rating and that toggle are the `computerOpponent` setting. Ratings are Lichess ratings.
+
+## Voice (Android)
+
+`Voice.kt` wraps the phone's own text to speech and speech recognition; `services/speech` holds the
+rest. Built for blindfold training and play, and tried out in Settings > Voice.
+
+- `spokenMove` writes a SAN move as it is said. `matchSpokenMove` goes the other way, and only ever
+  answers with legal moves: exact first, then with parts left out, then with a rhyming letter
+  (b, c, d, e, g), which it marks as a guess. Several moves back means ask the user which.
+- Recognition runs on the device where Android offers it. The offline model is a separate download,
+  so without it the ordinary recognizer answers, which may send audio out: `onDevice` says which.
+- Voices needing a network connection are left out.
 
 ## Engine output handlers
 

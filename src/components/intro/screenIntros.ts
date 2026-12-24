@@ -40,7 +40,7 @@ export const SCREEN_INTROS = {
       'Play against Maia, a computer trained to move like a person of a chosen rating, mistakes included.',
       'Pick its rating in Settings. It can also follow your master games through the opening.',
       'To try another move, step back and play it.',
-      'To start from any position, tap Play or long-press a move on the Analysis Board or in a repertoire chapter, or use ••• while training.',
+      'To start from any position, open the gear menu or long-press a move on the Analysis Board or in a repertoire chapter, or use ••• while training.',
     ],
   },
   Games: {
