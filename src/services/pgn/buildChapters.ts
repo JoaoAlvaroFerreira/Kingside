@@ -4,15 +4,24 @@
  */
 import { MoveTree, MoveNode, SerializedMoveTree } from '@utils/MoveTree';
 import { normalizeFen } from '@/types/repertoire.types';
+import { START_FEN as START } from './startFen';
 import type { RepertoireColor } from '@types';
 import { openingOf } from '@services/openings/openingNames';
 import { PGNService, ParsedGame, Drills } from './PGNService';
-import { groupByAuthor, groupByOpening, describeChapter, countLines, countMoves } from './chapterGrouping';
+import { Grouping, groupByAuthor, groupByOpening, describeChapter, countLines, countMoves } from './chapterGrouping';
 
 export interface BuiltChapter {
   name: string;
   moveTree: SerializedMoveTree;
   lines: string[];
+}
+
+/** What decided the chapters. */
+export type ChapterSource = Grouping<ParsedGame>['source'];
+
+export interface BuiltRepertoire {
+  chapters: BuiltChapter[];
+  source: ChapterSource;
 }
 
 /** Chapters and games to read, not to be tested on. */
@@ -31,8 +40,6 @@ const GAMES_PER_CHECKPOINT = 25;
 
 export type BuildPhase = 'Naming chapters' | 'Reading moves';
 export type Checkpoint = (done: number, total: number, phase: BuildPhase) => Promise<void>;
-
-const START = normalizeFen(new MoveTree().getStartFen());
 
 /** One tree, so one start position; a chapter has a section per start it cannot join up. */
 interface Section {
@@ -91,7 +98,7 @@ export async function buildChapters(
   games: ParsedGame[],
   color: RepertoireColor,
   checkpoint: Checkpoint = async () => {},
-): Promise<BuiltChapter[]> {
+): Promise<BuiltRepertoire> {
   let grouping = groupByAuthor(games);
   if (!grouping) {
     const openings = new Map<ParsedGame, string[]>();
@@ -181,7 +188,7 @@ export async function buildChapters(
     const ordered = [...sections].sort(([a], [b]) => Number(b === START) - Number(a === START));
     ordered.forEach(([, section], i) => {
       const { tree } = section;
-      if (tree.getRootMoves().length === 0) return;
+      if (tree.getRootMoves().length === 0 && !tree.getRootComment()) return;
       const title = describeChapter(name, openingOf(tree));
       chapters.push({
         name: i === 0 ? title : `${title} (position ${i + 1})`,
@@ -191,5 +198,5 @@ export async function buildChapters(
     });
   }
 
-  return chapters;
+  return { chapters, source: grouping.source };
 }

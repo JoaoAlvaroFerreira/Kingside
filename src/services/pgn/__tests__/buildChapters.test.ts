@@ -1,4 +1,4 @@
-import { buildChapters, BuiltChapter } from '../buildChapters';
+import { buildChapters as build, BuiltChapter } from '../buildChapters';
 import { PGNService } from '../PGNService';
 import { LineExtractor } from '@services/training/LineExtractor';
 import type { RepertoireColor } from '@types';
@@ -7,6 +7,8 @@ const parse = (...games: [string, string, string?][]) =>
   PGNService.parseMultipleGames(games.map(([chapter, moves, fen]) =>
     `[ChapterName "${chapter}"]\n${fen ? `[SetUp "1"]\n[FEN "${fen}"]\n` : ''}\n${moves} *`
   ).join('\n\n'));
+
+const buildChapters = async (...args: Parameters<typeof build>) => (await build(...args)).chapters;
 
 const linesOf = (chapter: BuiltChapter, color: RepertoireColor = 'white') =>
   LineExtractor.fromChapter({ ...chapter, id: 'c' } as any, 'r', color)

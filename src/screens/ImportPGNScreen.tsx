@@ -7,7 +7,7 @@ import { PGNService } from '@services/pgn/PGNService';
 import { decodeCp1252, isMisdecoded } from '@services/pgn/decodePgn';
 import { buildChapters } from '@services/pgn/buildChapters';
 import { addChapters, matchingChapter, suggestColor } from '@services/pgn/importDraft';
-import { ImportPreview, DraftRepertoire } from '@components/ImportPreview';
+import { ImportPreview, DraftRepertoire, UnreadableGames } from '@components/ImportPreview';
 import { ImportDestination } from '@components/repertoire/ImportDestination';
 import { OpeningClassifier } from '@services/openings/OpeningClassifier';
 import { LichessService } from '@services/lichess/LichessService';
@@ -69,10 +69,18 @@ class ImportAbortedError extends Error {
 type ParsedGames = ReturnType<typeof PGNService.parseMultipleGames>;
 type ColorGroup = { color: RepertoireColor; games: ParsedGames };
 
-function reportUnreadable(skippedGames: number, truncatedGames: number): void {
+type Preview = { groups: ColorGroup[]; drafts: DraftRepertoire[]; unreadable: UnreadableGames };
+
+const MAX_NAMED = 8;
+
+function reportUnreadable({ skipped, cut }: UnreadableGames): void {
+  const named = (labels: string[]) => [
+    ...labels.slice(0, MAX_NAMED),
+    ...(labels.length > MAX_NAMED ? [`and ${labels.length - MAX_NAMED} more`] : []),
+  ].join('\n');
   const parts = [
-    skippedGames > 0 && `${skippedGames} game(s) could not be read and were skipped.`,
-    truncatedGames > 0 && `${truncatedGames} game(s) contain a move that cannot be played; the main line stops there.`,
+    skipped.length > 0 && `${skipped.length} game(s) could not be read and were skipped:\n${named(skipped)}`,
+    cut.length > 0 && `${cut.length} game(s) contain a move that cannot be played; the main line stops there:\n${named(cut)}`,
   ].filter(Boolean);
   if (parts.length > 0) Alert.alert('Some content could not be read', parts.join('\n\n'));
 }
@@ -96,7 +104,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   const [showBookFile, setShowBookFile] = useState(false);
   const [addToExisting, setAddToExisting] = useState(false);
   const [addToId, setAddToId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ groups: ColorGroup[]; drafts: DraftRepertoire[] } | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [savedFraction, setSavedFraction] = useState(0);
   const savedRef = useRef(false);
@@ -328,7 +336,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       setProgress({ current: 0, total: 0, phase: 'Grouping chapters...' });
       await new Promise(resolve => requestAnimationFrame(resolve));
 
-      const chapters = await buildChapters(group.games, group.color, async (current, total, phase) => {
+      const { chapters, source } = await buildChapters(group.games, group.color, async (current, total, phase) => {
         setProgress({ current, total, phase: `${phase}...` });
         await new Promise(resolve => requestAnimationFrame(resolve));
         throwIfAborted();
@@ -336,6 +344,8 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       if (chapters.length === 0) continue;
       drafts.push({
         color: group.color,
+        games: group.games.length,
+        source,
         chapters: chapters.map(chapter => ({ ...chapter, key: generateId() })),
       });
     }
@@ -368,7 +378,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     try {
       const drafts = await buildDrafts(groups);
       setColor(groups[0].color);
-      setPreview({ groups, drafts });
+      setPreview({ ...preview, groups, drafts });
     } catch (error: any) {
       if (!(error instanceof ImportAbortedError)) Alert.alert('Rebuild Failed', error?.message || String(error));
     } finally {
@@ -403,7 +413,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     }
   };
 
-  const writePreview = async (preview: { groups: ColorGroup[]; drafts: DraftRepertoire[] }) => {
+  const writePreview = async (preview: Preview) => {
     if (addTo) {
       await updateRepertoire({
         ...addTo,
@@ -456,7 +466,11 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     deadlineRef.current = Date.now() + IMPORT_TIMEOUT_MS;
 
     let games: ReturnType<typeof PGNService.parseMultipleGames> = [];
-    let skipped = 0;
+    let skipped: string[] = [];
+    const unreadable = (): UnreadableGames => ({
+      skipped,
+      cut: games.filter(game => game.truncated).map(game => game.label ?? ''),
+    });
 
     try {
       console.log('Starting PGN import, target:', target);
@@ -503,7 +517,8 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
           return false;
         }
 
-        setPreview({ groups, drafts: await buildDrafts(groups) });
+        const drafts = await buildDrafts(groups);
+        setPreview({ groups, drafts, unreadable: unreadable() });
         setIsImporting(false);
         setFileSelected(false);
 
@@ -571,7 +586,8 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
       cancelRequestedRef.current = false;
       deadlineRef.current = 0;
     }
-    reportUnreadable(skipped, games.filter(g => g.truncated).length);
+    // A repertoire's preview says this itself
+    if (target !== 'repertoire') reportUnreadable(unreadable());
     return true;
   };
 
@@ -631,6 +647,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     return (
       <ImportPreview
         drafts={preview.drafts}
+        unreadable={preview.unreadable}
         onChange={(index, chapters) => setPreview(current => current && {
           ...current,
           drafts: current.drafts.map((draft, i) => (i === index ? { ...draft, chapters } : draft)),

@@ -1,7 +1,8 @@
 /** The corrections available between building chapters from a file and saving them. */
-import { MoveTree, MoveNode, SerializedMoveTree } from '@utils/MoveTree';
+import { MoveTree, MoveNode, SerializedMoveTree, mergeArrows, mergeHighlights } from '@utils/MoveTree';
 import type { Chapter, RepertoireColor } from '@types';
 import type { BuiltChapter } from './buildChapters';
+import { joinComments } from './comments';
 
 export interface DraftChapter extends BuiltChapter {
   key: string;
@@ -27,10 +28,10 @@ function mergeContent(base: Content, extra: Content): { moveTree: SerializedMove
       tree.select(parent);
       if (!tree.addMove(node.san)) continue;
       const target = tree.getCurrentNode()!;
-      target.comment ??= node.comment;
+      target.comment = joinComments(target.comment, node.comment);
       target.nags ??= node.nags;
-      target.arrows ??= node.arrows;
-      target.highlights ??= node.highlights;
+      target.arrows = mergeArrows(target.arrows, node.arrows);
+      target.highlights = mergeHighlights(target.highlights, node.highlights);
       target.eval ??= node.eval;
       added.set(node.id, target);
       graft(node.children, target);
@@ -39,6 +40,7 @@ function mergeContent(base: Content, extra: Content): { moveTree: SerializedMove
   const other = MoveTree.fromJSON(extra.moveTree);
   graft(other.getRootMoves(), null);
   tree.goToStart();
+  tree.setRootComment(joinComments(tree.getRootComment(), other.getRootComment()));
 
   if (!base.lines && !extra.lines) return { moveTree: tree.toJSON() };
 

@@ -5,7 +5,7 @@ import { LineExtractor } from '@services/training/LineExtractor';
 import type { Chapter } from '@types';
 
 const draft = async (name: string, moves: string): Promise<DraftChapter> => {
-  const [chapter] = await buildChapters(
+  const { chapters: [chapter] } = await buildChapters(
     PGNService.parseMultipleGames(`[ChapterName "${name}"]\n\n${moves} *`), 'white'
   );
   return { ...chapter, key: name };
@@ -35,7 +35,7 @@ describe('merging chapters', () => {
   });
 
   it('leaves a chapter starting elsewhere on its own', async () => {
-    const [endgame] = await buildChapters(PGNService.parseMultipleGames(
+    const { chapters: [endgame] } = await buildChapters(PGNService.parseMultipleGames(
       '[ChapterName "E"]\n[SetUp "1"]\n[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 *'
     ), 'white');
     const chapters = [await draft('A', '1. d4'), { ...endgame, key: 'E' }];

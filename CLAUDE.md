@@ -285,7 +285,7 @@ src/
 │   │   ├── DatabaseService.ts          # SQLite (games + repertoires + settings)
 │   │   ├── WebDatabaseService.ts       # Web stub
 │   │   └── MigrationService.ts         # Schema migrations + AsyncStorage→SQLite
-│   ├── backup/BackupService.ts         # Export/restore the SQLite file (SAF + document picker)
+│   ├── backup/BackupService.ts         # Export/restore the SQLite file (saveToFolder + document picker)
 │   └── training/
 │       ├── LineExtractor.ts            # Drillable lines from a MoveTree
 │       └── BreadthFirstTrainer.ts      # BFS queue of user-decision positions
@@ -394,6 +394,15 @@ One automatic path, no format checkboxes: `parsePgn` -> `buildChapters` (`servic
   a book gives trees, where every opponent reply is drilled and own alternatives are only
   accepted.
 - Games starting mid-line are joined to the moves that lead there.
+- **No comment is dropped** (`comments.ts`): games sharing a move add their paragraphs to it, text
+  before a move is joined to the text after it, text on a null move goes to the position before,
+  and a chapter with only text is kept for reading. So importing a file again into its repertoire
+  fills in comments without touching ids or lines.
+- The preview says how many games became how many chapters and why (`ChapterSource`), and names the
+  games that could not be read.
+- *Export as PGN* (`exportPgn.ts`, in an open repertoire) writes a game per chapter, and importing
+  it gives the same chapters and moves. Drill lines have no place in a PGN, so they are worked out
+  again on import.
 - Nothing is written until the preview (`ImportPreview`) is saved. Adding a file to an
   existing repertoire folds same-named chapters into the old ones, which keeps their ids and
   so their training history (`importDraft.ts`).

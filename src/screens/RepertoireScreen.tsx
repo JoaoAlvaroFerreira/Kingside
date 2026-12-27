@@ -2,6 +2,9 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, Platform, Switch } from 'react-native';
 import { useStore } from '@store';
 import { RepertoireColor, OpeningType, Repertoire, isRepertoireActive } from '@types';
+import * as FileSystem from 'expo-file-system/legacy';
+import { saveToFolder } from '@services/backup/saveToFolder';
+import { repertoireToPgn } from '@services/pgn/exportPgn';
 import { getChapterStats, formatLastStudied } from '@utils/chapterUtils';
 
 interface RepertoireScreenProps {
@@ -19,6 +22,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
   const [expandedRepertoire, setExpandedRepertoire] = useState<string | null>(null);
   const [editingRepertoire, setEditingRepertoire] = useState<string | null>(null);
   const [editedName, setEditedName] = useState('');
+  const [exporting, setExporting] = useState<string | null>(null);
   const [editingChapter, setEditingChapter] = useState<string | null>(null);
   const [editedChapterName, setEditedChapterName] = useState('');
   // Chapters render in pages: each row walks its move tree for stats, so a
@@ -78,6 +82,26 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
   const handleCancelEdit = () => {
     setEditingRepertoire(null);
     setEditedName('');
+  };
+
+  const handleExport = async (repertoire: Repertoire) => {
+    if (Platform.OS !== 'android') {
+      Alert.alert('Export', 'Exporting is currently Android only.');
+      return;
+    }
+    const fileName = `${repertoire.name.replace(/[\\/:*?"<>|]/g, '_')}.pgn`;
+    setExporting(repertoire.id);
+    try {
+      const saved = await saveToFolder(
+        fileName, () => repertoireToPgn(repertoire), FileSystem.EncodingType.UTF8
+      );
+      if (saved) Alert.alert('Repertoire Exported', `Saved ${fileName}.`);
+    } catch (error: any) {
+      console.error('RepertoireScreen: Export failed:', error);
+      Alert.alert('Export Failed', error?.message || String(error));
+    } finally {
+      setExporting(null);
+    }
   };
 
   const handleDeleteRepertoire = (repertoire: Repertoire) => {
@@ -365,6 +389,16 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
 
                   {expandedRepertoire === repertoire.id && (
                     <View style={styles.chaptersContainer}>
+                      <TouchableOpacity
+                        style={styles.exportButton}
+                        onPress={() => handleExport(repertoire)}
+                        disabled={exporting !== null}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.showMoreText}>
+                          {exporting === repertoire.id ? 'Exporting…' : 'Export as PGN'}
+                        </Text>
+                      </TouchableOpacity>
                       {repertoire.chapters.slice(0, visibleChapters).map((chapter) => (
                         <View key={chapter.id} style={styles.chapterItem}>
                           {editingChapter === chapter.id ? (
@@ -464,6 +498,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#2c2c2c',
     borderRadius: 6,
     marginTop: 4,
+  },
+  exportButton: {
+    paddingVertical: 10,
+    alignItems: 'flex-end',
   },
   showMoreText: {
     color: '#4a9eff',

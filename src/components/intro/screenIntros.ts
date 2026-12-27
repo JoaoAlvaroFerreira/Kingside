@@ -15,6 +15,7 @@ export const SCREEN_INTROS = {
       'Import your openings from a PGN file, pasted text or a Lichess study.',
       'The import is split into chapters, which you can check and rename before saving.',
       'Tap a repertoire to see its chapters, then a chapter to study it.',
+      'An open repertoire can also be exported as a PGN file, comments and arrows included.',
     ],
   },
   Training: {

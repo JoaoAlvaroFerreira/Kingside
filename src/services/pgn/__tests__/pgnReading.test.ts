@@ -67,18 +67,36 @@ describe('reading imperfect PGNs', () => {
     expect(linesOf('1. e4 (1. d4 d5) (1. c4) 1... c5')).toEqual(['e4 c5', 'd4 d5', 'c4']);
   });
 
-  it('skips and counts a game with an impossible start position', () => {
+  it('skips and names a game with an impossible start position', () => {
     const bad = '[Event "A"]\n[SetUp "1"]\n[FEN "8/8/8/8/8/8/8/8 w - - 0 1"]\n\n*';
     const good = '[Event "B"]\n\n1. e4 *';
     const { games, skipped } = PGNService.parsePgn(`${bad}\n\n${good}`);
     expect(games.map(g => g.headers.Event)).toEqual(['B']);
-    expect(skipped).toBe(1);
+    expect(skipped).toEqual(['Game 1: A']);
+  });
+
+  it('reads a comment between a number and its move', () => {
+    const tree = treeOf('1. e4 {A} 1... {B} e5 {C} 2. {D} Nf3');
+    expect(tree.getRootMoves()[0].comment).toBe('A B');
+    expect(paths(tree.getRootMoves())).toEqual(['e4 e5 Nf3']);
+  });
+
+  it('reads past an arrow command cut off by the end of its comment', () => {
+    const [e4] = treeOf('1. e4 {[%csl Gb4] [%cal} e5').getRootMoves();
+    expect(e4.highlights).toHaveLength(1);
+    expect(e4.children[0].san).toBe('e5');
+  });
+
+  it('ignores a byte order mark decoded as Windows-1252', () => {
+    const { games, skipped } = PGNService.parsePgn('\u00EF\u00BB\u00BF[Event "A"]\n\n1. e4 *');
+    expect(games.map(g => g.headers.Event)).toEqual(['A']);
+    expect(skipped).toEqual([]);
   });
 
   it('ignores % escape lines', () => {
     const { games, skipped } = PGNService.parsePgn('% BOOKTITLE x\n[Event "A"]\n\n1. e4 *');
     expect(games).toHaveLength(1);
-    expect(skipped).toBe(0);
+    expect(skipped).toEqual([]);
   });
 });
 

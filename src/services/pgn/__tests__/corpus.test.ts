@@ -12,7 +12,7 @@ import { pgnFiles, readPgn, corpusRoot } from './corpus';
       const { games, skipped } = PGNService.parsePgn(readPgn(file));
       games.forEach(game => PGNService.toMoveTree(game));
       const cut = games.filter(g => g.truncated).length;
-      return `${path.basename(file).slice(0, 60).padEnd(60)} games ${games.length} skipped ${skipped} cut ${cut}`;
+      return `${path.basename(file).slice(0, 60).padEnd(60)} games ${games.length} skipped ${skipped.length} cut ${cut}`;
     });
     process.stdout.write(`${report.join('\n')}\n`);
     expect(report.length).toBeGreaterThan(0);

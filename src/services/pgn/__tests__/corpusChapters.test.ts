@@ -16,7 +16,7 @@ import { pgnFiles, readPgn, corpusRoot } from './corpus';
       const started = Date.now();
       // The side is the user's choice at import; here, whichever finds more to drill
       const built = await Promise.all((['white', 'black'] as const).map(async color => {
-        const chapters = await buildChapters(games, color);
+        const { chapters } = await buildChapters(games, color);
         const counts = chapters.map((chapter, i) =>
           LineExtractor.fromChapter({ ...chapter, id: `${i}` } as any, 'r', color).length);
         return { color, chapters, counts, total: counts.reduce((a, b) => a + b, 0) };

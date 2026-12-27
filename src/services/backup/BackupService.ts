@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
+import { saveToFolder } from './saveToFolder';
 import { DatabaseService } from '@services/database/DatabaseService';
 
 export interface BackupResult {
@@ -15,12 +16,7 @@ const backupFileName = (): string => {
 };
 
 class BackupServiceClass {
-  /**
-   * Write a copy of the SQLite database to a folder the user picks.
-   *
-   * Uses the Storage Access Framework rather than a share sheet so the file
-   * lands somewhere the user can find again without any extra native module.
-   */
+  /** Write a copy of the SQLite database to a folder the user picks. */
   async exportDatabase(): Promise<BackupResult> {
     if (Platform.OS !== 'android') {
       return { status: 'error', message: 'Backup export is currently Android only.' };
@@ -36,24 +32,12 @@ class BackupServiceClass {
         return { status: 'error', message: 'No database file found to export.' };
       }
 
-      const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-      if (!permission.granted) {
-        return { status: 'cancelled', message: 'Export cancelled.' };
-      }
-
-      const contents = await FileSystem.readAsStringAsync(dbPath, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
       const name = backupFileName();
-      const targetUri = await FileSystem.StorageAccessFramework.createFileAsync(
-        permission.directoryUri,
-        name,
-        'application/octet-stream'
+      const encoding = FileSystem.EncodingType.Base64;
+      const saved = await saveToFolder(
+        name, () => FileSystem.readAsStringAsync(dbPath, { encoding }), encoding
       );
-      await FileSystem.writeAsStringAsync(targetUri, contents, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      if (!saved) return { status: 'cancelled', message: 'Export cancelled.' };
 
       const sizeMb = ((info as { size?: number }).size ?? 0) / (1024 * 1024);
       return { status: 'ok', message: `Saved ${name} (${sizeMb.toFixed(1)} MB).` };

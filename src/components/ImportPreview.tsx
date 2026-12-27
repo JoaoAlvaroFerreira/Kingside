@@ -2,15 +2,28 @@
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { RepertoireColor } from '@types';
+import { normalizeFen } from '@/types/repertoire.types';
+import type { ChapterSource } from '@services/pgn/buildChapters';
 import { DraftChapter, mergeSelected, moveChapter } from '@services/pgn/importDraft';
+import { START_FEN } from '@services/pgn/startFen';
 
 export interface DraftRepertoire {
   color: RepertoireColor;
   chapters: DraftChapter[];
+  /** How many games of the file it was built from, and what decided the chapters. */
+  games: number;
+  source: ChapterSource;
+}
+
+/** Labels of the games an import could not take in whole. */
+export interface UnreadableGames {
+  skipped: string[];
+  cut: string[];
 }
 
 interface Props {
   drafts: DraftRepertoire[];
+  unreadable: UnreadableGames;
   onChange: (index: number, chapters: DraftChapter[]) => void;
   /** Whether a chapter will be folded into one the repertoire already has. */
   joinsExisting: (chapter: DraftChapter) => boolean;
@@ -25,11 +38,65 @@ interface Props {
 }
 
 type Row =
-  | { kind: 'heading'; key: string; color: RepertoireColor; count: number; lines: number }
+  | { kind: 'heading'; key: string; draft: DraftRepertoire }
   | { kind: 'chapter'; key: string; draft: number; chapter: DraftChapter };
 
-const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+const count = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
 const title = (color: RepertoireColor) => (color === 'white' ? 'White' : 'Black');
+
+const SOURCE_NOTE: Record<ChapterSource, string> = {
+  header: 'Games are grouped by the chapter names in the file.',
+  'each-game': 'Each game in the file is a chapter.',
+  openings: 'The file names no chapters, so games are grouped by opening.',
+};
+
+/** How the file's games became these chapters, and what the unusual ones are. */
+function DraftSummary({ draft }: { draft: DraftRepertoire }) {
+  const { chapters, games, source } = draft;
+  const lines = chapters.reduce((sum, chapter) => sum + chapter.lines.length, 0);
+  const reading = chapters.filter(chapter => chapter.lines.length === 0).length;
+  const elsewhere = chapters.filter(c => normalizeFen(c.moveTree.startFen) !== START_FEN).length;
+  return (
+    <View style={styles.summary}>
+      <Text style={styles.heading}>
+        {title(draft.color)}: {count(games, 'game')} → {count(chapters.length, 'chapter')}
+      </Text>
+      <Text style={styles.note}>
+        {SOURCE_NOTE[source]} {count(lines, 'line')} to drill.
+      </Text>
+      {reading > 0 && (
+        <Text style={styles.note}>
+          {reading} reading only: text and model games, never drilled.
+        </Text>
+      )}
+      {elsewhere > 0 && (
+        <Text style={styles.note}>
+          {elsewhere} from a set-up position: their games don’t start at move one, and nothing else in the
+          file leads there. A chapter with several such positions is split into numbered parts.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** What was left out, by name, so it can be looked up in the file. */
+function UnreadableNotice({ skipped, cut }: UnreadableGames) {
+  const [open, setOpen] = useState(false);
+  if (skipped.length + cut.length === 0) return null;
+  return (
+    <TouchableOpacity style={[styles.colorBar, styles.warning]} onPress={() => setOpen(!open)}>
+      {skipped.length > 0 && (
+        <Text style={styles.colorText}>{count(skipped.length, 'game')} could not be read and will be missing.</Text>
+      )}
+      {open && skipped.map(label => <Text key={label} style={styles.unreadable}>{label}</Text>)}
+      {cut.length > 0 && (
+        <Text style={styles.colorText}>{count(cut.length, 'game')} cut short at a move that cannot be played.</Text>
+      )}
+      {open && cut.map(label => <Text key={label} style={styles.unreadable}>{label}</Text>)}
+      <Text style={styles.unreadable}>{open ? 'Tap to hide' : 'Tap to see which'}</Text>
+    </TouchableOpacity>
+  );
+}
 
 export function ImportPreview(props: Props) {
   const { drafts, onChange, suggested } = props;
@@ -40,9 +107,7 @@ export function ImportPreview(props: Props) {
     {
       kind: 'heading' as const,
       key: `heading-${draft.color}`,
-      color: draft.color,
-      count: draft.chapters.length,
-      lines: draft.chapters.reduce((sum, chapter) => sum + chapter.lines.length, 0),
+      draft,
     },
     ...draft.chapters.map(chapter => ({
       kind: 'chapter' as const, key: chapter.key, draft: index, chapter,
@@ -67,13 +132,7 @@ export function ImportPreview(props: Props) {
     onChange(draft, drafts[draft].chapters.map(c => (c.key === key ? { ...c, name } : c)));
 
   const renderRow = ({ item }: { item: Row }) => {
-    if (item.kind === 'heading') {
-      return (
-        <Text style={styles.heading}>
-          {title(item.color)}: {count(item.count, 'chapter')}, {count(item.lines, 'line')}
-        </Text>
-      );
-    }
+    if (item.kind === 'heading') return <DraftSummary draft={item.draft} />;
     const { chapter, draft } = item;
     const isSelected = selected.has(chapter.key);
     return (
@@ -139,6 +198,7 @@ export function ImportPreview(props: Props) {
       <FlatList
         data={rows}
         renderItem={renderRow}
+        ListHeaderComponent={<UnreadableNotice {...props.unreadable} />}
         extraData={[selected, renaming]}
         keyboardShouldPersistTaps="handled"
       />
@@ -171,7 +231,10 @@ const styles = StyleSheet.create({
   colorBar: { marginHorizontal: 12, marginBottom: 8, padding: 12, borderRadius: 8, backgroundColor: '#3a3a3a' },
   warning: { backgroundColor: '#6b4e00' },
   colorText: { color: '#e0e0e0' },
-  heading: { color: '#e0e0e0', fontSize: 16, fontWeight: '600', padding: 12 },
+  summary: { padding: 12, gap: 4 },
+  heading: { color: '#e0e0e0', fontSize: 16, fontWeight: '600' },
+  note: { color: '#999', fontSize: 13 },
+  unreadable: { color: '#cbb994', fontSize: 12, marginTop: 4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

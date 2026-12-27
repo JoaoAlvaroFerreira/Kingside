@@ -24,6 +24,13 @@ export interface MoveNode {
   highlights?: PGNHighlight[];
 }
 
+/** Both sets, the first winning where they mark the same squares. */
+export const mergeArrows = (first: PGNArrow[] = [], second: PGNArrow[] = []): PGNArrow[] =>
+  [...first, ...second.filter(b => !first.some(a => a.from === b.from && a.to === b.to))];
+
+export const mergeHighlights = (first: PGNHighlight[] = [], second: PGNHighlight[] = []): PGNHighlight[] =>
+  [...first, ...second.filter(b => !first.some(a => a.square === b.square))];
+
 export class MoveTree {
   private rootMoves: MoveNode[] = []; // First moves from starting position
   private currentNode: MoveNode | null = null;
@@ -250,51 +257,6 @@ export class MoveTree {
       node = node.children[0] || null;
     }
     return moves;
-  }
-
-  /**
-   * Generate PGN string with variations
-   */
-  toPgn(): string {
-    if (this.rootMoves.length === 0) return '';
-
-    let result = this.nodeToString(this.rootMoves[0], true, true);
-
-    // Add alternative first moves as variations
-    for (let i = 1; i < this.rootMoves.length; i++) {
-      result += ` (${this.nodeToString(this.rootMoves[i], false, true)})`;
-    }
-
-    return result;
-  }
-
-  private nodeToString(node: MoveNode, isMainLine: boolean, needsMoveNumber: boolean): string {
-    let result = '';
-
-    // Add move number prefix
-    if (node.isBlack) {
-      if (needsMoveNumber) {
-        result += `${node.moveNumber}... `;
-      }
-    } else {
-      result += `${node.moveNumber}. `;
-    }
-
-    result += node.san;
-
-    // Continue with children
-    if (node.children.length > 0) {
-      // Add main continuation
-      result += ' ' + this.nodeToString(node.children[0], isMainLine, false);
-
-      // Add variations (non-first children)
-      for (let i = 1; i < node.children.length; i++) {
-        const variation = node.children[i];
-        result += ` (${this.nodeToString(variation, false, true)})`;
-      }
-    }
-
-    return result;
   }
 
   /**

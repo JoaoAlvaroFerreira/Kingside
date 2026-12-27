@@ -5,8 +5,9 @@
 import { parse } from '@mliebelt/pgn-parser';
 import { Chess } from 'chess.js';
 import { UserGame } from '@types';
-import { MoveTree, MoveNode } from '@utils/MoveTree';
+import { MoveTree, MoveNode, mergeArrows, mergeHighlights } from '@utils/MoveTree';
 import { CAL_COLORS } from '@/types/annotation.types';
+import { commentAround, joinComments } from './comments';
 
 export interface ParsedGame {
   headers: Record<string, string>;
@@ -14,6 +15,8 @@ export interface ParsedGame {
   gameComment?: string;
   /** Set when an illegal move cut the main line short while building the tree. */
   truncated?: boolean;
+  /** How to name this game to the user: its place in the file and its players or event. */
+  label?: string;
 }
 
 /** Whether a drill line may run through a move; the first move of a variation is an alternative. */
@@ -28,7 +31,8 @@ export interface MergeOptions {
 
 export interface ParsedPgn {
   games: ParsedGame[];
-  skipped: number;
+  /** Labels of the games that could not be read. */
+  skipped: string[];
 }
 
 const NULL_MOVES = new Set(['--', 'Z0']);
@@ -45,6 +49,16 @@ function normalizeMovetext(pgn: string): string {
         .replace(/(O-O(?:-O)?)N\b/g, '$1')
         .replace(/(\$\d+)(?:N\b|[+=-]+)/g, '$1'))
     .join('\n');
+}
+
+/** Read from the text, since a game that cannot be parsed has no headers. */
+function labelOf(gameText: string, number: number): string {
+  const tag = (key: string): string => {
+    const value = gameText.match(new RegExp(`^\\s*\\[\\s*${key}\\s+"([^"]*)"`, 'm'))?.[1].trim() ?? '';
+    return /^[?*]?$/.test(value) ? '' : value;
+  };
+  const name = [tag('White'), tag('Black')].filter(Boolean).join(' - ') || tag('ChapterName') || tag('Event');
+  return name ? `Game ${number}: ${name}` : `Game ${number}`;
 }
 
 function hasUsableStart(game: ParsedGame): boolean {
@@ -146,7 +160,11 @@ export class PGNService {
       );
     }
 
-    return output;
+    // 4. The parser gives up on a comment between a number and its move, and on an arrow
+    // command cut off by the end of its comment
+    return output
+      .replace(/(\d+\.+)\s*((?:\{[^{}]*\}\s*)+)/g, '$2$1 ')
+      .replace(/\[%\w+\s*(?=\})/g, '');
   }
 
   /**
@@ -157,10 +175,10 @@ export class PGNService {
     return this.parsePgn(pgnString).games;
   }
 
-  /** As parseMultipleGames, also saying how many games could not be read. */
+  /** As parseMultipleGames, also saying which games could not be read. */
   static parsePgn(pgnString: string): ParsedPgn {
-    // Clean input: strip BOM and trim
-    let cleanPgn = normalizeMovetext(pgnString.replace(/^\uFEFF/, '')).trim();
+    // Clean input: strip BOM (also as it looks when decoded as Windows-1252) and trim
+    let cleanPgn = normalizeMovetext(pgnString.replace(/^(?:\uFEFF|\u00EF\u00BB\u00BF)+/, '')).trim();
 
     // Sanitize annotation tokens
     cleanPgn = this.sanitizePgn(cleanPgn);
@@ -175,17 +193,20 @@ export class PGNService {
     // Split into individual game texts, then parse each one independently
     const gameTexts = this.splitPgnIntoGames(cleanPgn);
     const results: ParsedGame[] = [];
+    const skipped: string[] = [];
 
-    for (const gameText of gameTexts) {
+    gameTexts.forEach((gameText, i) => {
       const parsed = this.parseSingleGameText(gameText);
-      if (parsed && hasUsableStart(parsed)) results.push(parsed);
-    }
+      const label = labelOf(gameText, i + 1);
+      if (parsed && hasUsableStart(parsed)) results.push({ ...parsed, label });
+      else skipped.push(label);
+    });
 
     if (results.length === 0) {
       throw new Error('No valid games found in PGN');
     }
 
-    return { games: results, skipped: gameTexts.length - results.length };
+    return { games: results, skipped };
   }
 
   /**
@@ -347,9 +368,11 @@ export class PGNService {
         this.annotate(node, move);
         options.onNode?.(node);
         yield;
-      } else if (!inVariation && !NULL_MOVES.has(san)) {
+      } else {
+        // Authors hang text on a null move; it is about the position it was "played" in
+        this.commentOn(moveTree, before, [move.commentMove, move.commentAfter].filter(Boolean).join(' '));
         // Broken sidelines are usually prose; only a cut main line loses training material
-        parsed.truncated = true;
+        if (!inVariation && !NULL_MOVES.has(san)) parsed.truncated = true;
       }
 
       // Variations replace this move, so they are sound even when the move itself is not
@@ -371,16 +394,22 @@ export class PGNService {
     return ends;
   }
 
+  /** Adds to a position's comment; no node means the start. */
+  private static commentOn(moveTree: MoveTree, node: MoveNode | null, comment: string | undefined): void {
+    if (node) node.comment = joinComments(node.comment, comment);
+    else moveTree.setRootComment(joinComments(moveTree.getRootComment(), comment));
+  }
+
   private static annotate(node: MoveNode, move: any): void {
-    if (move.commentAfter) {
-      node.comment = move.commentAfter.trim() || undefined;
-    }
+    // Several games can play the same move, each with something of its own to say about it
+    node.comment = joinComments(node.comment, commentAround(move.commentMove, node.san, move.commentAfter));
     if (move.commentDiag) {
       this.parseCommentDiag(node, move.commentDiag);
     }
     if (move.nag) {
       const nags = Array.isArray(move.nag) ? move.nag : [move.nag];
-      node.nags = nags.map((n: string) => parseInt(String(n).replace('$', ''), 10));
+      const codes = nags.map((n: string) => parseInt(String(n).replace('$', ''), 10));
+      node.nags = [...new Set<number>([...(node.nags ?? []), ...codes])];
     }
   }
 
@@ -442,24 +471,26 @@ export class PGNService {
     const calRaw = diag.cal ?? diag.colorArrows;
     if (calRaw) {
       const calArr = Array.isArray(calRaw) ? calRaw : [calRaw];
-      node.arrows = calArr
+      const arrows = calArr
         .filter((entry: string) => typeof entry === 'string' && entry.length >= 5)
         .map((entry: string) => ({
           color: CAL_COLORS[entry[0]] ?? '#15781B',
           from: entry.substring(1, 3),
           to: entry.substring(3, 5),
         }));
+      node.arrows = mergeArrows(node.arrows, arrows);
     }
 
     const cslRaw = diag.csl ?? diag.colorFields;
     if (cslRaw) {
       const cslArr = Array.isArray(cslRaw) ? cslRaw : [cslRaw];
-      node.highlights = cslArr
+      const highlights = cslArr
         .filter((entry: string) => typeof entry === 'string' && entry.length >= 3)
         .map((entry: string) => ({
           color: CAL_COLORS[entry[0]] ?? '#15781B',
           square: entry.substring(1, 3),
         }));
+      node.highlights = mergeHighlights(node.highlights, highlights);
     }
   }
 
@@ -477,7 +508,9 @@ export class PGNService {
     moveTree: MoveTree,
     options: MergeOptions = {},
   ): Generator<void, MoveNode[]> {
-    moveTree.select(options.anchor ?? null);
+    const anchor = options.anchor ?? null;
+    this.commentOn(moveTree, anchor, parsed.gameComment);
+    moveTree.select(anchor);
     const ends = yield* this.addParsedMoves(parsed, parsed.moves, moveTree, options);
     moveTree.goToStart();
     return ends;
