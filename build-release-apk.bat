@@ -26,7 +26,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo [2/3] Running tests...
-call npx jest --forceExit
+call npx jest --forceExit --maxWorkers=6
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR: Tests failed. Fix them before building.
     if %INTERACTIVE%==1 pause
