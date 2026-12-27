@@ -21,36 +21,6 @@ jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
-// Also mock WebDatabaseService (not needed for native path)
-jest.mock('../WebDatabaseService', () => ({
-  WebDatabaseService: {
-    initialize: jest.fn(),
-    addUserGames: jest.fn(),
-    getUserGames: jest.fn(),
-    getAllUserGames: jest.fn(),
-    getUserGameById: jest.fn(),
-    deleteUserGame: jest.fn(),
-    deleteAllUserGames: jest.fn(),
-    getUserGamesCount: jest.fn(),
-    addMasterGames: jest.fn(),
-    getMasterGames: jest.fn(),
-    getAllMasterGames: jest.fn(),
-    getMasterGameById: jest.fn(),
-    deleteMasterGame: jest.fn(),
-    deleteAllMasterGames: jest.fn(),
-    getMasterGamesCount: jest.fn(),
-    searchUserGames: jest.fn(),
-    searchMasterGames: jest.fn(),
-    addRepertoire: jest.fn(),
-    updateRepertoire: jest.fn(),
-    deleteRepertoire: jest.fn(),
-    getAllRepertoires: jest.fn(),
-    getRepertoireById: jest.fn(),
-    getRepertoiresCount: jest.fn(),
-    saveSetting: jest.fn(),
-    getSetting: jest.fn(),
-  },
-}));
 
 import { UserGame, Repertoire, LineStats } from '@types';
 import { MoveTree } from '@utils/MoveTree';

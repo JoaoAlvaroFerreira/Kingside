@@ -6,7 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Kingside is a React Native/Expo chess training app. Personal tool for a 2000+ rated player focused on deep repertoire understanding and efficient drilling through intelligent spaced repetition.
+**The app is called Bookline** (renamed from Kingside 2026-12-27). Only what people see was renamed: the package id
+`com.kingside.app`, `kingside.db`, the `@kingside/*` keys, the `exp+kingside` scheme, native module
+names and this repository keep the old name, because changing them would strand existing data.
+
+Bookline is a React Native/Expo chess training app. Personal tool for a 2000+ rated player focused on deep repertoire understanding and efficient drilling through intelligent spaced repetition.
 
 **Core Philosophy:** Learn from your own games, not just memorize theory.
 
@@ -283,7 +287,6 @@ src/
 │   │   └── ScreenSettingsService.ts    # Per-screen UI preferences
 │   ├── database/
 │   │   ├── DatabaseService.ts          # SQLite (games + repertoires + settings)
-│   │   ├── WebDatabaseService.ts       # Web stub
 │   │   └── MigrationService.ts         # Schema migrations + AsyncStorage→SQLite
 │   ├── backup/BackupService.ts         # Export/restore the SQLite file (saveToFolder + document picker)
 │   └── training/
@@ -400,6 +403,8 @@ One automatic path, no format checkboxes: `parsePgn` -> `buildChapters` (`servic
   fills in comments without touching ids or lines.
 - The preview says how many games became how many chapters and why (`ChapterSource`), and names the
   games that could not be read.
+- The main line is the one of first moves, not the first in book order: a sideline is printed before the
+  end of the line it interrupts (`LineExtractor.fromChapter`).
 - *Export as PGN* (`exportPgn.ts`, in an open repertoire) writes a game per chapter, and importing
   it gives the same chapters and moves. Drill lines have no place in a PGN, so they are worked out
   again on import.
@@ -421,6 +426,11 @@ opened. `repertoireDeviation.ts` decides the outcome:
   lines due, at most 5 per miss and once per game. Gaps and lines that ran out are listed only.
 - A position where a line ends has nothing to deviate from, in the engine review too.
 - Usernames are stored in the `playerAccounts` setting, on the device.
+- **Lead with what went right.** Lines run 20-30 moves deep, so no game finishes one: success is counted in
+  book moves played (`checkGame`), and any miss is shown below that. `highlights.ts` finds personal bests per
+  opening (`bookMoveRecords` setting, named by `openings/ecoFamilies.ts`) and remembered moves.
+- A due line played from start to end, in a game after its last review, is rated Good (`creditRows`). Lines not
+  due are left alone, so checking the same games again changes nothing.
 
 ## Prepare Against
 
@@ -452,6 +462,9 @@ preparation rather than just another book, and both are load-bearing:
 The board gains one tab, present only when opened from Prepare Against, beside the Find
 Position tab that already says which of your own chapters cover the position — which is the
 whole point: their move and your preparation for it, on the same screen.
+
+*Summary* (`OpponentSummaryScreen`, `services/books/openingSummary.ts`) groups the profile's games by opening
+family: as White, and as Black against 1. e4, 1. d4 and everything else, with how often and the score.
 
 **OTB games arrive as a PGN, deliberately.** No public API hands you an arbitrary player's
 over-the-board games — ChessBase and chesstempo have no open game export, and TWIC-scale
@@ -690,10 +703,23 @@ renumber downwards.
 
 ## App Icon / Splash
 
-- Source design: `logo.svg` (project root) — 680x680 rook icon, bg `#080e1a`, accent `#7eb8e8`.
-- Generated assets in `assets/images/`: `icon.png`, `adaptive-icon.png`, `favicon.png` (full design), `splash-icon.png`/`.svg` (rook only, transparent, for splash).
+- Source design: `logo.svg` (project root): a gold pawn on an open book, ink background `#17191f`.
+- `assets/images/`: `icon.png`, `adaptive-icon.png`, `favicon.png`, `splash-icon.png`/`.svg` (transparent, for the splash).
 - Referenced from `app.json` (`icon`, `android.adaptiveIcon`, `web.favicon`, `expo-splash-screen` plugin).
-- Android native resources (`android/app/src/main/res/mipmap-*/ic_launcher*.webp`, `drawable-*/splashscreen_logo.png`, `values/colors.xml` splashscreen_background) are **manually generated** from the SVGs — this project does NOT use `expo prebuild` (would risk clobbering custom native Stockfish integration). To regenerate after changing `logo.svg`, re-run `rsvg-convert` at each density (mdpi 48/288, hdpi 72/432, xhdpi 96/576, xxhdpi 144/864, xxxhdpi 192/1152 for icon/splash respectively) and rebuild.
+- Android native resources (`mipmap-*/ic_launcher*.webp`, `mipmap-anydpi-v26/ic_launcher*.xml` with its foreground, `drawable-*/splashscreen_logo.png`, `values/colors.xml`) are **made by hand** from the SVG: this project does NOT use `expo prebuild`, which could clobber the native Stockfish integration. After changing `logo.svg`, render each density again and rebuild.
+- Colours live in `src/theme.ts`: one gold `accent`, `onAccent` for text on it, `accentMuted` as a fill under white text, `accentTint` for a selected row. Do not add another accent colour.
+
+## Web version
+
+`npx expo export --platform web`, or `npm run web`. It uses the same `DatabaseService` and SQL as Android: expo-sqlite
+runs SQLite in a worker and keeps the file in the browser, so there is no separate web store.
+
+- `metro.config.js` lets Metro bundle the `.wasm`; `unstable_transformImportMeta` in `babel.config.js` is
+  what stops zustand's `import.meta` from leaving a blank page (build with `-c` after changing it).
+- `utils/webAlert.ts` makes `Alert.alert` work, which react-native-web leaves empty.
+- `saveToFolder` downloads the file. Browsers must not be sent a `User-Agent` header (`gameSources/http.ts`):
+  Chess.com refuses the request.
+- Not on the web: Stockfish, Maia, opening books and opponents, voice, reminders, backup.
 
 ## One database connection
 

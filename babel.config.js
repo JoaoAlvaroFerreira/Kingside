@@ -1,7 +1,8 @@
 module.exports = function(api) {
   api.cache(true);
   return {
-    presets: ['babel-preset-expo'],
+    // Zustand's web build uses import.meta, which a classic script cannot
+    presets: [['babel-preset-expo', { unstable_transformImportMeta: true }]],
     plugins: [
       [
         'module-resolver',

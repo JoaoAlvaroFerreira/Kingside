@@ -105,6 +105,8 @@ class LichessSourceClass implements GameSource {
     const params = new URLSearchParams({
       max: String(max),
       evals: 'true',
+      // Adds the ECO code too
+      opening: 'true',
       perfType: spec.speeds.map(s => PERF[s]).join(','),
     });
     if (spec.ratedOnly) params.set('rated', 'true');

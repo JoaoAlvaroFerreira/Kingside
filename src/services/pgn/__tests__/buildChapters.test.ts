@@ -38,6 +38,13 @@ describe('buildChapters', () => {
     ]);
   });
 
+  it('marks the line of first moves as the main one, wherever the book prints its end', async () => {
+    const [chapter] = await buildChapters(parse(['Spanish', BOOK]), 'white');
+    const lines = LineExtractor.fromChapter({ ...chapter, id: 'c' } as any, 'r', 'white');
+    expect(lines.filter(line => line.isMainLine).map(line => line.moves.map(m => m.san).join(' ')))
+      .toEqual(['e4 e5 Nf3 Nc6 Bb5 a6 Ba4']);
+  });
+
   it('takes a course game to be one line, its variations being notes', async () => {
     const games = parse(
       ['A', '1. e4 e5 (1... c5 2. Nf3) 2. Nf3 Nc6 3. Bb5'],

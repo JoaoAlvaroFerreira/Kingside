@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import '@utils/webAlert';
 import AppNavigator from '@navigation/AppNavigator';
 import { useStore } from '@store';
 import { StockfishProvider } from '@services/engine/StockfishContext';
@@ -131,9 +133,11 @@ const loadingStyles = StyleSheet.create({
 export default function App() {
   return (
     <ErrorBoundary>
-      <StockfishProvider>
-        <AppContent />
-      </StockfishProvider>
+      <SafeAreaProvider>
+        <StockfishProvider>
+          <AppContent />
+        </StockfishProvider>
+      </SafeAreaProvider>
     </ErrorBoundary>
   );
 }

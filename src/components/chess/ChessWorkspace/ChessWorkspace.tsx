@@ -256,7 +256,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
         </View>
 
         {/* ── Wide: right column ── */}
-        {isWideScreen && (
+        {isWideScreen && (Boolean(sidePanel) || engineLineCount > 0) && (
           <View style={[styles.rightColumn, { height: sidePanelHeight ?? actualBoardSize }]}>
             {engineLineCount > 0 && (
               <View style={styles.engineLinesWide}>

@@ -1070,8 +1070,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   buttonDisabled: {
-    backgroundColor: '#555',
-    opacity: 0.5,
+    opacity: 0.4,
   },
   buttonText: {
     color: colors.onAccent,

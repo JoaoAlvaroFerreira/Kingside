@@ -53,13 +53,18 @@ export const LineExtractor = {
       queue.push(...node.children);
     }
 
-    const lines = new Map<string, Line>();
-    let first: LineMove[] | undefined;
-    for (const leafId of chapter.lines) {
+    const paths = chapter.lines.map(leafId => {
       const path: MoveNode[] = [];
       for (let node = nodes.get(leafId) ?? null; node; node = node.parent) path.unshift(node);
-      if (path.length === 0) continue;
+      return path;
+    }).filter(path => path.length > 0);
+    // Book order puts a sideline before the end of the line it interrupts, so the first is not always it
+    const mainPath = paths.find(path => path.every(
+      node => node === (node.parent ? node.parent.children : tree.getRootMoves())[0]
+    )) ?? paths[0];
 
+    const lines = new Map<string, Line>();
+    for (const path of paths) {
       const moves = path.slice(0, maxDepth ?? path.length).map(node => {
         const preFen = node.parent?.fen ?? tree.getStartFen();
         const move = this.createLineMove(node, preFen, color);
@@ -73,10 +78,9 @@ export const LineExtractor = {
         return move;
       });
 
-      first ??= moves;
-      const branch = moves.findIndex((move, i) => move.nodeId !== first![i]?.nodeId);
+      const branch = moves.findIndex((move, i) => move.nodeId !== mainPath[i]?.id);
       const line = this.createLine(
-        moves, repertoireId, chapter.id, lines.size === 0, branch === -1 ? null : branch
+        moves, repertoireId, chapter.id, path === mainPath, branch === -1 ? null : branch
       );
       // A depth limit can cut two lines down to the same one
       if (!lines.has(line.id)) lines.set(line.id, line);

@@ -20,12 +20,14 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 - [ ] Full licence texts and source offer, once licensing is decided
 - [x] Hide `.kbook` import (long press on "Opening Book" reveals it)
 - [x] First-run explainers on each feature screen
-- [ ] Decide whether a sample repertoire is also wanted
+- [ ] Starter repertoires, written by the maintainer, shipped with the app
 - [ ] Lichess "restricted resource" error (`issues.txt`; need exact wording)
 - [ ] Verify on device: Stockfish, move-history arrows, startup time
 - [ ] Crash reporting (Play Vitals may be enough at first)
 - [ ] Accessibility labels
-- [ ] Check the name "Kingside" is free
+- [x] Name: Bookline (no chess app with it on Play or the App Store, 2026-12-27)
+- [ ] Trademark search for Bookline (TMview)
+- [ ] Decide the package id before creating the Play Console app: it cannot change afterwards
 
 ## Process
 - [ ] New personal accounts (after 13 Nov 2023): closed test, 12 testers, 14 consecutive days

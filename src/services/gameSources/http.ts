@@ -5,6 +5,7 @@
  * an import that ignores it gets a few months in and then fails for the rest.
  */
 
+import { Platform } from 'react-native';
 import { FetchError, FetchCancelled } from '@types';
 
 const USER_AGENT = 'Bookline/1.0 (chess trainer)';
@@ -79,7 +80,8 @@ export async function httpGet(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     throwIfAborted(signal);
 
-    const headers: Record<string, string> = { 'User-Agent': USER_AGENT };
+    // Chess.com turns away a browser page that sets this header
+    const headers: Record<string, string> = Platform.OS === 'web' ? {} : { 'User-Agent': USER_AGENT };
     if (options.accept) headers.Accept = options.accept;
     if (options.token) headers.Authorization = `Bearer ${options.token.trim()}`;
 

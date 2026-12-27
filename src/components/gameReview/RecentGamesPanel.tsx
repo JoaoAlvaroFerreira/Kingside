@@ -190,7 +190,7 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
           onPress={() => setOpenMiss(miss)}
         >
           <Text style={styles.cardTitle}>
-            {moveNumber(miss.outcome.ply)} {miss.outcome.played}
+            You played {moveNumber(miss.outcome.ply)} {miss.outcome.played}
             {miss.games.length > 1 && `  ·  ${miss.games.length} games`}
           </Text>
           <Text style={styles.cardSub}>

@@ -86,8 +86,8 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
   };
 
   const handleExport = async (repertoire: Repertoire) => {
-    if (Platform.OS !== 'android') {
-      Alert.alert('Export', 'Exporting is currently Android only.');
+    if (Platform.OS === 'ios') {
+      Alert.alert('Export', 'Exporting is not available on iOS yet.');
       return;
     }
     const fileName = `${repertoire.name.replace(/[\\/:*?"<>|]/g, '_')}.pgn`;
@@ -242,7 +242,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
         onPress={() => setSelectedType(null)}
         activeOpacity={0.7}
       >
-        <Text style={[styles.typeBtnText, selectedType === null && styles.selectedText]}>
+        <Text style={[styles.typeBtnText, selectedType === null && styles.typeSelectedText]}>
           All
         </Text>
       </TouchableOpacity>
@@ -251,7 +251,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
         onPress={() => setSelectedType('e4')}
         activeOpacity={0.7}
       >
-        <Text style={[styles.typeBtnText, selectedType === 'e4' && styles.selectedText]}>
+        <Text style={[styles.typeBtnText, selectedType === 'e4' && styles.typeSelectedText]}>
           1. e4
         </Text>
       </TouchableOpacity>
@@ -260,7 +260,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
         onPress={() => setSelectedType('d4')}
         activeOpacity={0.7}
       >
-        <Text style={[styles.typeBtnText, selectedType === 'd4' && styles.selectedText]}>
+        <Text style={[styles.typeBtnText, selectedType === 'd4' && styles.typeSelectedText]}>
           1. d4
         </Text>
       </TouchableOpacity>
@@ -269,7 +269,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
         onPress={() => setSelectedType('irregular')}
         activeOpacity={0.7}
       >
-        <Text style={[styles.typeBtnText, selectedType === 'irregular' && styles.selectedText]}>
+        <Text style={[styles.typeBtnText, selectedType === 'irregular' && styles.typeSelectedText]}>
           Other
         </Text>
       </TouchableOpacity>
@@ -611,6 +611,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     color: '#aaa',
+  },
+  typeSelectedText: {
+    color: '#fff',
   },
   listContent: {
     padding: 10,

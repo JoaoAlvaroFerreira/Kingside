@@ -1,12 +1,12 @@
 /**
- * DatabaseService - Platform-aware database storage
- * Uses SQLite on native, IndexedDB on web
+ * DatabaseService - SQLite storage, the same on the phone and on the web, where the browser
+ * runs SQLite in a worker over its private file system
  */
 
 import { Platform } from 'react-native';
 import { UserGame, MasterGame, Repertoire, normalizeFen, EngineEvaluation, LineStats, GameReviewStatus, BookRecord } from '@types';
 import { Chess } from 'chess.js';
-import { WebDatabaseService } from './WebDatabaseService';
+import * as SQLite from 'expo-sqlite';
 import { extractChapterMoves, extractChapterPositions, mergePositionMaps, PositionMap, PositionMove } from '@utils/extractRepertoirePositions';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
@@ -100,11 +100,6 @@ function toBookRecord(row: any): BookRecord {
   };
 }
 
-// Conditionally import SQLite only on native platforms
-let SQLite: any = null;
-if (Platform.OS !== 'web') {
-  SQLite = require('expo-sqlite');
-}
 
 const notInRepertoires = (ids: string[]): string =>
   ids.length ? ` AND repertoire_id NOT IN (${ids.map(() => '?').join(',')})` : '';
@@ -112,7 +107,6 @@ const notInRepertoires = (ids: string[]): string =>
 class DatabaseServiceClass {
   private db: any | null = null;
   private initializing: Promise<void> | null = null;
-  private isWeb = Platform.OS === 'web';
 
   /** True while the background FEN index is being built for existing games */
   isIndexing: boolean = false;
@@ -162,13 +156,13 @@ class DatabaseServiceClass {
    * .db on its own would silently omit them.
    */
   async checkpoint(): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
     await this.db.execAsync('PRAGMA wal_checkpoint(TRUNCATE)');
   }
 
   /** Close the connection so the underlying file can be replaced on disk. */
   async close(): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
     try {
       await this.db.closeAsync();
     } catch { /* already closed */ }
@@ -181,6 +175,11 @@ class DatabaseServiceClass {
    * All data will be lost. Call only as a last-resort recovery step.
    */
   async deleteDatabase(): Promise<void> {
+    if (Platform.OS === 'web') {
+      await this.close();
+      await SQLite.deleteDatabaseAsync(DB_NAME);
+      return;
+    }
     for (const suffix of ['', '-wal', '-shm']) {
       try {
         await FileSystem.deleteAsync(`${this.sqliteDir}${DB_NAME}${suffix}`, { idempotent: true });
@@ -205,18 +204,7 @@ class DatabaseServiceClass {
   }
 
   private async openAndMigrate(onProgress?: (msg: string) => void): Promise<void> {
-    // Use IndexedDB on web, SQLite on native
-    if (this.isWeb) {
-      console.log('[DatabaseService] Using IndexedDB for web platform');
-      return WebDatabaseService.initialize();
-    }
-
-    console.log('[DatabaseService] Using SQLite for native platform');
     onProgress?.('Opening database…');
-
-    if (!SQLite) {
-      throw new Error('SQLite module not available on this platform');
-    }
 
     // Attempt 1: normal open with a 5-second timeout
     try {
@@ -520,7 +508,7 @@ class DatabaseServiceClass {
    * the next launch, forever, on any repertoire set too large to finish in one sitting.
    */
   async backfillRepertoirePositionsIfNeeded(): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
 
     try {
       const markers = await this.db.getAllAsync(
@@ -790,7 +778,6 @@ class DatabaseServiceClass {
    * Add multiple user games (bulk insert)
    */
   async addUserGames(games: UserGame[]): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.addUserGames(games);
     if (!this.db) throw new Error('Database not initialized');
 
     console.log(`[DatabaseService] Adding ${games.length} user games...`);
@@ -849,7 +836,6 @@ class DatabaseServiceClass {
    * Get user games with pagination
    */
   async getUserGames(page: number = 0, pageSize: number = PAGE_SIZE): Promise<PaginatedResult<UserGame>> {
-    if (this.isWeb) return WebDatabaseService.getUserGames(page, pageSize);
     if (!this.db) throw new Error('Database not initialized');
 
     const offset = page * pageSize;
@@ -876,7 +862,6 @@ class DatabaseServiceClass {
    * Get all user games (for backward compatibility - use with caution)
    */
   async getAllUserGames(): Promise<UserGame[]> {
-    if (this.isWeb) return WebDatabaseService.getAllUserGames();
     if (!this.db) throw new Error('Database not initialized');
 
     const rows = await this.db.getAllAsync('SELECT * FROM user_games ORDER BY imported_at DESC');
@@ -887,7 +872,6 @@ class DatabaseServiceClass {
    * Get user game by ID
    */
   async getUserGameById(id: string): Promise<UserGame | null> {
-    if (this.isWeb) return WebDatabaseService.getUserGameById(id);
     if (!this.db) throw new Error('Database not initialized');
 
     const row = await this.db.getFirstAsync('SELECT * FROM user_games WHERE id = ?', [id]);
@@ -898,7 +882,6 @@ class DatabaseServiceClass {
    * Delete user game
    */
   async deleteUserGame(id: string): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.deleteUserGame(id);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync('DELETE FROM user_games WHERE id = ?', [id]);
@@ -911,7 +894,6 @@ class DatabaseServiceClass {
    * Delete all user games
    */
   async deleteAllUserGames(): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.deleteAllUserGames();
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync('DELETE FROM user_games');
@@ -923,7 +905,6 @@ class DatabaseServiceClass {
    * Get user games count
    */
   async getUserGamesCount(): Promise<number> {
-    if (this.isWeb) return WebDatabaseService.getUserGamesCount();
     if (!this.db) throw new Error('Database not initialized');
 
     const result = await this.db.getFirstAsync(
@@ -938,7 +919,6 @@ class DatabaseServiceClass {
    * Add multiple master games (bulk insert)
    */
   async addMasterGames(games: MasterGame[]): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.addMasterGames(games);
     if (!this.db) throw new Error('Database not initialized');
 
     console.log(`[DatabaseService] Adding ${games.length} master games...`);
@@ -996,7 +976,6 @@ class DatabaseServiceClass {
    * Get master games with pagination
    */
   async getMasterGames(page: number = 0, pageSize: number = PAGE_SIZE): Promise<PaginatedResult<MasterGame>> {
-    if (this.isWeb) return WebDatabaseService.getMasterGames(page, pageSize);
     if (!this.db) throw new Error('Database not initialized');
 
     const offset = page * pageSize;
@@ -1023,7 +1002,6 @@ class DatabaseServiceClass {
    * Get all master games (for backward compatibility - use with caution for large datasets)
    */
   async getAllMasterGames(): Promise<MasterGame[]> {
-    if (this.isWeb) return WebDatabaseService.getAllMasterGames();
     if (!this.db) throw new Error('Database not initialized');
 
     const rows = await this.db.getAllAsync('SELECT * FROM master_games ORDER BY imported_at DESC');
@@ -1034,7 +1012,6 @@ class DatabaseServiceClass {
    * Get master game by ID
    */
   async getMasterGameById(id: string): Promise<MasterGame | null> {
-    if (this.isWeb) return WebDatabaseService.getMasterGameById(id);
     if (!this.db) throw new Error('Database not initialized');
 
     const row = await this.db.getFirstAsync('SELECT * FROM master_games WHERE id = ?', [id]);
@@ -1045,7 +1022,6 @@ class DatabaseServiceClass {
    * Delete master game
    */
   async deleteMasterGame(id: string): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.deleteMasterGame(id);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync('DELETE FROM master_games WHERE id = ?', [id]);
@@ -1057,7 +1033,6 @@ class DatabaseServiceClass {
    * Delete all master games
    */
   async deleteAllMasterGames(): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.deleteAllMasterGames();
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync('DELETE FROM master_games');
@@ -1069,7 +1044,6 @@ class DatabaseServiceClass {
    * Get master games count
    */
   async getMasterGamesCount(): Promise<number> {
-    if (this.isWeb) return WebDatabaseService.getMasterGamesCount();
     if (!this.db) throw new Error('Database not initialized');
 
     const result = await this.db.getFirstAsync(
@@ -1107,7 +1081,6 @@ class DatabaseServiceClass {
   }
 
   async addRepertoire(repertoire: Repertoire, onProgress?: SaveProgress): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.addRepertoire(repertoire);
     if (!this.db) throw new Error('Database not initialized');
 
     const now = Date.now();
@@ -1120,7 +1093,6 @@ class DatabaseServiceClass {
   }
 
   async updateRepertoire(repertoire: Repertoire, onProgress?: SaveProgress): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.updateRepertoire(repertoire);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.writeRepertoireRow(repertoire);
@@ -1135,7 +1107,6 @@ class DatabaseServiceClass {
    * `updateRepertoire` for anything that touches a move tree.
    */
   async updateRepertoireMetadata(repertoire: Repertoire): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.updateRepertoire(repertoire);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.writeRepertoireRow(repertoire);
@@ -1155,7 +1126,6 @@ class DatabaseServiceClass {
    * the old split across two stores could leave orphaned stats if the app died mid-delete.
    */
   async deleteRepertoire(id: string): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.deleteRepertoire(id);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.withTransactionAsync(async () => {
@@ -1171,7 +1141,6 @@ class DatabaseServiceClass {
   }
 
   async getAllRepertoires(): Promise<Repertoire[]> {
-    if (this.isWeb) return WebDatabaseService.getAllRepertoires();
     if (!this.db) throw new Error('Database not initialized');
 
     const rows = await this.db.getAllAsync('SELECT data FROM repertoires ORDER BY created_at ASC');
@@ -1179,7 +1148,6 @@ class DatabaseServiceClass {
   }
 
   async getRepertoireById(id: string): Promise<Repertoire | null> {
-    if (this.isWeb) return WebDatabaseService.getRepertoireById(id);
     if (!this.db) throw new Error('Database not initialized');
 
     const row = await this.db.getFirstAsync('SELECT data FROM repertoires WHERE id = ?', [id]) as any;
@@ -1188,7 +1156,6 @@ class DatabaseServiceClass {
   }
 
   async getRepertoiresCount(): Promise<number> {
-    if (this.isWeb) return WebDatabaseService.getRepertoiresCount();
     if (!this.db) throw new Error('Database not initialized');
 
     const result = await this.db.getFirstAsync(
@@ -1200,7 +1167,6 @@ class DatabaseServiceClass {
   // ==================== SETTINGS ====================
 
   async saveSetting(key: string, value: unknown): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.saveSetting(key, value);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync(
@@ -1210,7 +1176,6 @@ class DatabaseServiceClass {
   }
 
   async getSetting<T>(key: string): Promise<T | null> {
-    if (this.isWeb) return WebDatabaseService.getSetting<T>(key);
     if (!this.db) throw new Error('Database not initialized');
 
     const row = await this.db.getFirstAsync('SELECT value FROM settings WHERE key = ?', [key]) as any;
@@ -1253,7 +1218,6 @@ class DatabaseServiceClass {
   }
 
   async getAllLineStats(): Promise<LineStats[]> {
-    if (this.isWeb) return WebDatabaseService.getAllLineStats();
     if (!this.db) throw new Error('Database not initialized');
 
     const rows = await this.db.getAllAsync('SELECT * FROM line_stats') as any[];
@@ -1262,7 +1226,6 @@ class DatabaseServiceClass {
 
   /** Write a single line's stats. One row per answer, not a rewrite of the whole history. */
   async upsertLineStats(stat: LineStats): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.upsertLineStats(stat);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync(
@@ -1275,7 +1238,6 @@ class DatabaseServiceClass {
   }
 
   async deleteLineStats(lineId: string): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.deleteLineStats(lineId);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync('DELETE FROM line_stats WHERE line_id = ?', [lineId]);
@@ -1283,7 +1245,6 @@ class DatabaseServiceClass {
 
   /** Replace the whole table. Used by the AsyncStorage migration and by bulk resets. */
   async replaceAllLineStats(stats: LineStats[]): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.replaceAllLineStats(stats);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.withTransactionAsync(async () => {
@@ -1304,7 +1265,7 @@ class DatabaseServiceClass {
 
   /** Every (position, move) you have answered correctly in this repertoire, as `fen|move`. */
   async getSeenMoves(repertoireId: string): Promise<Set<string>> {
-    if (this.isWeb || !this.db) return new Set();
+    if (!this.db) return new Set();
 
     try {
       const rows = await this.db.getAllAsync(
@@ -1318,7 +1279,7 @@ class DatabaseServiceClass {
   }
 
   async markMoveSeen(repertoireId: string, fen: string, move: string): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
 
     await this.db.runAsync(
       `INSERT OR REPLACE INTO seen_moves (repertoire_id, normalized_fen, move, first_seen_at)
@@ -1329,7 +1290,7 @@ class DatabaseServiceClass {
 
   /** Forget a move, so semi-learn teaches it again. Called when you get it wrong. */
   async unmarkMoveSeen(repertoireId: string, fen: string, move: string): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
 
     await this.db.runAsync(
       'DELETE FROM seen_moves WHERE repertoire_id = ? AND normalized_fen = ? AND move = ?',
@@ -1340,7 +1301,6 @@ class DatabaseServiceClass {
   // ==================== GAME REVIEW STATUS ====================
 
   async getAllGameReviewStatuses(): Promise<GameReviewStatus[]> {
-    if (this.isWeb) return WebDatabaseService.getAllGameReviewStatuses();
     if (!this.db) throw new Error('Database not initialized');
 
     const rows = await this.db.getAllAsync('SELECT * FROM game_review_statuses') as any[];
@@ -1354,7 +1314,6 @@ class DatabaseServiceClass {
   }
 
   async upsertGameReviewStatus(status: GameReviewStatus): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.upsertGameReviewStatus(status);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync(
@@ -1372,7 +1331,6 @@ class DatabaseServiceClass {
   }
 
   async replaceAllGameReviewStatuses(statuses: GameReviewStatus[]): Promise<void> {
-    if (this.isWeb) return WebDatabaseService.replaceAllGameReviewStatuses(statuses);
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.withTransactionAsync(async () => {
@@ -1400,7 +1358,6 @@ class DatabaseServiceClass {
    * Search games by player name, event, or ECO
    */
   async searchUserGames(query: string, page: number = 0, pageSize: number = PAGE_SIZE): Promise<PaginatedResult<UserGame>> {
-    if (this.isWeb) return WebDatabaseService.searchUserGames(query, page, pageSize);
     if (!this.db) throw new Error('Database not initialized');
 
     const searchPattern = `%${query}%`;
@@ -1432,7 +1389,6 @@ class DatabaseServiceClass {
    * Search master games
    */
   async searchMasterGames(query: string, page: number = 0, pageSize: number = PAGE_SIZE): Promise<PaginatedResult<MasterGame>> {
-    if (this.isWeb) return WebDatabaseService.searchMasterGames(query, page, pageSize);
     if (!this.db) throw new Error('Database not initialized');
 
     const searchPattern = `%${query}%`;
@@ -1472,7 +1428,6 @@ class DatabaseServiceClass {
     depth: number,
     evals: Array<EngineEvaluation | null>
   ): Promise<void> {
-    if (this.isWeb) return;
     if (!this.db) return;
     try {
       await this.db.runAsync(
@@ -1489,7 +1444,6 @@ class DatabaseServiceClass {
     userColor: 'white' | 'black',
     depth: number
   ): Promise<Array<EngineEvaluation | null> | null> {
-    if (this.isWeb) return null;
     if (!this.db) return null;
     try {
       const row = await this.db.getFirstAsync(
@@ -1512,7 +1466,6 @@ class DatabaseServiceClass {
     color: 'white' | 'black',
     excludedRepertoireIds: string[] = []
   ): Promise<PositionMap> {
-    if (this.isWeb) return WebDatabaseService.getRepertoirePositionMap(color);
     if (!this.db) throw new Error('Database not initialized');
 
     const excluded = new Set(excludedRepertoireIds);
@@ -1555,7 +1508,7 @@ class DatabaseServiceClass {
     normalizedFen: string,
     excludedRepertoireIds: string[] = []
   ): Promise<Array<{ repertoireId: string; chapterId: string }>> {
-    if (this.isWeb || !this.db) return [];
+    if (!this.db) return [];
 
     try {
       const rows = await this.db.getAllAsync(
@@ -1587,7 +1540,7 @@ class DatabaseServiceClass {
     color?: 'white' | 'black',
     excludedRepertoireIds: string[] = []
   ): Promise<MoveCandidate[]> {
-    if (this.isWeb || !this.db) return [];
+    if (!this.db) return [];
 
     try {
       // Unfiltered by color by default, to match Find Position: what matters is which
@@ -1614,7 +1567,7 @@ class DatabaseServiceClass {
     fen: string,
     limit: number = CANDIDATE_MOVE_LIMIT
   ): Promise<MoveCandidate[]> {
-    if (this.isWeb || !this.db) return [];
+    if (!this.db) return [];
 
     try {
       const rows = await this.db.getAllAsync(
@@ -1636,7 +1589,7 @@ class DatabaseServiceClass {
 
   /** Every installed book, newest first. The book files themselves live outside this DB. */
   async getBookRecords(): Promise<BookRecord[]> {
-    if (this.isWeb || !this.db) return [];
+    if (!this.db) return [];
     try {
       const rows = await this.db.getAllAsync(
         'SELECT * FROM master_books ORDER BY imported_at DESC'
@@ -1648,7 +1601,7 @@ class DatabaseServiceClass {
   }
 
   async addBookRecord(book: BookRecord): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
     await this.db.runAsync(
       `INSERT OR REPLACE INTO master_books
        (id, kind, name, player, source_file, file_name, game_count, position_count,
@@ -1663,7 +1616,7 @@ class DatabaseServiceClass {
   }
 
   async deleteBookRecord(id: string): Promise<void> {
-    if (this.isWeb || !this.db) return;
+    if (!this.db) return;
     await this.db.runAsync('DELETE FROM master_books WHERE id = ?', [id]);
   }
 
@@ -1706,7 +1659,6 @@ class DatabaseServiceClass {
    * Search user games that contain a specific FEN position (SQL index lookup)
    */
   async searchUserGamesByFEN(fen: string): Promise<PositionGames<UserGame>> {
-    if (this.isWeb) return WebDatabaseService.searchUserGamesByFEN(fen);
     if (!this.db) throw new Error('Database not initialized');
 
     const normalized = normalizeFen(fen);
@@ -1743,7 +1695,6 @@ class DatabaseServiceClass {
    * Search master games that contain a specific FEN position (SQL index lookup)
    */
   async searchMasterGamesByFEN(fen: string): Promise<PositionGames<MasterGame>> {
-    if (this.isWeb) return WebDatabaseService.searchMasterGamesByFEN(fen);
     if (!this.db) throw new Error('Database not initialized');
 
     const normalized = normalizeFen(fen);

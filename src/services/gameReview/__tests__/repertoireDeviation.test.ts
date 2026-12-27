@@ -4,6 +4,7 @@ import { creditRows, dueRows, groupMisses, playerColor, toUserGame, checkGames }
 import { GameReviewService } from '../GameReviewService';
 import { createTestRepertoire, createTestRepertoireWithVariations } from './testHelpers';
 
+jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 jest.mock('@services/database/DatabaseService', () => ({ DatabaseService: {} }));
 
 const QGD = ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5'];
