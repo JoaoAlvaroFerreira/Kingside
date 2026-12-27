@@ -22,6 +22,7 @@ import {
   normalizeFen,
   MasterGame,
 } from '@types';
+import { openingCountsQuery, OpeningSummary, summarizeOpenings } from './openingSummary';
 import { DatabaseService } from '@services/database/DatabaseService';
 
 let SQLite: any = null;
@@ -647,6 +648,15 @@ class BookServiceClass {
     games.sort(byDateDescending);
     const hasMore = games.length > limit || available > taken;
     return { games: games.slice(0, limit), hasMore, totalGames };
+  }
+
+  /** Every opening this book's player plays. Throws when the games cannot be read. */
+  async getOpeningSummary(bookId: string): Promise<OpeningSummary> {
+    const book = (await this.allBooks()).find(b => b.id === bookId);
+    const db = book && await this.connect(book);
+    if (!db) throw new Error(`Book ${bookId} could not be opened`);
+    const { sql, params } = openingCountsQuery([...await this.heroNamesOf(bookId)]);
+    return summarizeOpenings(await db.getAllAsync(sql, params));
   }
 
   /** The book's own player, lowercased, for deciding which side they had in a game. */

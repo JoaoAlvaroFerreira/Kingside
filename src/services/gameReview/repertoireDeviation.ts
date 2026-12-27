@@ -35,6 +35,20 @@ export type GameOutcome =
   /** This repertoire never applied. */
   | { kind: 'not-covered' };
 
+export interface GameCheck {
+  outcome: GameOutcome;
+  /** Moves of the player's own that kept the game in their repertoire. */
+  bookMoves: number;
+  /** The prepared moves the player found, in game order. */
+  recalled: RecalledMove[];
+}
+
+export interface RecalledMove {
+  fen: string;
+  ply: number;
+  san: string;
+}
+
 export function buildRepertoireIndex(
   repertoires: Repertoire[],
   color: RepertoireColor
@@ -70,18 +84,19 @@ export function buildRepertoireIndex(
   return index;
 }
 
-export function findGameOutcome(
+export function checkGame(
   moves: string[],
   color: RepertoireColor,
   index: RepertoireIndex,
   startFen?: string
-): GameOutcome {
+): GameCheck {
   const chess = new Chess(startFen);
   // The latest move played from a prepared position into an unprepared one
   let exit: GameOutcome | null = null;
   // A move that left the repertoire, forgiven if the game finds its way back
   let pending: GameOutcome | null = null;
-  let answeredAnything = false;
+  let bookMoves = 0;
+  const recalled: RecalledMove[] = [];
   let inBook = index.has(normalizeFen(chess.fen()));
 
   for (let ply = 0; ply < moves.length; ply++) {
@@ -100,7 +115,8 @@ export function findGameOutcome(
 
     if (position && position.moves.size > 0) {
       const prepared = position.moves.has(san) || position.accepted.has(san);
-      if (usersTurn && (prepared || after)) answeredAnything = true;
+      if (usersTurn && (prepared || after)) bookMoves++;
+      if (usersTurn && prepared) recalled.push({ fen, ply, san });
       if (usersTurn && !prepared && !after) {
         // Another first move is a choice of opening, not a forgotten one
         pending = ply === 0 ? { kind: 'not-covered' } : {
@@ -119,8 +135,19 @@ export function findGameOutcome(
     inBook = after;
   }
 
-  if (pending) return pending;
-  if (inBook && answeredAnything) return { kind: 'followed' };
-  if (exit && (answeredAnything || exit.kind === 'gap')) return exit;
-  return { kind: 'not-covered' };
+  let outcome: GameOutcome = { kind: 'not-covered' };
+  if (pending) outcome = pending;
+  else if (inBook && bookMoves > 0) outcome = { kind: 'followed' };
+  else if (exit && (bookMoves > 0 || exit.kind === 'gap')) outcome = exit;
+  return { outcome, bookMoves, recalled };
+}
+
+/** Lines whose every move of the player's was found in the game. */
+export function finishedLines(recalled: RecalledMove[], index: RepertoireIndex): Line[] {
+  const found = new Set(recalled.map(move => `${move.fen} ${move.san}`));
+  const lines = new Set(recalled.flatMap(move => index.get(move.fen)?.lines ?? []));
+  return [...lines].filter(line => {
+    const own = line.moves.filter(move => move.isUserMove);
+    return own.length > 0 && own.every(move => found.has(`${normalizeFen(move.preFen)} ${move.san}`));
+  });
 }

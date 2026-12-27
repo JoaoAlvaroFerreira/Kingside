@@ -21,6 +21,7 @@ import ListenScreen from '@screens/training/ListenScreen';
 import QuickTrainScreen from '@screens/training/QuickTrainScreen';
 import GameReviewDashboardScreen from '@screens/gameReview/GameReviewDashboardScreen';
 import GameReviewScreen from '@screens/gameReview/GameReviewScreen';
+import OpponentSummaryScreen from '@screens/OpponentSummaryScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import PaywallScreen from '@screens/PaywallScreen';
 import PlayScreen, { PlayParams } from '@screens/play/PlayScreen';
@@ -45,6 +46,7 @@ export type RootStackParamList = {
   Home?: undefined;
   ImportPGN: { target: 'repertoire' | 'my-games' | 'master-games' };
   BuildBook: { refreshBookId?: string } | undefined;
+  OpponentSummary: { bookId: string; name: string };
   RepertoireStudy: { repertoireId: string; chapterId: string; atFen?: string };
   TrainingSession: TrainingConfig & { resume?: boolean };
   Listen: TrainingConfig;
@@ -219,6 +221,16 @@ export default function AppNavigator() {
               headerStyle: { backgroundColor: '#2c2c2c' },
               headerTintColor: '#e0e0e0',
               title: 'Build Book',
+            }}
+          />
+          <Stack.Screen
+            name="OpponentSummary"
+            component={OpponentSummaryScreen}
+            options={{
+              headerShown: true,
+              headerStyle: { backgroundColor: '#2c2c2c' },
+              headerTintColor: '#e0e0e0',
+              title: 'Opponent Summary',
             }}
           />
           <Stack.Screen

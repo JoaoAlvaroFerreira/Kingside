@@ -6,24 +6,27 @@ import {
   FetchSpec, GameSourceId, isRepertoireActive, Line, LineStats, Repertoire, RepertoireColor, UserGame,
 } from '@types';
 import { getGameSource, scanGame } from '@services/gameSources';
-import { buildRepertoireIndex, findGameOutcome, GameOutcome, RepertoireIndex } from './repertoireDeviation';
+import { GOOD, TrainingService } from '@services/training/TrainingService';
+import {
+  buildRepertoireIndex, checkGame, finishedLines, GameCheck, GameOutcome, RepertoireIndex,
+} from './repertoireDeviation';
 
 export type PlayerAccounts = Partial<Record<GameSourceId, string>>;
 
 export const ACCOUNTS_SETTING = 'playerAccounts';
 /** Ids of the last fetch, so the list survives a restart and follows repertoire edits. */
 export const RECENT_IDS_SETTING = 'recentGameIds';
-/** Games whose misses have already been made due, so checking again does not reset them. */
+/** Games already counted towards training, so checking them again changes nothing. */
 export const SCHEDULED_IDS_SETTING = 'recentGameScheduledIds';
 
 export const RECENT_GAME_COUNT = 20;
 /** An early miss has hundreds of lines behind it; only this many are made due. */
 const LINES_PER_MISS = 5;
 
-export interface CheckedGame {
+export interface CheckedGame extends GameCheck {
   game: UserGame;
   color: RepertoireColor;
-  outcome: GameOutcome;
+  finished: Line[];
 }
 
 export type MissedOutcome = Extract<GameOutcome, { kind: 'missed' }>;
@@ -68,6 +71,13 @@ function playedAt(game: UserGame): string {
   return `${game.date} ${time}`;
 }
 
+function wasPlayedAfter(game: UserGame, date: Date | undefined): boolean {
+  if (!date) return true;
+  const [day, time] = playedAt(game).split(' ');
+  const played = Date.parse(`${day.replace(/\./g, '-')}T${time || '00:00:00'}Z`);
+  return played > new Date(date).getTime();
+}
+
 /** The latest games across every saved account, newest first. */
 export async function fetchRecentGames(
   accounts: PlayerAccounts,
@@ -107,11 +117,8 @@ export function checkGames(
     const color = playerColor(game, accounts);
     if (!color) continue;
     indexes[color] ??= buildRepertoireIndex(active, color);
-    checked.push({
-      game,
-      color,
-      outcome: findGameOutcome(game.moves, color, indexes[color]!, game.startFen),
-    });
+    const check = checkGame(game.moves, color, indexes[color]!, game.startFen);
+    checked.push({ game, color, ...check, finished: finishedLines(check.recalled, indexes[color]!) });
   }
   return checked;
 }
@@ -151,4 +158,21 @@ export function dueRows(lines: Line[], existing: LineStats[], now: Date): LineSt
       mistakeCount: stats.mistakeCount + 1,
     };
   });
+}
+
+/**
+ * Stats rows for due lines the player got right from start to end in a real game, which is as
+ * good as a drill. Only due ones: a favourite line played daily would otherwise drift years away.
+ */
+export function creditRows(checked: CheckedGame[], existing: LineStats[], now: Date): LineStats[] {
+  const credited = new Map<string, LineStats>();
+  for (const { game, finished } of checked) {
+    for (const line of finished) {
+      const stats = existing.find(s => s.lineId === line.id);
+      const due = stats && new Date(stats.nextReviewDate) <= now;
+      if (!due || credited.has(line.id) || !wasPlayedAfter(game, stats.lastReviewDate)) continue;
+      credited.set(line.id, TrainingService.applyRating(line, GOOD, existing, 0));
+    }
+  }
+  return [...credited.values()];
 }

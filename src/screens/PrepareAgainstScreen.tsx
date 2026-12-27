@@ -194,6 +194,12 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
                 <ActivityIndicator size="small" color="#4a9eff" />
               ) : (
                 <>
+                  <TouchableOpacity
+                    style={styles.action}
+                    onPress={() => navigation.navigate('OpponentSummary', { bookId: book.id, name: book.name })}
+                  >
+                    <Text style={styles.actionText}>Summary</Text>
+                  </TouchableOpacity>
                   <ProTouchable
                     feature="prepareAgainst"
                     style={styles.action}

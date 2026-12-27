@@ -23,7 +23,7 @@ const UNSEEN_LINE_SCORE = 0.5;
 
 const FAILED = 0;
 const HARD = 3;
-const GOOD = 4;
+export const GOOD = 4;
 
 /** SM-2 quality for a finished line. One slip still passes: it may only be a misdrag. */
 const gradeFor = (mistakes: number): number =>

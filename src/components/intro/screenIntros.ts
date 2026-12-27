@@ -33,6 +33,7 @@ export const SCREEN_INTROS = {
     points: [
       'Add an opponent by their Chess.com or Lichess username to download and index their games.',
       'You can also add their over-the-board games from a PGN file.',
+      'Summary shows their main openings as White, and as Black against 1.e4 and 1.d4.',
       'Prepare as White or Black to see, move by move, what they play, next to your own repertoire.',
     ],
   },
@@ -58,7 +59,8 @@ export const SCREEN_INTROS = {
   GameReviewDashboard: {
     title: 'Game Review',
     points: [
-      'Enter your Lichess or Chess.com username to check your latest games for moves you had prepared but did not play. Those lines become due for training.',
+      'Enter your Lichess or Chess.com username to see how many book moves you played in your latest games, and your personal bests.',
+      'A prepared move you forgot makes its lines due for training. A due line you played to the end counts as drilled.',
       'Open any game for an engine review of your inaccuracies and mistakes.',
       'Step through the key moves or follow the evaluation graph.',
     ],

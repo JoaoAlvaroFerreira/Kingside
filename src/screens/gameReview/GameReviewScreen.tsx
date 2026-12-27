@@ -20,6 +20,7 @@ import { useCompactLandscape } from '@hooks/useCompactLandscape';
 import { EvalGraph } from '@components/chess/EvalGraph';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame, MasterGame, MoveAnalysis } from '@types';
+import { bookMovesLabel } from '@components/gameReview/RecentGamesPanel';
 import { KeyMoveMarker } from '@components/chess/EvalBar/EvalBar';
 
 type ReviewTab = 'keyMoves' | 'graph' | 'yourGames' | 'masterGames';
@@ -172,6 +173,9 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
   };
 
   const keyMoves = currentReviewSession.moves.filter(m => m.isKeyMove);
+  const bookMoves = currentReviewSession.moves.filter(
+    m => m.repertoireMatch?.isUserMove && m.repertoireMatch.matched
+  ).length;
 
   const isWideScreen = width > 900;
   const movesBesideBoard = compact.isCompact || isWideScreen;
@@ -258,6 +262,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
           <Text style={styles.headerText}>
             Move {currentReviewSession.currentMoveIndex + 1} / {currentReviewSession.moves.length}
           </Text>
+          {bookMoves > 0 && <Text style={styles.headerPraise}>{bookMovesLabel(bookMoves)}!</Text>}
           {currentReviewSession.keyMoveIndices.length > 0 && (
             <Text style={styles.headerSubtext}>
               {currentReviewSession.keyMoveIndices.length} key moves
@@ -523,6 +528,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
+  headerPraise: { fontSize: 12, fontWeight: '600', color: '#81c784' },
   headerSubtext: {
     color: '#bbb',
     fontSize: 9,

@@ -1,5 +1,6 @@
-import { buildRepertoireIndex, findGameOutcome } from '../repertoireDeviation';
-import { dueRows, groupMisses, playerColor, toUserGame, checkGames } from '../recentGames';
+import { buildRepertoireIndex, checkGame } from '../repertoireDeviation';
+import { findHighlights, updateRecords } from '../highlights';
+import { creditRows, dueRows, groupMisses, playerColor, toUserGame, checkGames } from '../recentGames';
 import { GameReviewService } from '../GameReviewService';
 import { createTestRepertoire, createTestRepertoireWithVariations } from './testHelpers';
 
@@ -7,10 +8,13 @@ jest.mock('@services/database/DatabaseService', () => ({ DatabaseService: {} }))
 
 const QGD = ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5'];
 
-const outcome = (moves: string[], lines: string[][] = [QGD], color: 'white' | 'black' = 'white') =>
-  findGameOutcome(moves, color, buildRepertoireIndex([createTestRepertoireWithVariations('r', color, lines)], color));
+const check = (moves: string[], lines: string[][] = [QGD], color: 'white' | 'black' = 'white') =>
+  checkGame(moves, color, buildRepertoireIndex([createTestRepertoireWithVariations('r', color, lines)], color));
 
-describe('findGameOutcome', () => {
+const outcome = (moves: string[], lines: string[][] = [QGD], color: 'white' | 'black' = 'white') =>
+  check(moves, lines, color).outcome;
+
+describe('checkGame', () => {
   it('reports the move the player forgot, with the right one', () => {
     expect(outcome(['d4', 'd5', 'c4', 'e6', 'Nf3'])).toMatchObject({
       kind: 'missed', ply: 4, played: 'Nf3', expected: ['Nc3'],
@@ -90,5 +94,66 @@ describe('engine review at the end of a line', () => {
     );
     expect(match.deviationType).toBe('coverage-gap');
     expect(GameReviewService.isDeviation(match)).toBe(false);
+  });
+});
+
+describe('what went right', () => {
+  const pgn = (id: string, day: string, moves: string) => toUserGame(
+    `[Site "https://lichess.org/${id}"]\n[White "Me"]\n[Black "Them"]\n[ECO "D30"]\n[UTCDate "2026.12.${day}"]\n[UTCTime "10:00:00"]\n\n${moves} *`
+  );
+  const repertoires = [createTestRepertoire('r', 'white', [QGD])];
+  const checkAll = (...games: ReturnType<typeof pgn>[]) => checkGames(games, { lichess: 'me' }, repertoires);
+  const whole = '1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3';
+
+  it('counts only the player\'s own prepared moves', () => {
+    expect(check([...QGD, 'Be7', 'e3']).bookMoves).toBe(4);
+    expect(check(['d4', 'd5', 'c4', 'e6', 'Nf3']).bookMoves).toBe(2);
+    expect(check(['d4', 'd5', 'c4', 'c6']).bookMoves).toBe(2);
+    expect(check(['e4', 'e5']).bookMoves).toBe(0);
+  });
+
+  const stats = (line: any, nextReviewDate: Date, lastReviewDate?: Date) => ({
+    lineId: line.id, repertoireId: 'r', chapterId: line.chapterId, easeFactor: 2.5, interval: 1,
+    repetitions: 1, totalDrills: 1, correctCount: 1, mistakeCount: 0, nextReviewDate, lastReviewDate,
+  });
+  const now = new Date('2026-12-27T00:00:00Z');
+
+  it('credits a due line played to its end, once', () => {
+    const checked = checkAll(pgn('b', '21', whole), pgn('a', '20', whole));
+    const [line] = checked[0].finished;
+    const rows = creditRows(checked, [stats(line, new Date('2026-12-15'))], now);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].repetitions).toBe(2);
+    expect(rows[0].nextReviewDate.getTime()).toBeGreaterThan(now.getTime());
+  });
+
+  it('gives no credit for part of a line, a line not due, or a game older than the last drill', () => {
+    expect(checkAll(pgn('a', '20', '1. d4 d5 2. c4 e6'))[0].finished).toHaveLength(0);
+    const checked = checkAll(pgn('a', '20', whole));
+    const [line] = checked[0].finished;
+    expect(creditRows(checked, [stats(line, new Date('2027-01-15'))], now)).toHaveLength(0);
+    expect(creditRows(checked, [stats(line, new Date('2026-12-22'), new Date('2026-12-21'))], now)).toHaveLength(0);
+    expect(creditRows(checked, [], now)).toHaveLength(0);
+  });
+
+  it('praises a personal best, but not the first game in an opening', () => {
+    const first = checkAll(pgn('a', '20', '1. d4 d5 2. c4 c6'));
+    const records = updateRecords({}, first);
+    expect(findHighlights(first, records)).toHaveLength(0);
+
+    const later = checkAll(pgn('b', '21', whole));
+    const updated = updateRecords(records, later);
+    expect(findHighlights(later, updated)).toMatchObject([{ kind: 'record', bookMoves: 4, opening: "Queen's Gambit Declined" }]);
+    // Checking the same games again keeps it
+    expect(updateRecords(updated, later)).toEqual(updated);
+  });
+
+  it('notices a move remembered after being missed, not the other way round', () => {
+    const missed = pgn('a', '20', '1. d4 d5 2. c4 e6 3. Nf3');
+    const right = pgn('b', '21', '1. d4 d5 2. c4 e6 3. Nc3');
+    expect(findHighlights(checkAll(right, missed), {})).toMatchObject([
+      { kind: 'remembered', san: 'Nc3', ply: 4, missedOn: '2026.12.20' },
+    ]);
+    expect(findHighlights(checkAll(missed, right), {})).toHaveLength(0);
   });
 });
