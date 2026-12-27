@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, PermissionsAndroid, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useStore } from '@store';
 import { pickReminderTime, remindersAvailable } from '@services/reminders/trainingReminder';
+import { colors } from '@/theme';
 
 async function mayNotify(): Promise<boolean> {
   if (Number(Platform.Version) < 33) return true;
@@ -17,7 +18,7 @@ export function TrainingReminderSection() {
 
   const toggle = async (enabled: boolean) => {
     if (enabled && !(await mayNotify())) {
-      Alert.alert('Notifications are off', 'Allow notifications for Kingside in Android settings, then turn this on again.');
+      Alert.alert('Notifications are off', 'Allow notifications for Bookline in Android settings, then turn this on again.');
       return;
     }
     await save({ ...reminder, enabled });
@@ -41,7 +42,7 @@ export function TrainingReminderSection() {
         <Switch
           value={reminder.enabled}
           onValueChange={toggle}
-          trackColor={{ false: '#444', true: '#4a9eff' }}
+          trackColor={{ false: '#444', true: colors.accent }}
           thumbColor={reminder.enabled ? '#fff' : '#bbb'}
         />
       </View>
@@ -69,5 +70,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     padding: 12, borderRadius: 6, backgroundColor: '#2a2a2a',
   },
-  time: { fontSize: 20, fontWeight: '600', color: '#4a9eff', fontVariant: ['tabular-nums'] },
+  time: { fontSize: 20, fontWeight: '600', color: colors.accent, fontVariant: ['tabular-nums'] },
 });

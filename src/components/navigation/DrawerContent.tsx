@@ -14,7 +14,7 @@ export default function DrawerContent(props: any) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <DrawerContentScrollView {...props} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>Kingside</Text>
+          <Text style={styles.title}>Bookline</Text>
           <Text style={styles.subtitle}>Chess Training</Text>
         </View>
         <DrawerItemList {...props} />

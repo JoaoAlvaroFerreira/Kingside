@@ -21,6 +21,7 @@ import { BookBuilder } from '@services/books/BookBuilder';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
+import { colors } from '@/theme';
 
 interface Props {
   navigation: any;
@@ -191,7 +192,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
             </View>
             <View style={styles.cardActions}>
               {busy === book.id ? (
-                <ActivityIndicator size="small" color="#4a9eff" />
+                <ActivityIndicator size="small" color={colors.accent} />
               ) : (
                 <>
                   <TouchableOpacity
@@ -260,7 +261,7 @@ const styles = StyleSheet.create({
   action: {
     backgroundColor: '#2c2c2e', borderRadius: 6, paddingHorizontal: 14, paddingVertical: 8,
   },
-  actionText: { color: '#4a9eff', fontSize: 13, fontWeight: '600' },
+  actionText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
   remove: {
     backgroundColor: '#3a1f1f', borderRadius: 6, paddingHorizontal: 14, paddingVertical: 8,
   },

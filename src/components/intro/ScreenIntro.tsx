@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useIsFocused } from '@react-navigation/native';
 import { useStore } from '@store';
 import { SCREEN_INTROS, IntroId } from './screenIntros';
+import { colors } from '@/theme';
 
 function ScreenIntro({ id }: { id: IntroId }) {
   const focused = useIsFocused();
@@ -66,14 +67,14 @@ const styles = StyleSheet.create({
   },
   title: { color: '#fff', fontSize: 20, fontWeight: '700', marginBottom: 12 },
   point: { flexDirection: 'row', marginBottom: 10 },
-  bullet: { color: '#4a9eff', fontSize: 15, lineHeight: 21, marginRight: 8 },
+  bullet: { color: colors.accent, fontSize: 15, lineHeight: 21, marginRight: 8 },
   text: { flex: 1, color: '#e0e0e0', fontSize: 15, lineHeight: 21 },
   button: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 8,
   },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  buttonText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
 });

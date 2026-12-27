@@ -20,6 +20,7 @@ import { SettingsModal } from './SettingsModal';
 import { useStore } from '@store';
 import { useEngine } from '@hooks/useEngine';
 import { useCandidateMoves, CandidateSource } from '@hooks/useCandidateMoves';
+import { colors } from '@/theme';
 
 /** Below this board size the side column is too short for a full-height comment. */
 const SHORT_BOARD = 400;
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#3a3a3a',
     borderRadius: 6,
     borderLeftWidth: 3,
-    borderLeftColor: '#87CEEB',
+    borderLeftColor: colors.accent,
   },
   commentScroll: {
     maxHeight: 100,

@@ -17,6 +17,7 @@ import { LineExtractor } from '@services/training/LineExtractor';
 import { WEAK_LINE_THRESHOLD } from '@services/training/quickTrain';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { Feature } from '@services/tiers/tiers';
+import { colors } from '@/theme';
 
 
 const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string; hint: string }> = [
@@ -526,8 +527,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   colorButtonSelected: {
-    backgroundColor: '#4a9eff',
-    borderColor: '#4a9eff',
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   colorButtonText: {
     color: '#fff',
@@ -535,7 +536,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   colorButtonTextSelected: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   repertoireList: {
     marginTop: 12,
@@ -553,7 +554,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#333',
   },
   repertoireItemSelected: {
-    backgroundColor: '#26364a',
+    backgroundColor: colors.accentTint,
   },
   repertoireItemText: {
     color: '#fff',
@@ -585,15 +586,15 @@ const styles = StyleSheet.create({
     borderColor: '#444',
   },
   chipSelected: {
-    backgroundColor: '#4a9eff',
-    borderColor: '#4a9eff',
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   chipText: {
     color: '#fff',
     fontSize: 14,
   },
   chipTextSelected: {
-    color: '#fff',
+    color: colors.onAccent,
     fontWeight: '600',
   },
   chapterHeader: {
@@ -603,7 +604,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   chapterSelection: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 13,
   },
   chapterList: {
@@ -647,8 +648,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   radioSelected: {
-    borderColor: '#4a9eff',
-    backgroundColor: '#4a9eff',
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
   },
   radioText: {
     color: '#fff',
@@ -678,11 +679,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxSelected: {
-    backgroundColor: '#4a9eff',
-    borderColor: '#4a9eff',
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   checkmark: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -728,17 +729,17 @@ const styles = StyleSheet.create({
     color: '#e8a87e',
   },
   startButton: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
     padding: 16,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 10,
   },
   startButtonDisabled: {
-    backgroundColor: '#444',
+    backgroundColor: '#6b6b6b',
   },
   startButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 18,
     fontWeight: '600',
   },

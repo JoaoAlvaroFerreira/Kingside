@@ -5,6 +5,7 @@ import { useStore } from '@store';
 import { UserGame, MasterGame } from '@types';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { useFocusEffect } from '@react-navigation/native';
+import { colors } from '@/theme';
 
 interface GameListScreenProps {
   navigation: any;
@@ -232,7 +233,7 @@ export default function GameListScreen({ navigation }: GameListScreenProps) {
           ListFooterComponent={
             isLoadingGames ? (
               <View style={styles.loadingFooter}>
-                <ActivityIndicator size="small" color="#007AFF" />
+                <ActivityIndicator size="small" color={colors.accent} />
                 <Text style={styles.loadingFooterText}>Loading more games...</Text>
               </View>
             ) : null
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#007AFF',
+    borderBottomColor: colors.accent,
   },
   tabText: {
     fontSize: 13,
@@ -300,7 +301,7 @@ const styles = StyleSheet.create({
     color: '#888',
   },
   tabTextActive: {
-    color: '#007AFF',
+    color: colors.accent,
   },
   header: {
     flexDirection: 'row',
@@ -346,13 +347,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   importButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
   },
   importButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -375,13 +376,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   emptyButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 6,
   },
   emptyButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 13,
     fontWeight: '600',
   },

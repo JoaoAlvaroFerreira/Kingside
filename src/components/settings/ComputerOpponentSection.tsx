@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useStore } from '@store';
 import { MAIA_LEVELS } from '@services/play/maia';
+import { colors } from '@/theme';
 
 /** Takes effect as it is changed, unlike the settings behind the Save button. */
 export function ComputerOpponentSection() {
@@ -39,7 +40,7 @@ export function ComputerOpponentSection() {
         <Switch
           value={computer.followMasters}
           onValueChange={followMasters => save({ ...computer, followMasters })}
-          trackColor={{ false: '#444', true: '#4a9eff' }}
+          trackColor={{ false: '#444', true: colors.accent }}
           thumbColor={computer.followMasters ? '#fff' : '#bbb'}
         />
       </View>
@@ -61,7 +62,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     paddingVertical: 10,
   },
-  levelSelected: { borderColor: '#4a9eff' },
+  levelSelected: { borderColor: colors.accent },
   levelText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label: { flex: 1 },

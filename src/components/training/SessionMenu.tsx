@@ -5,6 +5,7 @@ import { Guidance } from '@types';
 import { SpeechSpeed } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
 import { voiceAvailable } from '@services/speech/voice';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
+import { colors } from '@/theme';
 
 interface SessionMenuProps {
   visible: boolean;
@@ -76,7 +77,7 @@ export function SessionMenu({
             <Switch
               value={!soundMuted}
               onValueChange={on => void setSoundMuted(!on)}
-              trackColor={{ false: '#444', true: '#1976d2' }}
+              trackColor={{ false: '#444', true: colors.accent }}
               thumbColor="#fff"
             />
           </View>
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 8 },
   segmented: { flexDirection: 'row', gap: 6 },
   segment: { flex: 1, paddingVertical: 8, borderRadius: 4, backgroundColor: '#333', alignItems: 'center' },
-  segmentActive: { backgroundColor: '#1976d2' },
+  segmentActive: { backgroundColor: colors.accentMuted },
   segmentText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   hint: { color: '#aaa', fontSize: 12, marginTop: 6 },
   action: { marginTop: 16, padding: 12, borderRadius: 4, backgroundColor: '#455a64' },

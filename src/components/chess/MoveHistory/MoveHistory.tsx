@@ -18,6 +18,7 @@ import { FlatMove } from '../../../utils/MoveTree';
 import { MoveNavBar } from './MoveNavBar';
 import { NAG_SYMBOLS } from '@utils/nagSymbols';
 import { buildMoveRows, keepInWindow, windowAround, MoveRow, WINDOW_ROWS } from '@utils/moveRows';
+import { colors } from '@/theme';
 
 interface MoveHistoryProps {
   moves: FlatMove[];
@@ -374,7 +375,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   moreText: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 11,
   },
   emptyText: {
@@ -393,7 +394,7 @@ const styles = StyleSheet.create({
     marginRight: 1,
   },
   currentMoveContainer: {
-    backgroundColor: '#2a4a7a',
+    backgroundColor: colors.accentMuted,
     borderRadius: 3,
   },
   moveNumber: {
@@ -460,7 +461,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   commentIndicator: {
-    color: '#87CEEB',
+    color: colors.accent,
     fontSize: 7,
     marginLeft: 1,
   },

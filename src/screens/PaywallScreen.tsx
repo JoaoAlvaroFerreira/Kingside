@@ -6,6 +6,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feature, PRO_FEATURES } from '@services/tiers/tiers';
+import { colors } from '@/theme';
 
 interface Props {
   navigation: any;
@@ -42,7 +43,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1c1c1e', borderRadius: 8, padding: 14, marginBottom: 8,
     borderLeftWidth: 3, borderLeftColor: '#1c1c1e',
   },
-  featureAsked: { borderLeftColor: '#4a9eff' },
+  featureAsked: { borderLeftColor: colors.accent },
   featureTitle: { color: '#e0e0e0', fontSize: 15, fontWeight: '600', marginBottom: 2 },
   featureText: { color: '#888', fontSize: 13, lineHeight: 19 },
   note: { color: '#888', fontSize: 13, textAlign: 'center', marginTop: 12 },
@@ -50,5 +51,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#2c2c2e', borderRadius: 8, paddingVertical: 14,
     alignItems: 'center', marginTop: 12,
   },
-  buttonText: { color: '#4a9eff', fontSize: 16, fontWeight: '600' },
+  buttonText: { color: colors.accent, fontSize: 16, fontWeight: '600' },
 });

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { Repertoire } from '@types';
+import { colors } from '@/theme';
 
 interface ImportDestinationProps {
   repertoires: Repertoire[];
@@ -106,10 +107,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   active: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
   },
   activeText: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   list: {
     maxHeight: 264,

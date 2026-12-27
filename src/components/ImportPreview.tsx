@@ -6,6 +6,7 @@ import { normalizeFen } from '@/types/repertoire.types';
 import type { ChapterSource } from '@services/pgn/buildChapters';
 import { DraftChapter, mergeSelected, moveChapter } from '@services/pgn/importDraft';
 import { START_FEN } from '@services/pgn/startFen';
+import { colors } from '@/theme';
 
 export interface DraftRepertoire {
   color: RepertoireColor;
@@ -218,7 +219,7 @@ export function ImportPreview(props: Props) {
           onPress={props.onSave}
           disabled={props.isSaving}
         >
-          <Text style={styles.buttonText}>{props.isSaving ? `Saving… ${Math.round(props.savedFraction * 100)}%` : 'Save'}</Text>
+          <Text style={[styles.buttonText, styles.primaryText]}>{props.isSaving ? `Saving… ${Math.round(props.savedFraction * 100)}%` : 'Save'}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -252,8 +253,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxActive: { backgroundColor: '#007AFF', borderColor: '#007AFF' },
-  checkmark: { color: '#fff', fontWeight: 'bold' },
+  checkboxActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  checkmark: { color: colors.onAccent, fontWeight: 'bold' },
   body: { flex: 1, marginHorizontal: 12 },
   name: { color: '#e0e0e0', fontSize: 15 },
   input: { color: '#fff', fontSize: 15, padding: 4, backgroundColor: '#1f1f1f', borderRadius: 4 },
@@ -262,7 +263,8 @@ const styles = StyleSheet.create({
   arrowText: { color: '#999', fontSize: 14 },
   footer: { flexDirection: 'row', gap: 8, padding: 12 },
   button: { flex: 1, padding: 14, borderRadius: 8, alignItems: 'center', backgroundColor: '#3a3a3a' },
-  primary: { backgroundColor: '#007AFF' },
+  primary: { backgroundColor: colors.accent },
+  primaryText: { color: colors.onAccent },
   disabled: { opacity: 0.5 },
   buttonText: { color: '#fff', fontWeight: '600' },
 });

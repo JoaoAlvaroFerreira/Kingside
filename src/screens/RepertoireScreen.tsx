@@ -6,6 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { saveToFolder } from '@services/backup/saveToFolder';
 import { repertoireToPgn } from '@services/pgn/exportPgn';
 import { getChapterStats, formatLastStudied } from '@utils/chapterUtils';
+import { colors } from '@/theme';
 
 interface RepertoireScreenProps {
   navigation: any;
@@ -504,7 +505,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   showMoreText: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -526,13 +527,13 @@ const styles = StyleSheet.create({
     color: '#e0e0e0',
   },
   importButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
   },
   importButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -555,13 +556,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   emptyButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 6,
   },
   emptyButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -579,7 +580,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   selected: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
   },
   colorBtnText: {
     fontSize: 12,
@@ -587,7 +588,7 @@ const styles = StyleSheet.create({
     color: '#aaa',
   },
   selectedText: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   typeSelector: {
     flexDirection: 'row',
@@ -649,7 +650,7 @@ const styles = StyleSheet.create({
     color: '#e0e0e0',
     backgroundColor: '#2c2c2c',
     borderWidth: 1,
-    borderColor: '#007AFF',
+    borderColor: colors.accent,
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 3,
@@ -774,7 +775,7 @@ const styles = StyleSheet.create({
     color: '#e0e0e0',
     backgroundColor: '#2c2c2c',
     borderWidth: 1,
-    borderColor: '#007AFF',
+    borderColor: colors.accent,
     borderRadius: 3,
     paddingHorizontal: 6,
     paddingVertical: 4,

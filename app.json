@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kingside",
+    "name": "Bookline",
     "slug": "kingside",
     "version": "1.0.0-beta.22",
     "orientation": "portrait",
@@ -15,7 +15,7 @@
       "package": "com.kingside.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#080e1a"
+        "backgroundColor": "#17191f"
       }
     },
     "web": {
@@ -31,7 +31,7 @@
         {
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 288,
-          "backgroundColor": "#080e1a"
+          "backgroundColor": "#17191f"
         }
       ]
     ]

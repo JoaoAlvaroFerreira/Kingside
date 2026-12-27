@@ -75,7 +75,7 @@ export async function runInBackground<T>(title: string, work: () => Promise<T>):
     if (running === 0) {
       waiting.splice(0).forEach(resolve => resolve());
       if (AppState.currentState !== 'active') {
-        native.finished(title, failed ? "Didn't finish. Tap to open Kingside." : 'Finished. Tap to open Kingside.');
+        native.finished(title, failed ? "Didn't finish. Tap to open Bookline." : 'Finished. Tap to open Bookline.');
       }
       failed = false;
     }

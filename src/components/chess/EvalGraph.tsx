@@ -7,6 +7,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Svg, { Path, Line, Circle, Rect } from 'react-native-svg';
 import { EngineEvaluation } from '@types';
+import { colors } from '@/theme';
 
 interface EvalGraphProps {
   evaluations: (EngineEvaluation | null)[];
@@ -128,7 +129,7 @@ export function EvalGraph({
           y1={0}
           x2={currentX}
           y2={height}
-          stroke="#007AFF"
+          stroke={colors.accent}
           strokeWidth={1}
         />
 
@@ -137,7 +138,7 @@ export function EvalGraph({
           cx={currentX}
           cy={currentY}
           r={3}
-          fill="#007AFF"
+          fill={colors.accent}
         />
       </Svg>
     </View>

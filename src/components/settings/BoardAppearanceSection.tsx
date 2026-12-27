@@ -9,6 +9,7 @@ import {
   PIECE_SET_SVGS,
   PieceSetId,
 } from '@components/chess/boardTheme';
+import { colors } from '@/theme';
 
 const PREVIEW_PIECES = ['bR', 'bN', 'bB', 'bQ', 'bK', 'wP', 'wN', 'wK'];
 
@@ -134,7 +135,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     padding: 6,
   },
-  chipSelected: { borderColor: '#4a9eff' },
+  chipSelected: { borderColor: colors.accent },
   chipSquare: { width: 48, height: 48, borderRadius: 4 },
   chipText: { color: '#ddd', fontSize: 11, marginTop: 4, textAlign: 'center' },
   swatch: { flexDirection: 'row', width: 48, height: 48, borderRadius: 4, overflow: 'hidden' },

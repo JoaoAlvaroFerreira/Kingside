@@ -14,6 +14,7 @@ import {
   BookMoveRecords, findHighlights, Highlight, RECORDS_SETTING, updateRecords,
 } from '@services/gameReview/highlights';
 import { MissModal, moveNumber } from './MissModal';
+import { colors } from '@/theme';
 
 interface RecentGamesPanelProps {
   navigation: any;
@@ -157,7 +158,7 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
       ))}
       <TouchableOpacity style={styles.check} onPress={handleCheck} disabled={busy}>
         {busy
-          ? <ActivityIndicator color="#fff" />
+          ? <ActivityIndicator color={colors.onAccent} />
           : <Text style={styles.checkText}>Check my last {RECENT_GAME_COUNT} games</Text>}
       </TouchableOpacity>
 
@@ -227,8 +228,8 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
 const styles = StyleSheet.create({
   content: { padding: 12, gap: 8 },
   input: { backgroundColor: '#2a2a2a', color: '#fff', borderRadius: 6, padding: 12, fontSize: 15 },
-  check: { backgroundColor: '#4a9eff', borderRadius: 6, padding: 14, alignItems: 'center' },
-  checkText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  check: { backgroundColor: colors.accent, borderRadius: 6, padding: 14, alignItems: 'center' },
+  checkText: { color: colors.onAccent, fontSize: 15, fontWeight: '600' },
   summary: { backgroundColor: '#23332a', borderRadius: 6, padding: 14, gap: 4 },
   summaryTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
   summaryText: { color: '#bbb', fontSize: 13, lineHeight: 18 },

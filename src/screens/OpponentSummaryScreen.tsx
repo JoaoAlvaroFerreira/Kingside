@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BookService } from '@services/books/BookService';
 import { OpeningSection, OpeningSummary } from '@services/books/openingSummary';
+import { colors } from '@/theme';
 
 const ROWS_SHOWN = 5;
 const CODES_SHOWN = 3;
@@ -27,7 +28,7 @@ export default function OpponentSummaryScreen({ route }: Props) {
 
   if (failed) return <Message text="These games could not be read. Try Rebuild on the opponent's card." />;
   if (!summary) {
-    return <View style={styles.centered}><ActivityIndicator size="large" color="#4a9eff" /></View>;
+    return <View style={styles.centered}><ActivityIndicator size="large" color={colors.accent} /></View>;
   }
 
   const { white, firstMoves, blackVsE4, blackVsD4, blackVsOther } = summary;
@@ -111,8 +112,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1 },
   name: { color: '#e0e0e0', fontSize: 15 },
   track: { height: 4, borderRadius: 2, backgroundColor: '#333', marginTop: 6, marginBottom: 4 },
-  bar: { height: 4, borderRadius: 2, backgroundColor: '#4a9eff' },
+  bar: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
   share: { color: '#fff', fontSize: 17, fontWeight: '600', width: 52, textAlign: 'right' },
   more: { paddingTop: 14 },
-  moreText: { color: '#4a9eff', fontSize: 14, fontWeight: '600' },
+  moreText: { color: colors.accent, fontSize: 14, fontWeight: '600' },
 });

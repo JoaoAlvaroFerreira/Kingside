@@ -7,7 +7,7 @@ const SOURCE_URL = 'https://github.com/JoaoAlvaroFerreira/Kingside';
 
 const CREDITS = [
   {
-    name: 'Kingside source code',
+    name: 'Bookline source code',
     licence: 'GNU General Public License v3 or later',
     url: SOURCE_URL,
   },
@@ -38,7 +38,7 @@ export function AboutSection() {
   return (
     <View style={styles.section}>
       <Text style={styles.title}>About</Text>
-      <Text style={styles.version}>Kingside {Constants.expoConfig?.version}</Text>
+      <Text style={styles.version}>Bookline {Constants.expoConfig?.version}</Text>
       {CREDITS.map(credit => (
         <TouchableOpacity
           key={credit.name}

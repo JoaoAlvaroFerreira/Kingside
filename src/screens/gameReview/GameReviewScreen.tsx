@@ -22,6 +22,7 @@ import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame, MasterGame, MoveAnalysis } from '@types';
 import { bookMovesLabel } from '@components/gameReview/RecentGamesPanel';
 import { KeyMoveMarker } from '@components/chess/EvalBar/EvalBar';
+import { colors } from '@/theme';
 
 type ReviewTab = 'keyMoves' | 'graph' | 'yourGames' | 'masterGames';
 
@@ -115,12 +116,12 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
               style={styles.backButtonError}
               onPress={() => navigation.goBack()}
             >
-              <Text style={styles.backButtonText}>← Go Back</Text>
+              <Text style={[styles.backButtonText, styles.backButtonErrorText]}>← Go Back</Text>
             </TouchableOpacity>
           </>
         ) : (
           <>
-            <ActivityIndicator size="large" color="#4a9eff" />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.loadingText}>Loading review...</Text>
           </>
         )}
@@ -430,7 +431,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
             <View>
               {loadingUserGames ? (
                 <View style={styles.tabLoading}>
-                  <ActivityIndicator size="small" color="#4a9eff" />
+                  <ActivityIndicator size="small" color={colors.accent} />
                   <Text style={styles.tabLoadingText}>Searching games...</Text>
                 </View>
               ) : fenUserGames.length > 0 ? (
@@ -451,7 +452,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
             <View>
               {loadingMasterGames ? (
                 <View style={styles.tabLoading}>
-                  <ActivityIndicator size="small" color="#4a9eff" />
+                  <ActivityIndicator size="small" color={colors.accent} />
                   <Text style={styles.tabLoadingText}>Searching games...</Text>
                 </View>
               ) : fenMasterGames.length > 0 ? (
@@ -494,8 +495,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     textAlign: 'center',
   },
+  backButtonErrorText: { color: colors.onAccent },
   backButtonError: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 4,
@@ -515,7 +517,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   backButtonText: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -583,7 +585,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   moveItemCurrent: {
-    backgroundColor: '#2a3a4a',
+    backgroundColor: colors.accentTint,
   },
   moveItemKey: {
     borderLeftWidth: 3,
@@ -654,7 +656,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabButtonActive: {
-    borderBottomColor: '#4a9eff',
+    borderBottomColor: colors.accent,
     backgroundColor: '#333',
   },
   tabButtonText: {
@@ -663,7 +665,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   tabButtonTextActive: {
-    color: '#4a9eff',
+    color: colors.accent,
   },
   tabContent: {
     marginHorizontal: 8,
@@ -717,7 +719,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   keyMoveListItemActive: {
-    backgroundColor: '#2a3a4a',
+    backgroundColor: colors.accentTint,
   },
   keyMoveListNum: {
     fontSize: 10,

@@ -5,6 +5,7 @@ import { stopSpeaking, voiceAvailable } from '@services/speech/voice';
 import { VOICE_RATES } from '@services/speech/voiceSettings';
 import { Blindfold } from '@hooks/useBlindfold';
 import { useStore } from '@store';
+import { colors } from '@/theme';
 
 interface BlindfoldPanelProps {
   blindfold: Blindfold;
@@ -115,13 +116,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { flex: 1, backgroundColor: '#455a64', borderRadius: 6, paddingVertical: 12, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  mic: { backgroundColor: '#1976d2' },
+  mic: { backgroundColor: colors.accentMuted },
   micOn: { backgroundColor: '#d32f2f' },
   choice: { backgroundColor: '#388e3c', borderRadius: 6, paddingVertical: 10, paddingHorizontal: 18 },
   off: { opacity: 0.4 },
   toggle: {
     borderWidth: 1, borderColor: '#555', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 12,
   },
-  toggleOn: { backgroundColor: '#26364a', borderColor: '#4a9eff' },
+  toggleOn: { backgroundColor: colors.accentTint, borderColor: colors.accent },
   toggleText: { color: '#e0e0e0', fontSize: 13 },
 });

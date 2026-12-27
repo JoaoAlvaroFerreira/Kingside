@@ -9,6 +9,7 @@ import {
 } from '@services/speech/voice';
 import { PhoneVoice } from '@services/speech/distinctVoices';
 import { VOICE_RATES, VoiceSettings } from '@services/speech/voiceSettings';
+import { colors } from '@/theme';
 
 const SAMPLE = ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6', 'Bg5', 'e6', 'f4', 'Nbd7', 'Qf3', 'Qc7', 'O-O-O']
   .map(spokenMove).join(', ');
@@ -96,7 +97,7 @@ function MicrophoneTest() {
   const tryMove = async () => {
     if (listening) { stopListening(); return; }
     if (!(await mayListen())) {
-      Alert.alert('Microphone is off', 'Allow the microphone for Kingside in Android settings to say moves.');
+      Alert.alert('Microphone is off', 'Allow the microphone for Bookline in Android settings to say moves.');
       return;
     }
     setListening(true);
@@ -134,7 +135,7 @@ function MicrophoneTest() {
           onPress={done ? restart : tryMove}
           accessibilityLabel={done ? 'Test again' : listening ? 'Stop listening' : 'Say the move'}
         >
-          <Text style={styles.chipText}>{done ? 'Again' : listening ? 'Listening…' : '🎤 Speak'}</Text>
+          <Text style={[styles.chipText, !listening && styles.micText]}>{done ? 'Again' : listening ? 'Listening…' : '🎤 Speak'}</Text>
         </TouchableOpacity>
       </View>
       {!done && index > 0 && <Text style={styles.hint}>{right} of {index} understood so far</Text>}
@@ -181,10 +182,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
-  chipSelected: { borderColor: '#4a9eff' },
+  chipSelected: { borderColor: colors.accent },
   chipText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   test: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   prompt: { flex: 1, color: '#e0e0e0', fontSize: 15 },
-  mic: { backgroundColor: '#4a9eff', borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16 },
+  micText: { color: colors.onAccent },
+  mic: { backgroundColor: colors.accent, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16 },
   micOn: { backgroundColor: '#d32f2f' },
 });

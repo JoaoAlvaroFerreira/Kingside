@@ -20,6 +20,7 @@ import { useEntitlement } from '@hooks/useEntitlement';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { canAddRepertoires } from '@services/tiers/tiers';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
+import { colors } from '@/theme';
 
 // Three import types: repertoire, user games, master games
 type ImportType = 'repertoire' | 'my-games' | 'master-games';
@@ -669,7 +670,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
 
       {(isImporting || fileSelected) && (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#007AFF" />
+          <ActivityIndicator size="large" color={colors.accent} />
           {progress.phase && (
             <Text style={styles.loadingPhase}>
               {progress.phase}
@@ -1051,7 +1052,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   colorBtnActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
   },
   colorBtnText: {
     color: '#888',
@@ -1059,10 +1060,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   colorBtnTextActive: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   button: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     padding: 14,
     borderRadius: 8,
     alignItems: 'center',
@@ -1073,7 +1074,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   buttonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -1102,7 +1103,7 @@ const styles = StyleSheet.create({
     minHeight: 200,
   },
   loadingPhase: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 16,
     fontWeight: '600',
     marginTop: 10,
@@ -1130,7 +1131,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   lichessButton: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
     padding: 14,
     borderRadius: 8,
     alignItems: 'center',
@@ -1190,11 +1191,11 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   checkboxActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   checkmark: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 14,
     fontWeight: 'bold',
   },

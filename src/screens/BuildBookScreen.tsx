@@ -17,6 +17,7 @@ import { BookService, PendingBuild } from '@services/books/BookService';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
+import { colors } from '@/theme';
 
 const SOURCE_LABEL: Record<GameSourceId, string> = {
   chesscom: 'Chess.com',
@@ -247,7 +248,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       : 0;
     return (
       <View style={styles.progressContainer}>
-        <ActivityIndicator size="large" color="#4a9eff" />
+        <ActivityIndicator size="large" color={colors.accent} />
         <Text style={styles.progressPhase}>{progress?.phase ?? 'Working…'}</Text>
         {!!progress?.periodsTotal && (
           <Text style={styles.progressMeta}>
@@ -287,7 +288,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           </Text>
           <View style={styles.row}>
             <TouchableOpacity style={styles.resumeButton} onPress={handleResume}>
-              <Text style={styles.buttonText}>Resume</Text>
+              <Text style={[styles.buttonText, styles.resumeText]}>Resume</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.discardButton} onPress={handleDiscard}>
               <Text style={styles.buttonText}>Discard</Text>
@@ -377,7 +378,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           <Text style={styles.label}>Rated only</Text>
         </View>
         <Switch value={ratedOnly} onValueChange={setRatedOnly}
-          trackColor={{ false: '#3a3a3c', true: '#4a9eff' }} thumbColor="#fff" />
+          trackColor={{ false: '#3a3a3c', true: colors.accent }} thumbColor="#fff" />
       </View>
 
       <View style={styles.switchRow}>
@@ -386,7 +387,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           <Text style={styles.hint}>Excludes Chess960 and other variants</Text>
         </View>
         <Switch value={standardOnly} onValueChange={setStandardOnly}
-          trackColor={{ false: '#3a3a3c', true: '#4a9eff' }} thumbColor="#fff" />
+          trackColor={{ false: '#3a3a3c', true: colors.accent }} thumbColor="#fff" />
       </View>
 
       <Text style={styles.label}>From year (blank = everything)</Text>
@@ -435,14 +436,14 @@ const styles = StyleSheet.create({
   accountAddRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   accountInput: { flex: 1 },
   accountAdd: {
-    backgroundColor: '#0a3d62', borderRadius: 8,
+    backgroundColor: colors.accentMuted, borderRadius: 8,
     paddingHorizontal: 20, paddingVertical: 13,
   },
   chip: {
     paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
     backgroundColor: '#1c1c1e', borderWidth: 1, borderColor: '#2c2c2e',
   },
-  chipActive: { backgroundColor: '#0a3d62', borderColor: '#4a9eff' },
+  chipActive: { backgroundColor: colors.accentTint, borderColor: colors.accent },
   chipText: { color: '#888', fontSize: 14, fontWeight: '600' },
   chipTextActive: { color: '#fff' },
   switchRow: {
@@ -471,8 +472,9 @@ const styles = StyleSheet.create({
   },
   resumeTitle: { color: '#f0ad4e', fontSize: 15, fontWeight: '700', marginBottom: 4 },
   resumeMeta: { color: '#aaa', fontSize: 13, marginBottom: 12 },
+  resumeText: { color: colors.onAccent },
   resumeButton: {
-    backgroundColor: '#4a9eff', borderRadius: 6, paddingVertical: 10,
+    backgroundColor: colors.accent, borderRadius: 6, paddingVertical: 10,
     paddingHorizontal: 24,
   },
   discardButton: {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { colors } from '@/theme';
 
 interface Props {
   children: React.ReactNode;
@@ -67,7 +68,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   button: {
-    backgroundColor: '#4a90d9',
+    backgroundColor: colors.accentMuted,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,

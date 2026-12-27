@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useStore } from '@store';
 import { rankQuickTrainOptions, QuickTrainOption } from '@services/training/quickTrain';
+import { colors } from '@/theme';
 
 interface QuickTrainScreenProps {
   navigation: any;
@@ -82,9 +83,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  suggested: { borderColor: '#007AFF' },
+  suggested: { borderColor: colors.accent },
   rowText: { flex: 1 },
   name: { color: '#fff', fontSize: 17, fontWeight: '600' },
   detail: { color: '#aaa', fontSize: 13, marginTop: 4 },
-  go: { color: '#007AFF', fontSize: 15, fontWeight: '600', marginLeft: 12 },
+  go: { color: colors.accent, fontSize: 15, fontWeight: '600', marginLeft: 12 },
 });

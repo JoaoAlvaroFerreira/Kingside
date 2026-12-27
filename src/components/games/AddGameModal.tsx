@@ -4,6 +4,7 @@ import { DEFAULT_OPPONENT_NAME, toUserGame } from '@services/games/myGame';
 import { gameResult } from '@services/play/gameResult';
 import { useStore } from '@store';
 import { RepertoireColor } from '@types';
+import { colors } from '@/theme';
 
 const SIDES = [{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }] as const;
 const RESULTS = [
@@ -103,13 +104,13 @@ const styles = StyleSheet.create({
   label: { color: '#aaa', fontSize: 12, marginTop: 12, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 6 },
   option: { flex: 1, paddingVertical: 9, borderRadius: 6, backgroundColor: '#3a3a3a', alignItems: 'center' },
-  optionOn: { backgroundColor: '#1976d2' },
+  optionOn: { backgroundColor: colors.accentMuted },
   input: {
     backgroundColor: '#1e1e1e', color: '#fff', borderRadius: 6, borderWidth: 1, borderColor: '#444',
     paddingHorizontal: 10, paddingVertical: 8, fontSize: 14,
   },
   footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 18 },
   button: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 6, backgroundColor: '#3a3a3a' },
-  add: { backgroundColor: '#1976d2' },
+  add: { backgroundColor: colors.accentMuted },
   buttonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
 });

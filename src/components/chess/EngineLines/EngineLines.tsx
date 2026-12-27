@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Chess } from 'chess.js';
 import { EngineEvaluation } from '@types';
+import { colors } from '@/theme';
 
 interface EngineLinesProps {
   evaluation: EngineEvaluation | null | undefined;
@@ -108,7 +109,7 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
   },
   scoreSpan: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontWeight: '600',
   },
   moveSpan: {

@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Chapter } from '@types';
 import { countMoveTreeNodes, formatLastStudied } from '@utils/chapterUtils';
+import { colors } from '@/theme';
 
 interface ChapterSelectModalProps {
   visible: boolean;
@@ -107,7 +108,7 @@ export function ChapterSelectModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: '#1e1e1e',
   },
   header: {
     flexDirection: 'row',
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   searchInput: {
-    backgroundColor: '#2c2c3e',
+    backgroundColor: '#2c2c2c',
     color: '#fff',
     fontSize: 14,
     borderRadius: 8,
@@ -144,10 +145,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#2c2c3e',
+    borderBottomColor: '#2c2c2c',
   },
   selectedRow: {
-    backgroundColor: '#2c2c3e',
+    backgroundColor: '#2c2c2c',
   },
   rowContent: {
     flex: 1,
@@ -170,7 +171,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   checkmark: {
-    color: '#007AFF',
+    color: colors.accent,
     fontSize: 18,
     marginLeft: 8,
   },

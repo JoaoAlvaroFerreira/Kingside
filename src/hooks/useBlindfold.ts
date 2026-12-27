@@ -57,7 +57,7 @@ export function useBlindfold(fen: string, onMove: Move) {
   const toggleListening = async () => {
     if (listening) { stopListening(); return; }
     if (!(await mayListen())) {
-      Alert.alert('Microphone is off', 'Allow the microphone for Kingside in Android settings to say moves.');
+      Alert.alert('Microphone is off', 'Allow the microphone for Bookline in Android settings to say moves.');
       return;
     }
     const askedAt = latest.current.fen;

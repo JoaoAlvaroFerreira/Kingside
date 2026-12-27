@@ -37,6 +37,7 @@ import { useStore } from '@store';
 import { CandidateSource } from '@hooks/useCandidateMoves';
 import { useInactiveRepertoireIds } from '@hooks/useInactiveRepertoireIds';
 import { useCompactLandscape } from '@hooks/useCompactLandscape';
+import { colors } from '@/theme';
 
 const EMPTY_MATCHES: ChapterFenMatch[] = [];
 
@@ -287,7 +288,7 @@ export function ChessAnalysisLayout({
           <View style={styles.tabGameList}>
             {loadingGames ? (
               <View style={styles.tabLoading}>
-                <ActivityIndicator size="small" color="#4a9eff" />
+                <ActivityIndicator size="small" color={colors.accent} />
                 <Text style={styles.tabLoadingText}>Searching games...</Text>
               </View>
             ) : (
@@ -307,7 +308,7 @@ export function ChessAnalysisLayout({
           <View style={styles.tabGameList}>
             {loadingGames ? (
               <View style={styles.tabLoading}>
-                <ActivityIndicator size="small" color="#4a9eff" />
+                <ActivityIndicator size="small" color={colors.accent} />
                 <Text style={styles.tabLoadingText}>Searching games...</Text>
               </View>
             ) : (
@@ -337,7 +338,7 @@ export function ChessAnalysisLayout({
           <View style={styles.tabGameList}>
             {loadingGames ? (
               <View style={styles.tabLoading}>
-                <ActivityIndicator size="small" color="#4a9eff" />
+                <ActivityIndicator size="small" color={colors.accent} />
                 <Text style={styles.tabLoadingText}>Searching games...</Text>
               </View>
             ) : (
@@ -478,7 +479,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabButtonActive: {
-    borderBottomColor: '#4a9eff',
+    borderBottomColor: colors.accent,
     backgroundColor: '#333',
   },
   tabButtonText: {
@@ -487,7 +488,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   tabButtonTextActive: {
-    color: '#4a9eff',
+    color: colors.accent,
   },
   tabButtonTextLocked: {
     color: '#666',
@@ -508,14 +509,14 @@ const styles = StyleSheet.create({
   locked: { padding: 16, gap: 8 },
   lockedText: { color: '#888', fontSize: 13, textAlign: 'center' },
   drillButton: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 10,
   },
   drillButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 15,
     fontWeight: '600',
   },

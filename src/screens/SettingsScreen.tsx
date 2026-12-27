@@ -31,6 +31,7 @@ import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
+import { colors } from '@/theme';
 
 type SettingsTab = 'board' | 'engine' | 'training' | 'voice' | 'data' | 'about';
 
@@ -488,7 +489,7 @@ ${msg}`)) void runRestore();
               <Switch
                 value={showEvalBar}
                 onValueChange={setShowEvalBar}
-                trackColor={{ false: '#444', true: '#4a9eff' }}
+                trackColor={{ false: '#444', true: colors.accent }}
                 thumbColor={showEvalBar ? '#fff' : '#bbb'}
               />
             </View>
@@ -501,7 +502,7 @@ ${msg}`)) void runRestore();
               <Switch
                 value={showBestMove}
                 onValueChange={setShowBestMove}
-                trackColor={{ false: '#444', true: '#4a9eff' }}
+                trackColor={{ false: '#444', true: colors.accent }}
                 thumbColor={showBestMove ? '#fff' : '#bbb'}
               />
             </View>
@@ -582,7 +583,7 @@ ${msg}`)) void runRestore();
               <Switch
                 value={opponentAnimation}
                 onValueChange={setOpponentAnimation}
-                trackColor={{ false: '#444', true: '#4a9eff' }}
+                trackColor={{ false: '#444', true: colors.accent }}
                 thumbColor={opponentAnimation ? '#fff' : '#bbb'}
               />
             </View>
@@ -687,7 +688,7 @@ ${msg}`)) void runRestore();
               <Switch
                 value={playerMovesOnly}
                 onValueChange={setPlayerMovesOnly}
-                trackColor={{ false: '#3a3a3c', true: '#4a9eff' }}
+                trackColor={{ false: '#3a3a3c', true: colors.accent }}
                 thumbColor="#fff"
               />
             </View>
@@ -770,7 +771,7 @@ const styles = StyleSheet.create({
     minWidth: 60,
   },
   backButtonText: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -797,7 +798,7 @@ const styles = StyleSheet.create({
     flexGrow: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12,
     borderBottomWidth: 2, borderBottomColor: 'transparent',
   },
-  tabActive: { borderBottomColor: '#4a9eff' },
+  tabActive: { borderBottomColor: colors.accent },
   tabText: { color: '#aaa', fontSize: 14, fontWeight: '600' },
   tabTextActive: { color: '#fff' },
   scrollView: {
@@ -841,10 +842,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 6,
-    backgroundColor: '#1f3a4d',
+    backgroundColor: colors.accentTint,
   },
   bookRefreshText: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -906,7 +907,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 6,
     borderLeftWidth: 3,
-    borderLeftColor: '#4a9eff',
+    borderLeftColor: colors.accent,
   },
   noteText: {
     fontSize: 12,
@@ -925,7 +926,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   backupButton: {
-    backgroundColor: '#2c5aa0',
+    backgroundColor: colors.accentMuted,
     paddingVertical: 12,
     borderRadius: 6,
     alignItems: 'center',

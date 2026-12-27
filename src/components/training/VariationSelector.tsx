@@ -6,6 +6,7 @@ import React, { useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Line } from '@types';
 import { LineExtractor } from '@services/training/LineExtractor';
+import { colors } from '@/theme';
 
 interface VariationSelectorProps {
   lines: Line[];
@@ -159,8 +160,8 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   lineItemCurrent: {
-    borderColor: '#4a9eff',
-    backgroundColor: '#344a5e',
+    borderColor: colors.accent,
+    backgroundColor: colors.accentTint,
   },
   lineItemComplete: {
     opacity: 0.6,
@@ -182,16 +183,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   lineNumberCurrent: {
-    color: '#4a9eff',
+    color: colors.accent,
   },
   mainLineBadge: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
   },
   mainLineBadgeText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 9,
     fontWeight: '600',
   },

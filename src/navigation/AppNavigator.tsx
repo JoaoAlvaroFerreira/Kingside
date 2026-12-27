@@ -29,6 +29,7 @@ import { canUse, Feature } from '@services/tiers/tiers';
 import { useStore } from '@store';
 import DrawerContent from '@components/navigation/DrawerContent';
 import { withScreenIntro } from '@components/intro/ScreenIntro';
+import { colors } from '@/theme';
 
 export type RootStackParamList = {
   Main: undefined;
@@ -93,7 +94,7 @@ function DrawerNavigator() {
         drawerStyle: { backgroundColor: '#1e1e1e', width: 280 },
         headerStyle: { backgroundColor: '#2c2c2c' },
         headerTintColor: '#e0e0e0',
-        drawerActiveTintColor: '#007AFF',
+        drawerActiveTintColor: colors.accent,
         drawerInactiveTintColor: '#e0e0e0',
         drawerLabelStyle: { fontSize: 16 },
       }}
@@ -210,7 +211,7 @@ export default function AppNavigator() {
               headerStyle: { backgroundColor: '#2c2c2c' },
               headerTintColor: '#e0e0e0',
               presentation: 'modal',
-              title: 'Kingside Pro',
+              title: 'Bookline Pro',
             }}
           />
           <Stack.Screen

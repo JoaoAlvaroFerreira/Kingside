@@ -29,6 +29,7 @@ import { spokenMove } from '@services/speech/spokenMove';
 import { VariationSelector } from '@components/training/VariationSelector';
 import { SessionMenu } from '@components/training/SessionMenu';
 import { Chess } from 'chess.js';
+import { colors } from '@/theme';
 
 /** How long a passed line stays on the board: long enough for the check to play. */
 const AUTO_ADVANCE_MS = 1000;
@@ -1009,7 +1010,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: '#3a3a3a',
     borderLeftWidth: 3,
-    borderLeftColor: '#87CEEB',
+    borderLeftColor: colors.accent,
     borderRadius: 4,
     maxHeight: 120,
   },
@@ -1091,7 +1092,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   analyseLineText: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 12,
   },
 });

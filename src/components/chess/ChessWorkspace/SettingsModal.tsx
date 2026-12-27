@@ -16,6 +16,7 @@ import { ScreenKey, ScreenSettings } from '@types';
 import { useStore } from '@store';
 import { SpeechSpeed } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
 import { voiceAvailable } from '@services/speech/voice';
+import { colors } from '@/theme';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -248,7 +249,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Switch
                   value={engineEnabled}
                   onValueChange={setEngineEnabled}
-                  trackColor={{ false: '#444', true: '#4a9eff' }}
+                  trackColor={{ false: '#444', true: colors.accent }}
                   thumbColor={engineEnabled ? '#fff' : '#bbb'}
                 />
               </View>
@@ -264,7 +265,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Switch
                   value={coordinatesVisible}
                   onValueChange={setCoordinatesVisible}
-                  trackColor={{ false: '#444', true: '#4a9eff' }}
+                  trackColor={{ false: '#444', true: colors.accent }}
                   thumbColor={coordinatesVisible ? '#fff' : '#bbb'}
                 />
               </View>
@@ -281,7 +282,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Switch
                   value={moveHistoryVisible}
                   onValueChange={setMoveHistoryVisible}
-                  trackColor={{ false: '#444', true: '#4a9eff' }}
+                  trackColor={{ false: '#444', true: colors.accent }}
                   thumbColor={moveHistoryVisible ? '#fff' : '#bbb'}
                 />
               </View>
@@ -301,7 +302,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Switch
                     value={visibleTabs.yourGames}
                     onValueChange={(value) => setVisibleTabs({ ...visibleTabs, yourGames: value })}
-                    trackColor={{ false: '#444', true: '#4a9eff' }}
+                    trackColor={{ false: '#444', true: colors.accent }}
                     thumbColor={visibleTabs.yourGames ? '#fff' : '#bbb'}
                   />
                 </View>
@@ -314,7 +315,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Switch
                     value={visibleTabs.masterGames}
                     onValueChange={(value) => setVisibleTabs({ ...visibleTabs, masterGames: value })}
-                    trackColor={{ false: '#444', true: '#4a9eff' }}
+                    trackColor={{ false: '#444', true: colors.accent }}
                     thumbColor={visibleTabs.masterGames ? '#fff' : '#bbb'}
                   />
                 </View>
@@ -327,7 +328,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Switch
                     value={visibleTabs.findPosition}
                     onValueChange={(value) => setVisibleTabs({ ...visibleTabs, findPosition: value })}
-                    trackColor={{ false: '#444', true: '#4a9eff' }}
+                    trackColor={{ false: '#444', true: colors.accent }}
                     thumbColor={visibleTabs.findPosition ? '#fff' : '#bbb'}
                   />
                 </View>
@@ -426,7 +427,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 0,
   },
   segmentButtonActive: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
   },
   segmentButtonText: {
     fontSize: 11,
@@ -434,7 +435,7 @@ const styles = StyleSheet.create({
     color: '#bbb',
   },
   segmentButtonTextActive: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   switchRow: {
     flexDirection: 'row',
@@ -482,12 +483,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 4,
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
   },
   saveButtonText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.onAccent,
   },
   playButton: {
     marginHorizontal: 12,

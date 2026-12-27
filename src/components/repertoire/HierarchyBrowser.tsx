@@ -8,6 +8,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { RepertoireColor, OpeningType } from '@types';
+import { colors } from '@/theme';
 
 interface HierarchyBrowserProps {
   color: RepertoireColor;
@@ -111,7 +112,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   breadcrumbText: {
-    color: '#007AFF',
+    color: colors.accent,
     fontSize: 10,
   },
   currentLevel: {

@@ -11,7 +11,7 @@ if "%~1"=="" (
 
 set TAG=%~1
 set APK_SRC=android\app\build\outputs\apk\release\app-release.apk
-set APK_OUT=Kingside.apk
+set APK_OUT=Bookline.apk
 
 REM Strip a leading "v" to get the bare semver the bump script expects.
 set VERSION=%TAG%

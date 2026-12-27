@@ -7,6 +7,7 @@ import React from 'react';
 import { Text, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { Chapter } from '@types';
+import { colors } from '@/theme';
 
 interface ChapterListProps {
   chapters: Chapter[];
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#2c2c2c',
   },
   selectedChapter: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
   },
   chapterName: {
     color: '#e0e0e0',
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   selectedChapterText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontWeight: '600',
   },
   chapterDate: {

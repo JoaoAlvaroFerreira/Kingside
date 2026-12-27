@@ -1,6 +1,6 @@
 @echo off
 echo ========================================
-echo Kingside Quick Rebuild Script
+echo Bookline Quick Rebuild Script
 echo ========================================
 echo.
 

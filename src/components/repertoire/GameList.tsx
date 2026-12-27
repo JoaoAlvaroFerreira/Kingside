@@ -7,6 +7,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { UserGame, MasterGame } from '@types';
+import { colors } from '@/theme';
 
 interface GameListProps {
   title: string;
@@ -45,7 +46,7 @@ export function GameList({
   return (
     <CollapsiblePanel title={titleText} defaultCollapsed={defaultCollapsed} shrink>
       {loading ? (
-        <ActivityIndicator size="small" color="#4a9eff" style={styles.spinner} />
+        <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} />
       ) : games.length === 0 ? (
         <Text style={styles.empty}>No games at this position</Text>
       ) : (

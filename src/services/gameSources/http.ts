@@ -7,7 +7,7 @@
 
 import { FetchError, FetchCancelled } from '@types';
 
-const USER_AGENT = 'Kingside/1.0 (personal chess trainer)';
+const USER_AGENT = 'Bookline/1.0 (chess trainer)';
 /** Lichess asks clients to back off for a minute; chess.com is less strict. */
 const RATE_LIMIT_WAIT_MS = 60_000;
 const MAX_ATTEMPTS = 4;

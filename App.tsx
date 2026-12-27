@@ -5,6 +5,7 @@ import { useStore } from '@store';
 import { StockfishProvider } from '@services/engine/StockfishContext';
 import { ErrorBoundary } from '@components/ErrorBoundary';
 import { startReminderSync } from '@services/reminders/trainingReminder';
+import { colors } from '@/theme';
 
 const SLOW_LOAD_MS = 5000;
 
@@ -42,8 +43,8 @@ function AppContent() {
   if (isLoading) {
     return (
       <View style={loadingStyles.container}>
-        <Text style={loadingStyles.title}>Kingside</Text>
-        <ActivityIndicator size="large" color="#4a9eff" />
+        <Text style={loadingStyles.title}>Bookline</Text>
+        <ActivityIndicator size="large" color={colors.accent} />
         <Text style={loadingStyles.statusText}>{initStatus || 'Starting…'}</Text>
         <SlowLoadHint />
       </View>

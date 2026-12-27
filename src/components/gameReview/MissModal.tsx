@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Chess } from 'chess.js';
 import { InteractiveChessBoard } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
 import { Miss } from '@services/gameReview/recentGames';
+import { colors } from '@/theme';
 
 const PLAYED_COLOR = 'rgba(244, 67, 54, 0.85)';
 const RIGHT_COLOR = 'rgba(39, 174, 96, 0.85)';
@@ -62,7 +63,7 @@ export function MissModal({ miss, onClose, onDrill, onReviewGame }: MissModalPro
 function Button({ label, primary, onPress }: { label: string; primary?: boolean; onPress: () => void }) {
   return (
     <TouchableOpacity style={[styles.button, primary && styles.primary]} onPress={onPress}>
-      <Text style={styles.buttonText}>{label}</Text>
+      <Text style={[styles.buttonText, primary && styles.primaryText]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -76,6 +77,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch', alignItems: 'center', padding: 14,
     borderRadius: 6, backgroundColor: '#333',
   },
-  primary: { backgroundColor: '#4a9eff' },
+  primary: { backgroundColor: colors.accent },
+  primaryText: { color: colors.onAccent },
   buttonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
 });

@@ -23,6 +23,7 @@ import { savedGameColor } from '@services/games/myGame';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { useFocusEffect } from '@react-navigation/native';
+import { colors } from '@/theme';
 
 interface GameReviewDashboardScreenProps {
   navigation: any;
@@ -174,7 +175,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
           disabled={stats.unreviewed === 0 || startingReview || isAnalyzing}
         >
           {startingReview ? (
-            <ActivityIndicator size="small" color="#fff" />
+            <ActivityIndicator size="small" color={colors.onAccent} />
           ) : (
             <Text style={styles.startButtonText}>Start Review ({stats.unreviewed})</Text>
           )}
@@ -184,7 +185,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
       {/* Analysis Loading Overlay */}
       {isAnalyzing && (
         <View style={styles.analysisOverlay}>
-          <ActivityIndicator size="large" color="#4a9eff" />
+          <ActivityIndicator size="large" color={colors.accent} />
           {analysisProgress && (
             <>
               <Text style={styles.analysisPhase}>{analysisProgress.phase}</Text>
@@ -276,7 +277,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
         <>
           {isLoadingGames ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#4a9eff" />
+              <ActivityIndicator size="large" color={colors.accent} />
               <Text style={styles.loadingText}>Loading games...</Text>
             </View>
           ) : (
@@ -295,7 +296,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
               ListFooterComponent={
                 isLoadingGames && currentPage > 0 ? (
                   <View style={styles.loadingFooter}>
-                    <ActivityIndicator size="small" color="#4a9eff" />
+                    <ActivityIndicator size="small" color={colors.accent} />
                     <Text style={styles.loadingFooterText}>Loading more games...</Text>
                   </View>
                 ) : null
@@ -409,7 +410,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   startButton: {
-    backgroundColor: '#4a9eff',
+    backgroundColor: colors.accent,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 4,
@@ -417,10 +418,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   startButtonDisabled: {
-    backgroundColor: '#444',
+    backgroundColor: '#6b6b6b',
   },
   startButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -431,7 +432,7 @@ const styles = StyleSheet.create({
     padding: 40,
   },
   analysisPhase: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontSize: 14,
     fontWeight: '600',
     marginTop: 16,
@@ -488,14 +489,14 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#4a9eff',
+    borderBottomColor: colors.accent,
   },
   tabText: {
     fontSize: 11,
     color: '#bbb',
   },
   tabTextActive: {
-    color: '#4a9eff',
+    color: colors.accent,
     fontWeight: '600',
   },
   list: {

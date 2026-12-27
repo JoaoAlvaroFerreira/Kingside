@@ -14,6 +14,7 @@ import { speak, stopSpeaking } from '@services/speech/voice';
 import { TrainingService } from '@services/training/TrainingService';
 import { useStore } from '@store';
 import { TrainingConfig } from '@types';
+import { colors } from '@/theme';
 
 /** The place, the buttons and the choices under the board. */
 const MIN_PANEL_HEIGHT = 300;
@@ -196,7 +197,7 @@ const styles = StyleSheet.create({
   label: { color: '#aaa', fontSize: 13 },
   moves: { color: '#ccc', fontSize: 14, lineHeight: 20 },
   control: { flex: 1, backgroundColor: '#3a3a3a', borderRadius: 6, paddingVertical: 12, alignItems: 'center' },
-  mainControl: { backgroundColor: '#1976d2' },
+  mainControl: { backgroundColor: colors.accentMuted },
   controlText: { color: '#fff', fontSize: 18 },
   off: { opacity: 0.4 },
 });
