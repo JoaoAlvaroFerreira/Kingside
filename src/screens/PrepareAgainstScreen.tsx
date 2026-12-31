@@ -10,7 +10,7 @@
 
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator,
+  View, Text, TouchableOpacity, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -21,13 +21,15 @@ import { BookBuilder } from '@services/books/BookBuilder';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 interface Props {
   navigation: any;
 }
 
 export default function PrepareAgainstScreen({ navigation }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const [opponents, setOpponents] = useState<BookRecord[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   useKeepAwakeWhile(busy !== null);
@@ -192,7 +194,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
             </View>
             <View style={styles.cardActions}>
               {busy === book.id ? (
-                <ActivityIndicator size="small" color={colors.accent} />
+                <ActivityIndicator size="small" color={colors.accentText} />
               ) : (
                 <>
                   <TouchableOpacity
@@ -231,44 +233,44 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#121212' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48 },
-  title: { color: '#fff', fontSize: 24, fontWeight: '700', marginBottom: 6 },
-  subtitle: { color: '#888', fontSize: 13, lineHeight: 19, marginBottom: 20 },
+  title: { color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 6 },
+  subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 20 },
   empty: {
-    backgroundColor: '#1c1c1e', borderRadius: 8, padding: 24, alignItems: 'center',
+    backgroundColor: colors.surface, borderRadius: 12, padding: 24, alignItems: 'center',
     marginBottom: 16,
   },
-  emptyTitle: { color: '#e0e0e0', fontSize: 16, fontWeight: '600', marginBottom: 8 },
-  emptyText: { color: '#888', fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 8 },
+  emptyText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   card: {
-    backgroundColor: '#1c1c1e', borderRadius: 8, padding: 16, marginBottom: 10,
-    borderLeftWidth: 3, borderLeftColor: '#e8834a',
+    backgroundColor: colors.surface, borderRadius: 12, padding: 16, marginBottom: 10,
+    borderLeftWidth: 3, borderLeftColor: colors.warningText,
   },
   cardMain: { marginBottom: 12 },
   prepRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  prep: { flex: 1, borderRadius: 6, paddingVertical: 12, alignItems: 'center' },
+  prep: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   prepWhite: { backgroundColor: '#e8e6e3' },
   prepWhiteText: { color: '#1c1c1e', fontSize: 14, fontWeight: '600' },
-  prepBlack: { backgroundColor: '#2c2c2e', borderWidth: 1, borderColor: '#4a4a4c' },
-  prepBlackText: { color: '#e8e6e3', fontSize: 14, fontWeight: '600' },
-  cardName: { color: '#fff', fontSize: 17, fontWeight: '600', marginBottom: 4 },
-  cardMeta: { color: '#888', fontSize: 13 },
+  prepBlack: { backgroundColor: colors.surfaceRaised, borderWidth: 1, borderColor: colors.border },
+  prepBlackText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  cardName: { color: colors.text, fontSize: 17, fontWeight: '600', marginBottom: 4 },
+  cardMeta: { color: colors.textMuted, fontSize: 13 },
   // Four actions do not fit one phone-width row, and the last of them — Delete — was the
   // one pushed off the edge.
   cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   action: {
-    backgroundColor: '#2c2c2e', borderRadius: 6, paddingHorizontal: 14, paddingVertical: 8,
+    backgroundColor: colors.surfaceRaised, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8,
   },
-  actionText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
+  actionText: { color: colors.accentText, fontSize: 13, fontWeight: '600' },
   remove: {
-    backgroundColor: '#3a1f1f', borderRadius: 6, paddingHorizontal: 14, paddingVertical: 8,
+    backgroundColor: colors.dangerTint, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8,
   },
-  removeText: { color: '#ff6b6b', fontSize: 13, fontWeight: '600' },
+  removeText: { color: colors.dangerText, fontSize: 13, fontWeight: '600' },
   addButton: {
-    backgroundColor: '#27ae60', borderRadius: 8, paddingVertical: 16,
+    backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 16,
     alignItems: 'center', marginTop: 12,
   },
-  addButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});
+  addButtonText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
+}));

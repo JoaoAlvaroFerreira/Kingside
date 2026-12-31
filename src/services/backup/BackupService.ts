@@ -12,7 +12,7 @@ export interface BackupResult {
 const backupFileName = (): string => {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `bookline-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.db`;
+  return `chessfolio-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.db`;
 };
 
 class BackupServiceClass {
@@ -73,7 +73,7 @@ class BackupServiceClass {
       if ((await this.readSqliteHeader(source.uri)) === 'not-sqlite') {
         return {
           status: 'error',
-          message: 'That file is not a Bookline backup (missing SQLite header).',
+          message: 'That file is not a Chessfolio backup (missing SQLite header).',
         };
       }
 

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, Text, TouchableOpacity, View } from 'react-native';
 import { Announcement } from '@services/blindfold/announcement';
 import { stopSpeaking, voiceAvailable } from '@services/speech/voice';
 import { VOICE_RATES } from '@services/speech/voiceSettings';
 import { Blindfold } from '@hooks/useBlindfold';
 import { useStore } from '@store';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface BlindfoldPanelProps {
   blindfold: Blindfold;
@@ -19,6 +20,8 @@ interface BlindfoldPanelProps {
 
 /** Stands in for the pieces: what was played, and how to answer or look. */
 export function BlindfoldPanel({ blindfold, announcement, soFar, canMove }: BlindfoldPanelProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const settings = useStore(s => s.blindfold);
   const save = useStore(s => s.saveBlindfold);
   const { listening, note, choices } = blindfold;
@@ -31,7 +34,7 @@ export function BlindfoldPanel({ blindfold, announcement, soFar, canMove }: Blin
         <View style={styles.row}>
           {choices.map(san => (
             <TouchableOpacity key={san} style={styles.choice} onPress={() => blindfold.playSan(san)}>
-              <Text style={styles.buttonText}>{san}</Text>
+              <Text style={[styles.buttonText, styles.onFill]}>{san}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -43,7 +46,8 @@ export function BlindfoldPanel({ blindfold, announcement, soFar, canMove }: Blin
             disabled={!canMove}
             onPress={blindfold.toggleListening}
           >
-            <Text style={styles.buttonText}>{listening ? 'Listening…' : '🎤 Say a move'}</Text>
+            <Icon name="mic" color={listening ? colors.onFill : colors.text} size={18} />
+            <Text style={[styles.buttonText, listening && styles.onFill]}>{listening ? 'Listening…' : 'Say a move'}</Text>
           </TouchableOpacity>
         )}
         <PeekButton onPeek={blindfold.setPeeking} />
@@ -66,6 +70,7 @@ export function BlindfoldPanel({ blindfold, announcement, soFar, canMove }: Blin
 }
 
 function Repeat({ label, speech, onSay }: { label: string; speech: string; onSay: (speech: string) => void }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity style={[styles.toggle, !speech && styles.off]} disabled={!speech} onPress={() => onSay(speech)}>
       <Text style={styles.toggleText}>{label}</Text>
@@ -74,6 +79,7 @@ function Repeat({ label, speech, onSay }: { label: string; speech: string; onSay
 }
 
 export function SpeechSpeed({ rate, onChange }: { rate: number; onChange: (rate: number) => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       {VOICE_RATES.map(option => (
@@ -89,6 +95,7 @@ export function SpeechSpeed({ rate, onChange }: { rate: number; onChange: (rate:
 }
 
 export function PeekButton({ onPeek }: { onPeek: (peeking: boolean) => void }) {
+  const styles = useStyles();
   return (
     <Pressable style={styles.button} onPressIn={() => onPeek(true)} onPressOut={() => onPeek(false)}>
       <Text style={styles.buttonText}>Hold: see pieces</Text>
@@ -97,6 +104,7 @@ export function PeekButton({ onPeek }: { onPeek: (peeking: boolean) => void }) {
 }
 
 export function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.toggle, on && styles.toggleOn]}
@@ -109,20 +117,21 @@ export function Toggle({ label, on, onChange }: { label: string; on: boolean; on
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   panel: { gap: 8 },
-  announcement: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  note: { color: '#ffb74d', fontSize: 14 },
+  announcement: { color: colors.text, fontSize: 18, fontWeight: '600' },
+  note: { color: colors.warningText, fontSize: 14 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { flex: 1, backgroundColor: '#455a64', borderRadius: 6, paddingVertical: 12, alignItems: 'center' },
-  buttonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  mic: { backgroundColor: colors.accentMuted },
-  micOn: { backgroundColor: '#d32f2f' },
-  choice: { backgroundColor: '#388e3c', borderRadius: 6, paddingVertical: 10, paddingHorizontal: 18 },
+  button: { flex: 1, backgroundColor: colors.control, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  buttonText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  onFill: { color: colors.onFill },
+  mic: { flexDirection: 'row', justifyContent: 'center', gap: 6, backgroundColor: colors.accentMuted },
+  micOn: { backgroundColor: colors.danger },
+  choice: { backgroundColor: colors.success, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18 },
   off: { opacity: 0.4 },
   toggle: {
-    borderWidth: 1, borderColor: '#555', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 12,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingVertical: 5, paddingHorizontal: 12,
   },
   toggleOn: { backgroundColor: colors.accentTint, borderColor: colors.accent },
-  toggleText: { color: '#e0e0e0', fontSize: 13 },
-});
+  toggleText: { color: colors.text, fontSize: 13 },
+}));

@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, FlatList, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, Alert, Platform, ActivityIndicator } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useStore } from '@store';
 import { UserGame, MasterGame } from '@types';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 interface GameListScreenProps {
   navigation: any;
@@ -14,6 +14,8 @@ interface GameListScreenProps {
 type TabType = 'my-games' | 'master-games';
 
 export default function GameListScreen({ navigation }: GameListScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [activeTab, setActiveTab] = useState<TabType>('my-games');
   const [games, setGames] = useState<(UserGame | MasterGame)[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
@@ -233,7 +235,7 @@ export default function GameListScreen({ navigation }: GameListScreenProps) {
           ListFooterComponent={
             isLoadingGames ? (
               <View style={styles.loadingFooter}>
-                <ActivityIndicator size="small" color={colors.accent} />
+                <ActivityIndicator size="small" color={colors.accentText} />
                 <Text style={styles.loadingFooterText}>Loading more games...</Text>
               </View>
             ) : null
@@ -275,15 +277,15 @@ export default function GameListScreen({ navigation }: GameListScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.background,
   },
   tabs: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#3a3a3a',
+    borderBottomColor: colors.border,
   },
   tab: {
     flex: 1,
@@ -298,10 +300,10 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#888',
+    color: colors.textMuted,
   },
   tabTextActive: {
-    color: colors.accent,
+    color: colors.accentText,
   },
   header: {
     flexDirection: 'row',
@@ -309,40 +311,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#3a3a3a',
+    borderBottomColor: colors.border,
   },
   count: {
     fontSize: 13,
-    color: '#aaa',
+    color: colors.textSecondary,
   },
   headerButtons: {
     flexDirection: 'row',
     gap: 8,
   },
   deleteAllButton: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: colors.danger,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   deleteAllButtonText: {
-    color: '#fff',
+    color: colors.onFill,
     fontSize: 11,
     fontWeight: '600',
   },
   lichessButton: {
-    backgroundColor: '#5a5a5a',
+    backgroundColor: colors.control,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 10,
     minWidth: 64,
     alignItems: 'center',
   },
   lichessButtonDisabled: {
-    backgroundColor: '#3a3a3a',
+    backgroundColor: colors.surfaceRaised,
   },
   lichessButtonText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -350,7 +352,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   importButtonText: {
     color: colors.onAccent,
@@ -366,12 +368,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#e0e0e0',
+    color: colors.text,
     marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 12,
-    color: '#888',
+    color: colors.textMuted,
     textAlign: 'center',
     marginBottom: 10,
   },
@@ -379,7 +381,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   emptyButtonText: {
     color: colors.onAccent,
@@ -390,8 +392,8 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   gameCard: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
     padding: 10,
     marginBottom: 8,
   },
@@ -403,11 +405,11 @@ const styles = StyleSheet.create({
   playerName: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#e0e0e0',
+    color: colors.text,
   },
   vs: {
     fontSize: 11,
-    color: '#888',
+    color: colors.textMuted,
     marginHorizontal: 6,
   },
   gameInfo: {
@@ -417,36 +419,36 @@ const styles = StyleSheet.create({
   result: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#34C759',
+    color: colors.successText,
   },
   separator: {
     fontSize: 11,
-    color: '#666',
+    color: colors.textMuted,
     marginHorizontal: 6,
   },
   date: {
     fontSize: 11,
-    color: '#aaa',
+    color: colors.textSecondary,
   },
   eco: {
     fontSize: 11,
-    color: '#aaa',
+    color: colors.textSecondary,
   },
   event: {
     fontSize: 10,
-    color: '#888',
+    color: colors.textMuted,
     marginTop: 2,
   },
   deleteButton: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: colors.dangerTint,
     justifyContent: 'center',
     alignItems: 'center',
     width: 64,
     marginBottom: 8,
-    borderRadius: 8,
+    borderRadius: 12,
   },
   deleteButtonText: {
-    color: '#fff',
+    color: colors.dangerText,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -458,7 +460,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadingFooterText: {
-    color: '#aaa',
+    color: colors.textSecondary,
     fontSize: 11,
   },
-});
+}));

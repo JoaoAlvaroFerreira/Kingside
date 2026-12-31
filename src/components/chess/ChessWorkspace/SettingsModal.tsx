@@ -8,7 +8,6 @@ import {
   Text,
   Modal,
   TouchableOpacity,
-  StyleSheet,
   Switch,
   ScrollView,
 } from 'react-native';
@@ -16,7 +15,8 @@ import { ScreenKey, ScreenSettings } from '@types';
 import { useStore } from '@store';
 import { SpeechSpeed } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
 import { voiceAvailable } from '@services/speech/voice';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -37,6 +37,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onPlayFromPosition,
   showSpeechSpeed,
 }) => {
+  const styles = useStyles();
+  const colors = useColors();
   const updateScreenSettings = useStore(s => s.updateScreenSettings);
 
   const [orientation, setOrientation] = useState(currentSettings.orientation);
@@ -97,7 +99,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <View style={styles.header}>
             <Text style={styles.title}>Board Settings</Text>
             <TouchableOpacity onPress={handleCancel}>
-              <Text style={styles.closeButton}>✕</Text>
+              <Icon name="close" color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -249,8 +251,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Switch
                   value={engineEnabled}
                   onValueChange={setEngineEnabled}
-                  trackColor={{ false: '#444', true: colors.accent }}
-                  thumbColor={engineEnabled ? '#fff' : '#bbb'}
+                  trackColor={{ false: colors.control, true: colors.accent }}
+                  thumbColor={engineEnabled ? colors.onFill : colors.onFill}
                 />
               </View>
             </View>
@@ -265,8 +267,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Switch
                   value={coordinatesVisible}
                   onValueChange={setCoordinatesVisible}
-                  trackColor={{ false: '#444', true: colors.accent }}
-                  thumbColor={coordinatesVisible ? '#fff' : '#bbb'}
+                  trackColor={{ false: colors.control, true: colors.accent }}
+                  thumbColor={coordinatesVisible ? colors.onFill : colors.onFill}
                 />
               </View>
             </View>
@@ -282,8 +284,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Switch
                   value={moveHistoryVisible}
                   onValueChange={setMoveHistoryVisible}
-                  trackColor={{ false: '#444', true: colors.accent }}
-                  thumbColor={moveHistoryVisible ? '#fff' : '#bbb'}
+                  trackColor={{ false: colors.control, true: colors.accent }}
+                  thumbColor={moveHistoryVisible ? colors.onFill : colors.onFill}
                 />
               </View>
             </View>
@@ -302,8 +304,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Switch
                     value={visibleTabs.yourGames}
                     onValueChange={(value) => setVisibleTabs({ ...visibleTabs, yourGames: value })}
-                    trackColor={{ false: '#444', true: colors.accent }}
-                    thumbColor={visibleTabs.yourGames ? '#fff' : '#bbb'}
+                    trackColor={{ false: colors.control, true: colors.accent }}
+                    thumbColor={visibleTabs.yourGames ? colors.onFill : colors.onFill}
                   />
                 </View>
 
@@ -315,8 +317,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Switch
                     value={visibleTabs.masterGames}
                     onValueChange={(value) => setVisibleTabs({ ...visibleTabs, masterGames: value })}
-                    trackColor={{ false: '#444', true: colors.accent }}
-                    thumbColor={visibleTabs.masterGames ? '#fff' : '#bbb'}
+                    trackColor={{ false: colors.control, true: colors.accent }}
+                    thumbColor={visibleTabs.masterGames ? colors.onFill : colors.onFill}
                   />
                 </View>
 
@@ -328,11 +330,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Switch
                     value={visibleTabs.findPosition}
                     onValueChange={(value) => setVisibleTabs({ ...visibleTabs, findPosition: value })}
-                    trackColor={{ false: '#444', true: colors.accent }}
-                    thumbColor={visibleTabs.findPosition ? '#fff' : '#bbb'}
+                    trackColor={{ false: colors.control, true: colors.accent }}
+                    thumbColor={visibleTabs.findPosition ? colors.onFill : colors.onFill}
                   />
                 </View>
               </View>
+            )}
+            {onPlayFromPosition && (
+              <TouchableOpacity style={styles.playButton} onPress={handlePlay}>
+                <Icon name="play" color={colors.textSecondary} size={14} />
+                <Text style={styles.playButtonText}>Play from position</Text>
+              </TouchableOpacity>
             )}
           </ScrollView>
 
@@ -345,32 +353,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Text style={styles.saveButtonText}>Save</Text>
             </TouchableOpacity>
           </View>
-          {onPlayFromPosition && (
-            <TouchableOpacity style={styles.playButton} onPress={handlePlay}>
-              <Text style={styles.playButtonText}>Play from position</Text>
-            </TouchableOpacity>
-          )}
         </View>
       </View>
     </Modal>
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: colors.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
   },
   modal: {
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     width: '90%',
-    maxWidth: 320,
+    maxWidth: 360,
     maxHeight: '80%',
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',
@@ -379,17 +382,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   title: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  closeButton: {
-    fontSize: 18,
-    color: '#888',
-    paddingHorizontal: 6,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
   },
   content: {
     padding: 12,
@@ -398,27 +396,27 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 8,
   },
   segmentedControl: {
     flexDirection: 'row',
-    borderRadius: 4,
+    borderRadius: 8,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
   segmentButton: {
     flex: 1,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     borderRightWidth: 0.5,
-    borderRightColor: '#444',
+    borderRightColor: colors.border,
   },
   segmentButtonLeft: {
     // Already has border from base
@@ -430,9 +428,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   segmentButtonText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#bbb',
+    color: colors.textSecondary,
   },
   segmentButtonTextActive: {
     color: colors.onAccent,
@@ -450,14 +448,14 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   label: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 2,
   },
   hint: {
-    fontSize: 9,
-    color: '#999',
+    fontSize: 12,
+    color: colors.textSecondary,
   },
   footer: {
     flexDirection: 'row',
@@ -466,41 +464,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#444',
+    borderTopColor: colors.border,
   },
   cancelButton: {
     paddingVertical: 6,
     paddingHorizontal: 14,
-    borderRadius: 4,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
   },
   cancelButtonText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#e0e0e0',
+    color: colors.text,
   },
   saveButton: {
     paddingVertical: 6,
     paddingHorizontal: 14,
-    borderRadius: 4,
+    borderRadius: 8,
     backgroundColor: colors.accent,
   },
   saveButtonText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.onAccent,
   },
   playButton: {
-    marginHorizontal: 12,
-    marginBottom: 12,
-    paddingVertical: 12,
-    borderRadius: 4,
-    backgroundColor: '#455a64',
+    flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingVertical: 8,
+    marginBottom: 12,
   },
   playButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.textSecondary,
   },
-});
+}));

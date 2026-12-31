@@ -1,10 +1,13 @@
 import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { DEFAULT_USER_NAME } from '@services/games/myGame';
 import { useStore } from '@store';
+import { createStyles, useColors } from '@/theme';
 
 /** Takes effect as it is typed, unlike the settings behind the Save button. */
 export function UserNameSection() {
+  const styles = useStyles();
+  const colors = useColors();
   const userName = useStore(s => s.userName);
   const save = useStore(s => s.saveUserName);
 
@@ -17,7 +20,7 @@ export function UserNameSection() {
         value={userName}
         onChangeText={save}
         placeholder={DEFAULT_USER_NAME}
-        placeholderTextColor="#777"
+        placeholderTextColor={colors.textMuted}
         autoCorrect={false}
         accessibilityLabel="User name for PGN imports"
       />
@@ -29,13 +32,13 @@ export function UserNameSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   section: { marginBottom: 24 },
-  title: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 10 },
-  label: { color: '#fff', fontSize: 14, marginBottom: 6 },
+  title: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 10 },
+  label: { color: colors.text, fontSize: 14, marginBottom: 6 },
   input: {
-    backgroundColor: '#1e1e1e', color: '#fff', borderRadius: 6, borderWidth: 1, borderColor: '#444',
+    backgroundColor: colors.background, color: colors.text, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: 10, paddingVertical: 8, fontSize: 14,
   },
-  hint: { color: '#888', fontSize: 12, marginTop: 6 },
-});
+  hint: { color: colors.textMuted, fontSize: 12, marginTop: 6 },
+}));

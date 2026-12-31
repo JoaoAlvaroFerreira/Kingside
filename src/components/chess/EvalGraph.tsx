@@ -4,10 +4,10 @@
  */
 
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Path, Line, Circle, Rect } from 'react-native-svg';
 import { EngineEvaluation } from '@types';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 interface EvalGraphProps {
   evaluations: (EngineEvaluation | null)[];
@@ -38,6 +38,8 @@ export function EvalGraph({
   width,
   height = 100,
 }: EvalGraphProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const count = evaluations.length;
   if (count === 0) return null;
 
@@ -103,7 +105,7 @@ export function EvalGraph({
     >
       <Svg width={width} height={height}>
         {/* Background */}
-        <Rect x={0} y={0} width={width} height={height} fill="#1e1e1e" />
+        <Rect x={0} y={0} width={width} height={height} fill={colors.background} />
 
         {/* White advantage fill */}
         {whiteFillPath && (
@@ -112,16 +114,16 @@ export function EvalGraph({
 
         {/* Black advantage fill */}
         {blackFillPath && (
-          <Path d={blackFillPath} fill="#555555" opacity={0.3} />
+          <Path d={blackFillPath} fill={colors.control} opacity={0.3} />
         )}
 
         {/* Eval line */}
         {linePath && (
-          <Path d={linePath} stroke="#aaa" strokeWidth={1.5} fill="none" />
+          <Path d={linePath} stroke={colors.textSecondary} strokeWidth={1.5} fill="none" />
         )}
 
         {/* Midline */}
-        <Line x1={0} y1={midY} x2={width} y2={midY} stroke="#666" strokeWidth={1} />
+        <Line x1={0} y1={midY} x2={width} y2={midY} stroke={colors.textMuted} strokeWidth={1} />
 
         {/* Current position vertical line */}
         <Line
@@ -145,10 +147,10 @@ export function EvalGraph({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
-    backgroundColor: '#1e1e1e',
-    borderRadius: 4,
+    backgroundColor: colors.background,
+    borderRadius: 8,
     overflow: 'hidden',
   },
-});
+}));

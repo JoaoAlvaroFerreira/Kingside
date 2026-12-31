@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useStore } from '@store';
 import {
@@ -9,11 +9,13 @@ import {
   PIECE_SET_SVGS,
   PieceSetId,
 } from '@components/chess/boardTheme';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 const PREVIEW_PIECES = ['bR', 'bN', 'bB', 'bQ', 'bK', 'wP', 'wN', 'wK'];
 
 export function BoardAppearanceSection() {
+  const styles = useStyles();
+  const colors = useColors();
   const theme = useStore(s => s.boardTheme);
   const setBoardTheme = useStore(s => s.setBoardTheme);
   // Typed text can be half a colour; only a complete one reaches the board
@@ -97,7 +99,7 @@ export function BoardAppearanceSection() {
             autoCorrect={false}
             maxLength={7}
             placeholder="#f0d9b5"
-            placeholderTextColor="#666"
+            placeholderTextColor={colors.textMuted}
           />
         </View>
         <View style={styles.customField}>
@@ -110,7 +112,7 @@ export function BoardAppearanceSection() {
             autoCorrect={false}
             maxLength={7}
             placeholder="#b58863"
-            placeholderTextColor="#666"
+            placeholderTextColor={colors.textMuted}
           />
         </View>
       </View>
@@ -118,39 +120,39 @@ export function BoardAppearanceSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 12 },
-  label: { color: '#ddd', fontSize: 14, fontWeight: '600', marginTop: 12, marginBottom: 8 },
-  hint: { color: '#888', fontSize: 12, marginBottom: 4 },
-  preview: { flexDirection: 'row', borderRadius: 6, overflow: 'hidden' },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 12 },
+  label: { color: colors.text, fontSize: 14, fontWeight: '600', marginTop: 12, marginBottom: 8 },
+  hint: { color: colors.textMuted, fontSize: 12, marginBottom: 4 },
+  preview: { flexDirection: 'row', borderRadius: 10, overflow: 'hidden' },
   previewSquare: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     width: 92,
     alignItems: 'center',
-    backgroundColor: '#1c1c1e',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     borderWidth: 2,
     borderColor: 'transparent',
     padding: 6,
   },
   chipSelected: { borderColor: colors.accent },
-  chipSquare: { width: 48, height: 48, borderRadius: 4 },
-  chipText: { color: '#ddd', fontSize: 11, marginTop: 4, textAlign: 'center' },
-  swatch: { flexDirection: 'row', width: 48, height: 48, borderRadius: 4, overflow: 'hidden' },
+  chipSquare: { width: 48, height: 48, borderRadius: 8 },
+  chipText: { color: colors.text, fontSize: 11, marginTop: 4, textAlign: 'center' },
+  swatch: { flexDirection: 'row', width: 48, height: 48, borderRadius: 8, overflow: 'hidden' },
   swatchHalf: { flex: 1 },
   customRow: { flexDirection: 'row', gap: 12, marginTop: 14 },
   customField: { flex: 1 },
   input: {
-    backgroundColor: '#1c1c1e',
-    color: '#fff',
-    borderRadius: 6,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#333',
+    borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 14,
   },
-  inputInvalid: { borderColor: '#c0392b' },
-});
+  inputInvalid: { borderColor: colors.dangerText },
+}));

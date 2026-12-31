@@ -6,7 +6,6 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   ScrollView,
   Modal,
@@ -18,7 +17,8 @@ import { FlatMove } from '../../../utils/MoveTree';
 import { MoveNavBar } from './MoveNavBar';
 import { NAG_SYMBOLS } from '@utils/nagSymbols';
 import { buildMoveRows, keepInWindow, windowAround, MoveRow, WINDOW_ROWS } from '@utils/moveRows';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface MoveHistoryProps {
   moves: FlatMove[];
@@ -51,6 +51,8 @@ interface MoveRowViewProps {
 }
 
 const MoveRowView = React.memo(function MoveRowView({ row, currentNodeId, onPress, onMenu, onPlaced }: MoveRowViewProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const renderMove = (move: FlatMove, index: number) => {
     const isCurrent = currentNodeId === move.id;
     const hasComment = move.comment && move.comment.trim() !== '';
@@ -75,7 +77,7 @@ const MoveRowView = React.memo(function MoveRowView({ row, currentNodeId, onPres
           delayLongPress={500}
         >
           {move.isCritical && (
-            <Text style={styles.criticalStar}>★</Text>
+            <Icon name="star" color={colors.warningText} size={12} />
           )}
           {moveNumberText !== '' && (
             <Text style={[styles.moveNumber, !move.isMainLine && styles.variationText]}>
@@ -95,7 +97,7 @@ const MoveRowView = React.memo(function MoveRowView({ row, currentNodeId, onPres
             </Text>
           )}
           {hasComment && (
-            <Text style={styles.commentIndicator}>💬</Text>
+            <Icon name="comment" color={colors.accentText} size={11} />
           )}
         </TouchableOpacity>
       </View>
@@ -132,6 +134,7 @@ const MoveHistoryInner: React.FC<MoveHistoryProps> = ({
   canGoBack,
   canGoForward,
 }) => {
+  const styles = useStyles();
   const [contextMenu, setContextMenu] = useState<{ nodeId: string; isCritical: boolean; isVariation: boolean; x: number; y: number } | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const rowTops = useRef(new Map<string, number>());
@@ -346,11 +349,11 @@ export const MoveHistory = React.memo(MoveHistoryInner, (prev, next) => {
     && prev.canGoForward === next.canGoForward;
 });
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 4,
-    padding: 4,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    padding: 6,
     minWidth: 160,
     minHeight: 110,
     flex: 1,
@@ -375,49 +378,50 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   moreText: {
-    color: colors.accent,
-    fontSize: 11,
+    color: colors.accentText,
+    fontSize: 13,
   },
   emptyText: {
-    color: '#888',
+    color: colors.textMuted,
     fontStyle: 'italic',
     textAlign: 'center',
     paddingVertical: 8,
-    fontSize: 10,
+    fontSize: 14,
   },
   moveContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 1,
-    borderRadius: 2,
-    marginRight: 1,
+    gap: 2,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginRight: 2,
   },
   currentMoveContainer: {
     backgroundColor: colors.accentMuted,
-    borderRadius: 3,
+    borderRadius: 6,
   },
   moveNumber: {
-    color: '#888',
-    fontSize: 9,
+    color: colors.textMuted,
+    fontSize: 13,
     marginRight: 1,
   },
   moveText: {
-    color: '#e0e0e0',
-    fontSize: 10,
+    color: colors.text,
+    fontSize: 14,
     fontFamily: 'monospace',
   },
   currentMoveText: {
     fontWeight: '700',
-    color: '#ffffff',
+    color: colors.text,
   },
   variationText: {
-    color: '#aaa',
-    fontSize: 9,
+    color: colors.textSecondary,
+    fontSize: 13,
   },
   variationBracket: {
-    color: '#777',
-    fontSize: 9,
+    color: colors.textMuted,
+    fontSize: 13,
     marginHorizontal: 1,
   },
   modalOverlay: {
@@ -426,8 +430,8 @@ const styles = StyleSheet.create({
   },
   contextMenu: {
     position: 'absolute',
-    backgroundColor: '#4a4a4a',
-    borderRadius: 6,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
@@ -437,32 +441,22 @@ const styles = StyleSheet.create({
   },
   contextMenuItem: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   contextMenuText: {
-    color: '#e0e0e0',
-    fontSize: 12,
+    color: colors.text,
+    fontSize: 14,
   },
   contextMenuTextDisabled: {
-    color: '#666',
+    color: colors.textMuted,
   },
   contextMenuTextDestructive: {
-    color: '#e57373',
-  },
-  criticalStar: {
-    color: '#FFD700',
-    fontSize: 8,
-    marginRight: 1,
+    color: colors.dangerText,
   },
   nagSymbol: {
-    color: '#FFA726',
-    fontSize: 8,
+    color: colors.warningText,
+    fontSize: 13,
     marginLeft: 1,
     fontWeight: '700',
   },
-  commentIndicator: {
-    color: colors.accent,
-    fontSize: 7,
-    marginLeft: 1,
-  },
-});
+}));

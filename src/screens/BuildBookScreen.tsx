@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet,
+  View, Text, TextInput, TouchableOpacity, ScrollView,
   Alert, ActivityIndicator, Switch,
 } from 'react-native';
 import { FetchSpec, FetchAccount, GameSourceId, Speed, SPEEDS, FetchError, FetchCancelled } from '@types';
@@ -17,7 +17,7 @@ import { BookService, PendingBuild } from '@services/books/BookService';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 const SOURCE_LABEL: Record<GameSourceId, string> = {
   chesscom: 'Chess.com',
@@ -40,6 +40,8 @@ interface Props {
 }
 
 export default function BuildBookScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const refreshBookId = route?.params?.refreshBookId;
   const kind = route?.params?.kind ?? 'master';
   const preparing = kind === 'opponent';
@@ -248,7 +250,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       : 0;
     return (
       <View style={styles.progressContainer}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <ActivityIndicator size="large" color={colors.accentText} />
         <Text style={styles.progressPhase}>{progress?.phase ?? 'Working…'}</Text>
         {!!progress?.periodsTotal && (
           <Text style={styles.progressMeta}>
@@ -329,7 +331,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           value={username}
           onChangeText={setUsername}
           placeholder={source === 'chesscom' ? 'chess.com username' : 'lichess username'}
-          placeholderTextColor="#666"
+          placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           onSubmitEditing={addAccount}
@@ -378,7 +380,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           <Text style={styles.label}>Rated only</Text>
         </View>
         <Switch value={ratedOnly} onValueChange={setRatedOnly}
-          trackColor={{ false: '#3a3a3c', true: colors.accent }} thumbColor="#fff" />
+          trackColor={{ false: colors.control, true: colors.accent }} thumbColor={colors.onFill} />
       </View>
 
       <View style={styles.switchRow}>
@@ -387,7 +389,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           <Text style={styles.hint}>Excludes Chess960 and other variants</Text>
         </View>
         <Switch value={standardOnly} onValueChange={setStandardOnly}
-          trackColor={{ false: '#3a3a3c', true: colors.accent }} thumbColor="#fff" />
+          trackColor={{ false: colors.control, true: colors.accent }} thumbColor={colors.onFill} />
       </View>
 
       <Text style={styles.label}>From year (blank = everything)</Text>
@@ -396,12 +398,12 @@ export default function BuildBookScreen({ navigation, route }: Props) {
         value={sinceYear}
         onChangeText={setSinceYear}
         placeholder="2023"
-        placeholderTextColor="#666"
+        placeholderTextColor={colors.textMuted}
         keyboardType="numeric"
       />
 
       <TouchableOpacity style={styles.buildButton} onPress={handleBuild}>
-        <Text style={styles.buttonText}>Build Book</Text>
+        <Text style={[styles.buttonText, styles.primaryText]}>Build Book</Text>
       </TouchableOpacity>
 
       <Text style={styles.hint}>
@@ -413,72 +415,73 @@ export default function BuildBookScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#121212' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48 },
-  title: { color: '#fff', fontSize: 24, fontWeight: '700', marginBottom: 6 },
-  subtitle: { color: '#888', fontSize: 13, lineHeight: 19, marginBottom: 20 },
-  label: { color: '#e0e0e0', fontSize: 15, fontWeight: '600', marginBottom: 8, marginTop: 12 },
-  hint: { color: '#888', fontSize: 12, lineHeight: 17, marginTop: 8 },
+  title: { color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 6 },
+  subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 20 },
+  label: { color: colors.text, fontSize: 15, fontWeight: '600', marginBottom: 8, marginTop: 12 },
+  hint: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 8 },
   input: {
-    backgroundColor: '#1c1c1e', color: '#fff', borderRadius: 8,
+    backgroundColor: colors.surface, color: colors.text, borderRadius: 12,
     paddingHorizontal: 14, paddingVertical: 12, fontSize: 15,
   },
   row: { flexDirection: 'row', gap: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   accountRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#1c1c1e', borderRadius: 8, paddingHorizontal: 14,
+    backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 14,
     paddingVertical: 12, marginBottom: 8,
   },
-  accountText: { color: '#e0e0e0', fontSize: 14, flex: 1 },
-  accountRemove: { color: '#ff6b6b', fontSize: 13, fontWeight: '600' },
+  accountText: { color: colors.text, fontSize: 14, flex: 1 },
+  accountRemove: { color: colors.dangerText, fontSize: 13, fontWeight: '600' },
   accountAddRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   accountInput: { flex: 1 },
   accountAdd: {
-    backgroundColor: colors.accentMuted, borderRadius: 8,
+    backgroundColor: colors.accentMuted, borderRadius: 12,
     paddingHorizontal: 20, paddingVertical: 13,
   },
   chip: {
     paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
-    backgroundColor: '#1c1c1e', borderWidth: 1, borderColor: '#2c2c2e',
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
   chipActive: { backgroundColor: colors.accentTint, borderColor: colors.accent },
-  chipText: { color: '#888', fontSize: 14, fontWeight: '600' },
-  chipTextActive: { color: '#fff' },
+  chipText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
+  chipTextActive: { color: colors.text },
   switchRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     marginTop: 12,
   },
   switchLabel: { flex: 1, paddingRight: 12 },
   buildButton: {
-    backgroundColor: '#27ae60', borderRadius: 8, paddingVertical: 16,
+    backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 16,
     alignItems: 'center', marginTop: 28,
   },
   cancelButton: {
-    backgroundColor: '#8a6d3b', borderRadius: 8, paddingVertical: 14,
+    backgroundColor: colors.control, borderRadius: 12, paddingVertical: 14,
     paddingHorizontal: 40, marginTop: 28,
   },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  buttonText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  primaryText: { color: colors.onAccent },
   progressContainer: {
-    flex: 1, backgroundColor: '#121212', alignItems: 'center',
+    flex: 1, backgroundColor: colors.background, alignItems: 'center',
     justifyContent: 'center', padding: 32,
   },
-  progressPhase: { color: '#fff', fontSize: 17, fontWeight: '600', marginTop: 20, textAlign: 'center' },
-  progressMeta: { color: '#888', fontSize: 14, marginTop: 8, textAlign: 'center' },
+  progressPhase: { color: colors.text, fontSize: 17, fontWeight: '600', marginTop: 20, textAlign: 'center' },
+  progressMeta: { color: colors.textMuted, fontSize: 14, marginTop: 8, textAlign: 'center' },
   resumeCard: {
-    backgroundColor: '#1c1c1e', borderRadius: 8, padding: 16,
-    borderLeftWidth: 3, borderLeftColor: '#f0ad4e', marginBottom: 12,
+    backgroundColor: colors.surface, borderRadius: 12, padding: 16,
+    borderLeftWidth: 3, borderLeftColor: colors.warningText, marginBottom: 12,
   },
-  resumeTitle: { color: '#f0ad4e', fontSize: 15, fontWeight: '700', marginBottom: 4 },
-  resumeMeta: { color: '#aaa', fontSize: 13, marginBottom: 12 },
+  resumeTitle: { color: colors.warningText, fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  resumeMeta: { color: colors.textSecondary, fontSize: 13, marginBottom: 12 },
   resumeText: { color: colors.onAccent },
   resumeButton: {
-    backgroundColor: colors.accent, borderRadius: 6, paddingVertical: 10,
+    backgroundColor: colors.accent, borderRadius: 10, paddingVertical: 10,
     paddingHorizontal: 24,
   },
   discardButton: {
-    backgroundColor: '#3a1f1f', borderRadius: 6, paddingVertical: 10,
+    backgroundColor: colors.dangerTint, borderRadius: 10, paddingVertical: 10,
     paddingHorizontal: 24,
   },
-});
+}));

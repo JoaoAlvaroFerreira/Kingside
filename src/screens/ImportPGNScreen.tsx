@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Alert, Platform, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { nameImported } from '@services/games/myGame';
@@ -20,7 +20,8 @@ import { useEntitlement } from '@hooks/useEntitlement';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { canAddRepertoires } from '@services/tiers/tiers';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 // Three import types: repertoire, user games, master games
 type ImportType = 'repertoire' | 'my-games' | 'master-games';
@@ -87,6 +88,8 @@ function reportUnreadable({ skipped, cut }: UnreadableGames): void {
 }
 
 export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const { target } = route.params;
   const [pgnText, setPgnText] = useState('');
   const [name, setName] = useState('');
@@ -670,7 +673,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
 
       {(isImporting || fileSelected) && (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accent} />
+          <ActivityIndicator size="large" color={colors.accentText} />
           {progress.phase && (
             <Text style={styles.loadingPhase}>
               {progress.phase}
@@ -708,7 +711,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                 value={lichessUsername}
                 onChangeText={setLichessUsername}
                 placeholder="Enter Lichess username"
-                placeholderTextColor="#666"
+                placeholderTextColor={colors.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -720,7 +723,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                     value={masterGameCount}
                     onChangeText={setMasterGameCount}
                     placeholder="50"
-                    placeholderTextColor="#666"
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                   />
                 </View>
@@ -731,7 +734,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                     value={masterDaysBack}
                     onChangeText={setMasterDaysBack}
                     placeholder="0"
-                    placeholderTextColor="#666"
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                   />
                 </View>
@@ -795,7 +798,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                 value={lichessUsername}
                 onChangeText={setLichessUsername}
                 placeholder="Enter Lichess username"
-                placeholderTextColor="#666"
+                placeholderTextColor={colors.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -807,7 +810,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                     value={masterGameCount}
                     onChangeText={setMasterGameCount}
                     placeholder="50"
-                    placeholderTextColor="#666"
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                   />
                 </View>
@@ -818,7 +821,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                     value={masterDaysBack}
                     onChangeText={setMasterDaysBack}
                     placeholder="0"
-                    placeholderTextColor="#666"
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="numeric"
                   />
                 </View>
@@ -859,7 +862,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                   <TextInput
                     style={styles.input}
                     placeholder="Repertoire name"
-                    placeholderTextColor="#888"
+                    placeholderTextColor={colors.textMuted}
                     value={name}
                     onChangeText={setName}
                     editable={!isImporting && !fileSelected}
@@ -907,7 +910,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                     activeOpacity={0.7}
                   >
                     <View style={[styles.checkbox, bothColors && styles.checkboxActive]}>
-                      {bothColors && <Text style={styles.checkmark}>✓</Text>}
+                      {bothColors && <Icon name="check" color={colors.onAccent} size={14} strokeWidth={3} />}
                     </View>
                     <Text style={styles.optionLabel}>
                       Both colors (split by chapter orientation; untagged chapters use &quot;Playing as&quot;)
@@ -926,7 +929,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
               value={lichessStudyUrl}
               onChangeText={setLichessStudyUrl}
               placeholder="Lichess study URL or ID"
-              placeholderTextColor="#666"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -967,7 +970,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
             value={pgnText}
             onChangeText={setPgnText}
             placeholder={'1. e4 e5 2. Nf3 ...'}
-            placeholderTextColor="#666"
+            placeholderTextColor={colors.textMuted}
             multiline
             textAlignVertical="top"
             autoCapitalize="none"
@@ -987,22 +990,22 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   cancelImportButton: {
     marginTop: 18,
     paddingVertical: 10,
     paddingHorizontal: 24,
-    borderRadius: 6,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#a33',
+    borderColor: colors.dangerText,
   },
   cancelImportText: {
-    color: '#e06666',
+    color: colors.dangerText,
     fontSize: 15,
     fontWeight: '600',
   },
   cancelImportHint: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
     marginTop: 8,
     textAlign: 'center',
@@ -1010,19 +1013,19 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 10,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#e0e0e0',
+    color: colors.text,
     marginBottom: 12,
   },
   input: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
     padding: 12,
-    color: '#e0e0e0',
+    color: colors.text,
     marginBottom: 10,
     fontSize: 16,
   },
@@ -1032,7 +1035,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   label: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 14,
     marginBottom: 8,
   },
@@ -1047,15 +1050,15 @@ const styles = StyleSheet.create({
   colorBtn: {
     flex: 1,
     padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 12,
+    backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
   },
   colorBtnActive: {
     backgroundColor: colors.accent,
   },
   colorBtnText: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -1065,7 +1068,7 @@ const styles = StyleSheet.create({
   button: {
     backgroundColor: colors.accent,
     padding: 14,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     marginBottom: 10,
   },
@@ -1078,10 +1081,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   textArea: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
     padding: 12,
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 14,
     fontFamily: 'monospace',
     minHeight: 200,
@@ -1089,9 +1092,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   importButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: colors.accent,
     padding: 14,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     marginBottom: 24,
   },
@@ -1102,29 +1105,29 @@ const styles = StyleSheet.create({
     minHeight: 200,
   },
   loadingPhase: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 16,
     fontWeight: '600',
     marginTop: 10,
   },
   loadingText: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 16,
     marginTop: 8,
   },
   loadingSubtext: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 14,
     marginTop: 8,
   },
   lichessSection: {
     marginBottom: 16,
     padding: 10,
-    backgroundColor: '#3a3a3a',
-    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
   },
   sectionTitle: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 18,
     fontWeight: '600',
     marginBottom: 8,
@@ -1132,7 +1135,7 @@ const styles = StyleSheet.create({
   lichessButton: {
     backgroundColor: colors.accent,
     padding: 14,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     marginTop: 8,
   },
@@ -1145,23 +1148,23 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#555',
+    backgroundColor: colors.control,
   },
   dividerText: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
     fontWeight: '600',
     marginHorizontal: 12,
   },
   secondaryButton: {
-    backgroundColor: '#2c2c2e',
-    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   bookHint: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
     lineHeight: 17,
     marginBottom: 10,
@@ -1182,9 +1185,9 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 4,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#666',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
@@ -1193,14 +1196,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderColor: colors.accent,
   },
-  checkmark: {
-    color: colors.onAccent,
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
   optionLabel: {
     flexShrink: 1,
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 14,
   },
-});
+}));

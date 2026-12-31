@@ -28,6 +28,7 @@ import { stockfishBridge } from '@services/engine/StockfishBridge';
 import { ComputerSettings, DEFAULT_COMPUTER } from '@services/play/computerSettings';
 import { DEFAULT_VOICE, VoiceSettings } from '@services/speech/voiceSettings';
 import { BlindfoldSettings, DEFAULT_BLINDFOLD } from '@services/blindfold/blindfoldSettings';
+import type { ThemeMode } from '@/theme';
 import { BoardTheme, DEFAULT_BOARD_THEME, sanitizeBoardTheme } from '@components/chess/boardTheme';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
@@ -51,7 +52,9 @@ interface AppState {
   markIntroSeen: (id: string) => Promise<void>;
   resetIntros: () => Promise<void>;
   boardTheme: BoardTheme;
+  themeMode: ThemeMode;
   setBoardTheme: (theme: BoardTheme) => Promise<void>;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
   computerOpponent: ComputerSettings;
   saveComputerOpponent: (settings: ComputerSettings) => Promise<void>;
   /** The player's name in games saved in the app; empty means the default. */
@@ -131,6 +134,7 @@ export const useStore = create<AppState>((set, get) => ({
   gameReviewStatuses: [],
   seenIntros: [],
   boardTheme: DEFAULT_BOARD_THEME,
+  themeMode: 'system',
   computerOpponent: DEFAULT_COMPUTER,
   userName: '',
   voice: DEFAULT_VOICE,
@@ -157,7 +161,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent, voice, blindfold, userName] = await Promise.all([
+      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent, voice, blindfold, userName, themeMode] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -174,6 +178,7 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getSetting<VoiceSettings>('voice'),
         DatabaseService.getSetting<BlindfoldSettings>('blindfold'),
         DatabaseService.getSetting<string>('userName'),
+        DatabaseService.getSetting<ThemeMode>('themeMode'),
       ]);
 
       const defaults = SettingsService.getDefaults();
@@ -193,7 +198,7 @@ export const useStore = create<AppState>((set, get) => ({
         lineStats: lineStats.length,
         gameReviewStatuses: gameReviewStatuses.length,
       });
-      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), computerOpponent: computerOpponent ?? DEFAULT_COMPUTER, userName: userName ?? '', voice: voice ?? DEFAULT_VOICE, blindfold: { ...DEFAULT_BLINDFOLD, ...blindfold }, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
+      set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), computerOpponent: computerOpponent ?? DEFAULT_COMPUTER, userName: userName ?? '', themeMode: themeMode ?? 'system', voice: voice ?? DEFAULT_VOICE, blindfold: { ...DEFAULT_BLINDFOLD, ...blindfold }, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.
@@ -212,6 +217,11 @@ export const useStore = create<AppState>((set, get) => ({
   setDevTier: async (tier) => {
     set({ tier });
     await DatabaseService.saveSetting('devTier', tier);
+  },
+
+  setThemeMode: async (themeMode) => {
+    set({ themeMode });
+    await DatabaseService.saveSetting('themeMode', themeMode);
   },
 
   setBoardTheme: async (boardTheme) => {

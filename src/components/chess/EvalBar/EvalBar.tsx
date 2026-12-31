@@ -10,7 +10,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { EngineEvaluation } from '@types';
-import { colors } from '@/theme';
+import { palettes } from '@/theme';
 
 export interface KeyMoveMarker {
   index: number;           // Move index (0-based)
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 2,
-    backgroundColor: colors.accent,
+    backgroundColor: palettes.dark.accent,
     transform: [{ translateY: -1 }],
     zIndex: 10,
   },

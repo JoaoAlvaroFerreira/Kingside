@@ -4,10 +4,10 @@
  */
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { UserGame, MasterGame } from '@types';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 interface GameListProps {
   title: string;
@@ -35,6 +35,8 @@ export function formatCount(shown: number, hasMore?: boolean): string {
 export function GameList({
   title, games, onSelect, defaultCollapsed, loading, hasMore, total,
 }: GameListProps) {
+  const styles = useStyles();
+  const colors = useColors();
   // A bare count reads as a total. Books answer with a bounded sample, so say so.
   const shown = formatCount(games.length, hasMore);
   const titleText = loading
@@ -46,7 +48,7 @@ export function GameList({
   return (
     <CollapsiblePanel title={titleText} defaultCollapsed={defaultCollapsed} shrink>
       {loading ? (
-        <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} />
+        <ActivityIndicator size="small" color={colors.accentText} style={styles.spinner} />
       ) : games.length === 0 ? (
         <Text style={styles.empty}>No games at this position</Text>
       ) : (
@@ -92,7 +94,7 @@ export function GameList({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   list: {
     flexShrink: 1,
   },
@@ -100,7 +102,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   empty: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 11,
     fontStyle: 'italic',
     textAlign: 'center',
@@ -109,9 +111,9 @@ const styles = StyleSheet.create({
   gameItem: {
     paddingVertical: 7,
     paddingHorizontal: 8,
-    borderRadius: 4,
+    borderRadius: 8,
     marginBottom: 4,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
   },
   gameHeader: {
     flexDirection: 'row',
@@ -120,33 +122,33 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   players: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 12,
     fontWeight: '500',
     flex: 1,
   },
   result: {
-    color: '#aaa',
+    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
     marginLeft: 6,
   },
   whiteWin: {
-    color: '#4CAF50',
+    color: colors.successText,
   },
   blackWin: {
-    color: '#F44336',
+    color: colors.dangerText,
   },
   draw: {
-    color: '#FFC107',
+    color: colors.warningText,
   },
   meta: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 11,
     marginBottom: 1,
   },
   eco: {
-    color: '#666',
+    color: colors.textMuted,
     fontSize: 10,
   },
-});
+}));

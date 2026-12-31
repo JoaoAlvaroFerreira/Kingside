@@ -4,7 +4,9 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface MoveNavBarProps {
   onGoBack: () => void;
@@ -25,37 +27,40 @@ export function MoveNavBar({
   canGoBack,
   canGoForward,
 }: MoveNavBarProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const buttons = [
-    { icon: '⏮', onPress: onGoToStart, enabled: canGoBack },
-    { icon: '◀', onPress: onGoBack, enabled: canGoBack },
-    { icon: '▶', onPress: onGoForward, enabled: canGoForward },
-    { icon: '⏭', onPress: onGoToEnd, enabled: canGoForward },
+    { icon: 'first' as const, label: 'First move', onPress: onGoToStart, enabled: canGoBack },
+    { icon: 'previous' as const, label: 'Previous move', onPress: onGoBack, enabled: canGoBack },
+    { icon: 'next' as const, label: 'Next move', onPress: onGoForward, enabled: canGoForward },
+    { icon: 'last' as const, label: 'Last move', onPress: onGoToEnd, enabled: canGoForward },
   ];
 
   return (
     <View style={styles.navigation}>
       <View style={styles.navButtons}>
-        {buttons.map(({ icon, onPress, enabled }) => (
+        {buttons.map(({ icon, label, onPress, enabled }) => (
           <TouchableOpacity
             key={icon}
             style={[styles.navButton, !enabled && styles.navButtonDisabled]}
             onPress={onPress}
             disabled={!enabled}
+            accessibilityLabel={label}
           >
-            <Text style={styles.navButtonText}>{icon}</Text>
+            <Icon name={icon} color={colors.text} size={22} />
           </TouchableOpacity>
         ))}
       </View>
       {onSettingsPress && (
-        <TouchableOpacity style={styles.settingsButton} onPress={onSettingsPress}>
-          <Text style={styles.navButtonText}>⚙️</Text>
+        <TouchableOpacity style={styles.settingsButton} onPress={onSettingsPress} accessibilityLabel="Board options">
+          <Icon name="settings" color={colors.text} size={22} />
         </TouchableOpacity>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   navigation: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -68,24 +73,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   navButton: {
-    backgroundColor: '#4a4a4a',
-    paddingHorizontal: 14,
+    backgroundColor: colors.control,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   navButtonDisabled: {
     opacity: 0.4,
   },
-  navButtonText: {
-    color: '#e0e0e0',
-    fontSize: 18,
-  },
   settingsButton: {
     position: 'absolute',
     right: 0,
-    backgroundColor: '#4a4a4a',
-    paddingHorizontal: 14,
+    backgroundColor: colors.control,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 4,
+    borderRadius: 8,
   },
-});
+}));

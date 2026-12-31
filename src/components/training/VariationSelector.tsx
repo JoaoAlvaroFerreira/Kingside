@@ -3,10 +3,11 @@
  */
 
 import React, { useRef, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Line } from '@types';
 import { LineExtractor } from '@services/training/LineExtractor';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface VariationSelectorProps {
   lines: Line[];
@@ -33,6 +34,8 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
   holdbackCount = 0,
   onLoadMore,
 }) => {
+  const styles = useStyles();
+  const colors = useColors();
   const scrollViewRef = useRef<ScrollView>(null);
   const itemOffsets = useRef<Record<number, number>>({});
 
@@ -45,7 +48,7 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
 
   const getLinePreview = (line: Line, answered: number, maxMoves: number = 12): string => {
     const shown = showAll ? line.moves : LineExtractor.revealedMoves(line, answered);
-    if (shown.length === 0) return 'Not drilled yet';
+    if (shown.length === 0) return getLineStatus(line) === 'complete' ? 'Starting over' : 'Not drilled yet';
 
     // From the branch point (where this line diverges from main), or the last move shown
     // when the branch is still to come
@@ -120,7 +123,7 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
                       <Text style={styles.mainLineBadgeText}>Main</Text>
                     </View>
                   )}
-                  {status === 'complete' && <Text style={styles.statusIcon}>✓</Text>}
+                  {status === 'complete' && <Icon name="check" color={colors.successText} size={14} strokeWidth={3} />}
                 </View>
               </View>
               <Text
@@ -137,24 +140,24 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 6,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
     padding: 8,
     flex: 1,
   },
   holdbackText: {
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 11,
   },
   list: {
     flex: 1,
   },
   lineItem: {
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
     padding: 6,
-    borderRadius: 4,
+    borderRadius: 8,
     marginBottom: 6,
     borderWidth: 1.5,
     borderColor: 'transparent',
@@ -178,34 +181,30 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   lineNumber: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 11,
     fontWeight: '600',
   },
   lineNumberCurrent: {
-    color: colors.accent,
+    color: colors.accentText,
   },
   mainLineBadge: {
     backgroundColor: colors.accent,
     paddingHorizontal: 4,
     paddingVertical: 1,
-    borderRadius: 3,
+    borderRadius: 6,
   },
   mainLineBadgeText: {
     color: colors.onAccent,
     fontSize: 9,
     fontWeight: '600',
   },
-  statusIcon: {
-    color: '#4caf50',
-    fontSize: 13,
-  },
   linePreview: {
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 10,
     fontFamily: 'monospace',
   },
   linePreviewCurrent: {
-    color: '#ccc',
+    color: colors.text,
   },
-});
+}));

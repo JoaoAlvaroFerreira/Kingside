@@ -6,7 +6,7 @@ export const SCREEN_INTROS = {
       'Play moves to explore a position. Variations are kept in the move list; long-press a move to promote or delete it, or to add its line to My Games.',
       'The tabs show your games, master games and which chapters of your active repertoires reach this position.',
       'Arrows on the board show what gets played from here, according to the open tab.',
-      'The ⚙️ button turns on the engine, which starts off, and chooses what the screen shows.',
+      'The settings button turns on the engine, which starts off, and chooses what the screen shows.',
     ],
   },
   Repertoire: {
@@ -22,7 +22,7 @@ export const SCREEN_INTROS = {
     title: 'Training',
     points: [
       'Pick a colour and a repertoire. Choose chapters, or leave them all unticked to drill everything.',
-      'Choose which lines to drill, in what order, and how much help you want.',
+      'Choose which lines to drill, in what order, and how much help you want. New lines carries on where you left off.',
       'Play your moves on the board. Lines you struggle with come back sooner.',
       'With Blindfold the pieces are hidden and moves are read to you; tap two squares or say yours. Listen only reads the lines aloud.',
       'During a session, Alternatives drills your answers to your opponent’s other replies.',

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { DEFAULT_OPPONENT_NAME, toUserGame } from '@services/games/myGame';
 import { gameResult } from '@services/play/gameResult';
 import { useStore } from '@store';
 import { RepertoireColor } from '@types';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 const SIDES = [{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }] as const;
 const RESULTS = [
@@ -24,6 +24,8 @@ interface AddGameModalProps {
 
 /** Asks for what the moves alone do not say, then puts them in My Games. */
 export function AddGameModal({ moves, startFen, playedAs, onClose }: AddGameModalProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const addUserGames = useStore(s => s.addUserGames);
   const userName = useStore(s => s.userName);
   const [side, setSide] = useState<RepertoireColor>(playedAs);
@@ -58,7 +60,7 @@ export function AddGameModal({ moves, startFen, playedAs, onClose }: AddGameModa
             value={opponent}
             onChangeText={setOpponent}
             placeholder="Name (optional)"
-            placeholderTextColor="#777"
+            placeholderTextColor={colors.textMuted}
             autoCorrect={false}
             autoCapitalize="words"
           />
@@ -81,6 +83,7 @@ export function AddGameModal({ moves, startFen, playedAs, onClose }: AddGameModa
 function Choice<T extends string>({ options, value, onChange }: {
   options: ReadonlyArray<{ value: T; label: string }>; value: string; onChange: (value: T) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       {options.map(option => (
@@ -97,20 +100,20 @@ function Choice<T extends string>({ options, value, onChange }: {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
-  sheet: { width: 320, maxWidth: '90%', backgroundColor: '#2a2a2a', borderRadius: 10, padding: 16 },
-  title: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  label: { color: '#aaa', fontSize: 12, marginTop: 12, marginBottom: 6 },
+const useStyles = createStyles(colors => ({
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', alignItems: 'center' },
+  sheet: { width: 320, maxWidth: '90%', backgroundColor: colors.surface, borderRadius: 10, padding: 16 },
+  title: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  label: { color: colors.textSecondary, fontSize: 12, marginTop: 12, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 6 },
-  option: { flex: 1, paddingVertical: 9, borderRadius: 6, backgroundColor: '#3a3a3a', alignItems: 'center' },
+  option: { flex: 1, paddingVertical: 9, borderRadius: 10, backgroundColor: colors.surfaceRaised, alignItems: 'center' },
   optionOn: { backgroundColor: colors.accentMuted },
   input: {
-    backgroundColor: '#1e1e1e', color: '#fff', borderRadius: 6, borderWidth: 1, borderColor: '#444',
+    backgroundColor: colors.background, color: colors.text, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: 10, paddingVertical: 8, fontSize: 14,
   },
   footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 18 },
-  button: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 6, backgroundColor: '#3a3a3a' },
+  button: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10, backgroundColor: colors.surfaceRaised },
   add: { backgroundColor: colors.accentMuted },
-  buttonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-});
+  buttonText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+}));

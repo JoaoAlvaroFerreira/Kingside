@@ -1,11 +1,12 @@
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, Switch } from 'react-native';
 import { useStore } from '@store';
 import { Guidance } from '@types';
 import { SpeechSpeed } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
 import { voiceAvailable } from '@services/speech/voice';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface SessionMenuProps {
   visible: boolean;
@@ -33,6 +34,8 @@ export function SessionMenu({
   inAlternatives, alternativesDisabled, onAlternatives, onResume, onDeleteLine,
   playDisabled, onPlayFromPosition, isBlindfold,
 }: SessionMenuProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const voice = useStore(s => s.voice);
   const saveVoice = useStore(s => s.saveVoice);
   const soundMuted = useStore(s => s.lineSoundMuted);
@@ -77,8 +80,8 @@ export function SessionMenu({
             <Switch
               value={!soundMuted}
               onValueChange={on => void setSoundMuted(!on)}
-              trackColor={{ false: '#444', true: colors.accent }}
-              thumbColor="#fff"
+              trackColor={{ false: colors.control, true: colors.accent }}
+              thumbColor={colors.onFill}
             />
           </View>
 
@@ -103,38 +106,40 @@ export function SessionMenu({
             </Text>
           </ProTouchable>
 
-          <TouchableOpacity
-            style={[styles.action, playDisabled && styles.actionDisabled]}
-            disabled={playDisabled}
-            onPress={() => { onClose(); onPlayFromPosition(); }}
-          >
-            <Text style={styles.actionText}>Play from position</Text>
-            <Text style={styles.hint}>Play on against the computer, then come back to this line</Text>
-          </TouchableOpacity>
-
           {!inAlternatives && (
             <TouchableOpacity style={styles.action} onPress={() => { onClose(); onDeleteLine(); }}>
               <Text style={styles.actionText}>Delete Line</Text>
               <Text style={styles.hint}>Remove this line’s training history</Text>
             </TouchableOpacity>
           )}
+
+          <TouchableOpacity
+            style={[styles.play, playDisabled && styles.actionDisabled]}
+            disabled={playDisabled}
+            onPress={() => { onClose(); onPlayFromPosition(); }}
+          >
+            <Icon name="play" color={colors.textSecondary} size={14} />
+            <Text style={styles.playText}>Play from position</Text>
+          </TouchableOpacity>
         </View>
       </TouchableOpacity>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
-  sheet: { width: 320, maxWidth: '90%', backgroundColor: '#1e1e1e', borderRadius: 8, padding: 16 },
-  sectionTitle: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 8 },
+const useStyles = createStyles(colors => ({
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', alignItems: 'center' },
+  sheet: { width: 320, maxWidth: '90%', backgroundColor: colors.background, borderRadius: 12, padding: 16 },
+  sectionTitle: { color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 8 },
   segmented: { flexDirection: 'row', gap: 6 },
-  segment: { flex: 1, paddingVertical: 8, borderRadius: 4, backgroundColor: '#333', alignItems: 'center' },
+  segment: { flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.surfaceRaised, alignItems: 'center' },
   segmentActive: { backgroundColor: colors.accentMuted },
-  segmentText: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  hint: { color: '#aaa', fontSize: 12, marginTop: 6 },
-  action: { marginTop: 16, padding: 12, borderRadius: 4, backgroundColor: '#455a64' },
+  segmentText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  hint: { color: colors.textSecondary, fontSize: 12, marginTop: 6 },
+  action: { marginTop: 16, padding: 12, borderRadius: 8, backgroundColor: colors.control },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
+  play: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 14, paddingVertical: 6 },
+  playText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   actionDisabled: { opacity: 0.4 },
-  actionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-});
+  actionText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+}));

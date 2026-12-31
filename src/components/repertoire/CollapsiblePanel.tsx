@@ -4,7 +4,9 @@
  */
 
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface CollapsiblePanelProps {
   title: string;
@@ -15,6 +17,8 @@ interface CollapsiblePanelProps {
 }
 
 export function CollapsiblePanel({ title, defaultCollapsed, shrink, children }: CollapsiblePanelProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const { width } = useWindowDimensions();
   const isPhone = width < 700;
 
@@ -28,17 +32,17 @@ export function CollapsiblePanel({ title, defaultCollapsed, shrink, children }: 
         activeOpacity={0.7}
       >
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.chevron}>{collapsed ? '▶' : '▼'}</Text>
+        <Icon name={collapsed ? 'next' : 'down'} color={colors.textMuted} size={16} />
       </TouchableOpacity>
       {!collapsed && <View style={[styles.content, shrink && styles.shrink]}>{children}</View>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   panel: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 4,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: 8,
     marginBottom: 4,
     overflow: 'hidden',
   },
@@ -50,20 +54,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 8,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
   },
   title: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 12,
     fontWeight: '600',
     flex: 1,
     marginRight: 6,
   },
-  chevron: {
-    color: '#888',
-    fontSize: 11,
-  },
   content: {
     padding: 4,
   },
-});
+}));

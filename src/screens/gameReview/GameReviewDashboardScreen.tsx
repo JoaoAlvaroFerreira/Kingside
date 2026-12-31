@@ -7,7 +7,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   FlatList,
   ActivityIndicator,
   Platform,
@@ -23,7 +22,8 @@ import { savedGameColor } from '@services/games/myGame';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface GameReviewDashboardScreenProps {
   navigation: any;
@@ -32,6 +32,8 @@ interface GameReviewDashboardScreenProps {
 type FilterTab = 'all' | 'reviewed' | 'unreviewed';
 
 export default function GameReviewDashboardScreen({ navigation }: GameReviewDashboardScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const userGamesCount = useStore(s => s.userGamesCount);
   const gameReviewStatuses = useStore(s => s.gameReviewStatuses);
   const userName = useStore(s => s.userName);
@@ -185,7 +187,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
       {/* Analysis Loading Overlay */}
       {isAnalyzing && (
         <View style={styles.analysisOverlay}>
-          <ActivityIndicator size="large" color={colors.accent} />
+          <ActivityIndicator size="large" color={colors.accentText} />
           {analysisProgress && (
             <>
               <Text style={styles.analysisPhase}>{analysisProgress.phase}</Text>
@@ -277,7 +279,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
         <>
           {isLoadingGames ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.accent} />
+              <ActivityIndicator size="large" color={colors.accentText} />
               <Text style={styles.loadingText}>Loading games...</Text>
             </View>
           ) : (
@@ -296,7 +298,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
               ListFooterComponent={
                 isLoadingGames && currentPage > 0 ? (
                   <View style={styles.loadingFooter}>
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.accentText} />
                     <Text style={styles.loadingFooterText}>Loading more games...</Text>
                   </View>
                 ) : null
@@ -317,7 +319,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
                       </View>
                       {status?.reviewed && (
                         <View style={styles.reviewedBadge}>
-                          <Text style={styles.reviewedBadgeText}>✓</Text>
+                          <Icon name="check" color={colors.onFill} size={14} strokeWidth={3} />
                         </View>
                       )}
                     </View>
@@ -389,10 +391,10 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -400,25 +402,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 8,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
   },
   startButton: {
     backgroundColor: colors.accent,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 4,
+    borderRadius: 8,
     minWidth: 110,
     alignItems: 'center',
   },
   startButtonDisabled: {
-    backgroundColor: '#6b6b6b',
+    backgroundColor: colors.control,
   },
   startButtonText: {
     color: colors.onAccent,
@@ -432,19 +434,19 @@ const styles = StyleSheet.create({
     padding: 40,
   },
   analysisPhase: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 14,
     fontWeight: '600',
     marginTop: 16,
     textAlign: 'center',
   },
   analysisCount: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 14,
     marginTop: 8,
   },
   analysisPercent: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 12,
     marginTop: 4,
   },
@@ -452,9 +454,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     paddingVertical: 10,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   statItem: {
     alignItems: 'center',
@@ -462,24 +464,24 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
   },
   reviewedColor: {
-    color: '#4caf50',
+    color: colors.successText,
   },
   unreviewedColor: {
-    color: '#ff9800',
+    color: colors.warningText,
   },
   statLabel: {
     fontSize: 10,
-    color: '#bbb',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   tabs: {
     flexDirection: 'row',
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   tab: {
     flex: 1,
@@ -493,10 +495,10 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 11,
-    color: '#bbb',
+    color: colors.textSecondary,
   },
   tabTextActive: {
-    color: colors.accent,
+    color: colors.accentText,
     fontWeight: '600',
   },
   list: {
@@ -511,7 +513,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    color: '#999',
+    color: colors.textSecondary,
   },
   loadingContainer: {
     flex: 1,
@@ -520,17 +522,17 @@ const styles = StyleSheet.create({
     padding: 40,
   },
   loadingText: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 11,
     marginTop: 8,
   },
   gameCard: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 6,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
     padding: 8,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
   gameHeader: {
     flexDirection: 'row',
@@ -544,25 +546,20 @@ const styles = StyleSheet.create({
   gameOpponent: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 2,
   },
   gameDate: {
     fontSize: 10,
-    color: '#bbb',
+    color: colors.textSecondary,
   },
   reviewedBadge: {
-    backgroundColor: '#4caf50',
+    backgroundColor: colors.success,
     width: 18,
     height: 18,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  reviewedBadgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
   },
   gameDetails: {
     flexDirection: 'row',
@@ -573,11 +570,11 @@ const styles = StyleSheet.create({
   gameResult: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
   },
   gameEvent: {
     fontSize: 10,
-    color: '#999',
+    color: colors.textSecondary,
   },
   gameStats: {
     flexDirection: 'row',
@@ -585,49 +582,49 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: '#444',
+    borderTopColor: colors.border,
   },
   gameStatText: {
     fontSize: 10,
-    color: '#bbb',
+    color: colors.textSecondary,
   },
   repertoireMatch: {
     fontSize: 10,
-    color: '#4caf50',
+    color: colors.successText,
     fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: colors.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 12,
   },
   modalContent: {
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 10,
     width: '100%',
     maxWidth: 320,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 12,
     textAlign: 'center',
   },
   modalGameInfo: {
-    backgroundColor: '#1e1e1e',
-    borderRadius: 6,
+    backgroundColor: colors.background,
+    borderRadius: 10,
     padding: 8,
     marginBottom: 12,
   },
   modalPlayerText: {
     fontSize: 12,
-    color: '#bbb',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   modalButtons: {
@@ -637,16 +634,16 @@ const styles = StyleSheet.create({
   modalButton: {
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 6,
+    borderRadius: 10,
     alignItems: 'center',
   },
   whiteButton: {
     backgroundColor: '#f0f0f0',
   },
   blackButton: {
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#555',
+    borderColor: colors.border,
   },
   modalButtonText: {
     fontSize: 13,
@@ -656,7 +653,7 @@ const styles = StyleSheet.create({
     color: '#1e1e1e',
   },
   blackButtonText: {
-    color: '#fff',
+    color: colors.text,
   },
   modalCancelButton: {
     paddingVertical: 6,
@@ -664,7 +661,7 @@ const styles = StyleSheet.create({
   },
   modalCancelText: {
     fontSize: 12,
-    color: '#888',
+    color: colors.textMuted,
   },
   loadingFooter: {
     flexDirection: 'row',
@@ -674,7 +671,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadingFooterText: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 11,
   },
-});
+}));

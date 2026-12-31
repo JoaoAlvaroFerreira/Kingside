@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Repertoire } from '@types';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 interface ImportDestinationProps {
   repertoires: Repertoire[];
@@ -20,6 +20,7 @@ export function ImportDestination({
   onSelect,
   disabled,
 }: ImportDestinationProps) {
+  const styles = useStyles();
   const [isOpen, setIsOpen] = useState(false);
   const selected = repertoires.find(r => r.id === selectedId);
 
@@ -84,7 +85,7 @@ export function ImportDestination({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     marginBottom: 12,
   },
@@ -95,13 +96,13 @@ const styles = StyleSheet.create({
   mode: {
     flex: 1,
     padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 12,
+    backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modeText: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 15,
     fontWeight: '600',
     textAlign: 'center',
@@ -122,16 +123,16 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 12,
     marginTop: 4,
-    borderRadius: 8,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 12,
+    backgroundColor: colors.surfaceRaised,
   },
   rowText: {
     flex: 1,
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 15,
   },
   rowMeta: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
   },
-});
+}));

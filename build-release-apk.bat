@@ -5,7 +5,7 @@ set INTERACTIVE=1
 if "%~1"=="--ci" set INTERACTIVE=0
 
 echo ========================================
-echo Bookline Release Build
+echo Chessfolio Release Build
 echo ========================================
 echo.
 

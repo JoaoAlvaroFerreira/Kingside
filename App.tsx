@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import '@utils/webAlert';
+import '@utils/appAlert';
 import AppNavigator from '@navigation/AppNavigator';
 import { useStore } from '@store';
 import { StockfishProvider } from '@services/engine/StockfishContext';
 import { ErrorBoundary } from '@components/ErrorBoundary';
 import { startReminderSync } from '@services/reminders/trainingReminder';
-import { colors } from '@/theme';
+import { AppAlerts } from '@components/AppAlerts';
+import { Logo } from '@components/Logo';
+import { Wordmark } from '@components/Wordmark';
+import { palettes } from '@/theme';
 
 const SLOW_LOAD_MS = 5000;
 
@@ -45,8 +48,9 @@ function AppContent() {
   if (isLoading) {
     return (
       <View style={loadingStyles.container}>
-        <Text style={loadingStyles.title}>Bookline</Text>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <Logo size={96} />
+        <Wordmark height={36} colors={palettes.dark} />
+        <ActivityIndicator size="large" color={palettes.dark.accent} />
         <Text style={loadingStyles.statusText}>{initStatus || 'Starting…'}</Text>
         <SlowLoadHint />
       </View>
@@ -86,46 +90,47 @@ function AppContent() {
 const loadingStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    // The splash screen's ink, so the one turns into the other without a step
+    backgroundColor: palettes.dark.onAccent,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
     paddingHorizontal: 32,
   },
   title: {
-    color: '#e0e0e0',
+    color: palettes.dark.text,
     fontSize: 24,
     fontWeight: '600',
   },
   statusText: {
-    color: '#888',
+    color: palettes.dark.textMuted,
     fontSize: 13,
   },
   hint: {
-    color: '#888',
+    color: palettes.dark.textMuted,
     fontSize: 13,
     textAlign: 'center',
   },
   errorText: {
-    color: '#aaa',
+    color: palettes.dark.textSecondary,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
   },
   resetButton: {
-    backgroundColor: '#c62828',
+    backgroundColor: palettes.dark.danger,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 6,
     marginTop: 8,
   },
   resetButtonText: {
-    color: '#fff',
+    color: palettes.dark.onFill,
     fontSize: 15,
     fontWeight: '600',
   },
   warningText: {
-    color: '#666',
+    color: palettes.dark.textMuted,
     fontSize: 12,
   },
 });
@@ -136,6 +141,7 @@ export default function App() {
       <SafeAreaProvider>
         <StockfishProvider>
           <AppContent />
+          <AppAlerts />
         </StockfishProvider>
       </SafeAreaProvider>
     </ErrorBoundary>

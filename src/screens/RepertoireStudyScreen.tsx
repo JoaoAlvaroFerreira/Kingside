@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Text, Platform, useWindowDimensions } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Text, Platform, useWindowDimensions } from 'react-native';
 import { useStore } from '@store';
 import { MoveTree } from '@utils/MoveTree';
 import { ChessAnalysisLayout } from '@components/chess/ChessAnalysisLayout/ChessAnalysisLayout';
@@ -16,6 +16,7 @@ import { ChapterSelectModal } from '@components/ChapterSelectModal';
 import { UserGame, MasterGame } from '@types';
 import { useGameSearch } from '@hooks/useGameSearch';
 import { ChapterFenMatch } from '@utils/extractRepertoirePositions';
+import { createStyles } from '@/theme';
 
 interface RepertoireStudyScreenProps {
   navigation: any;
@@ -30,6 +31,7 @@ interface RepertoireStudyScreenProps {
 }
 
 export default function RepertoireStudyScreen({ navigation, route }: RepertoireStudyScreenProps) {
+  const styles = useStyles();
   const { repertoireId, chapterId, atFen } = route.params;
   const repertoires = useStore(s => s.repertoires);
   const { width, height } = useWindowDimensions();
@@ -215,47 +217,47 @@ export default function RepertoireStudyScreen({ navigation, route }: RepertoireS
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   wideLeftPanelContainer: {
     flexDirection: 'row',
   },
   leftPanel: {
     width: 220,
     borderRightWidth: 1,
-    borderRightColor: '#3a3a3a',
+    borderRightColor: colors.border,
     padding: 8,
   },
   toggleButton: {
     width: 32,
-    backgroundColor: '#3a3a3a',
+    backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
     borderRightWidth: 1,
-    borderRightColor: '#4a4a4a',
+    borderRightColor: colors.border,
   },
   toggleButtonText: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 16,
   },
   chapterButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#3a3a3a',
+    backgroundColor: colors.surfaceRaised,
     marginHorizontal: 8,
     marginVertical: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   chapterButtonText: {
     flex: 1,
-    color: '#fff',
+    color: colors.text,
     fontSize: 13,
     fontWeight: '500',
   },
   chapterButtonArrow: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 14,
     marginLeft: 8,
   },
-});
+}));

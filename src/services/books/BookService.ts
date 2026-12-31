@@ -328,7 +328,7 @@ class BookServiceClass {
     if (version > BOOK_SCHEMA_VERSION) {
       throw new BookImportError(
         'unsupported-version',
-        `This book was built for a newer version of Bookline (book v${version}, this build reads v${BOOK_SCHEMA_VERSION}).`
+        `This book was built for a newer version of Chessfolio (book v${version}, this build reads v${BOOK_SCHEMA_VERSION}).`
       );
     }
     return meta;

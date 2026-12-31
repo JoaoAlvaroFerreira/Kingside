@@ -1,11 +1,13 @@
 import React from 'react';
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useStore } from '@store';
 import { MAIA_LEVELS } from '@services/play/maia';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 /** Takes effect as it is changed, unlike the settings behind the Save button. */
 export function ComputerOpponentSection() {
+  const styles = useStyles();
+  const colors = useColors();
   const computer = useStore(s => s.computerOpponent);
   const save = useStore(s => s.saveComputerOpponent);
 
@@ -40,31 +42,31 @@ export function ComputerOpponentSection() {
         <Switch
           value={computer.followMasters}
           onValueChange={followMasters => save({ ...computer, followMasters })}
-          trackColor={{ false: '#444', true: colors.accent }}
-          thumbColor={computer.followMasters ? '#fff' : '#bbb'}
+          trackColor={{ false: colors.control, true: colors.accent }}
+          thumbColor={computer.followMasters ? colors.onFill : colors.onFill}
         />
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   section: { marginBottom: 24 },
-  title: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 6 },
-  hint: { color: '#888', fontSize: 12 },
+  title: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  hint: { color: colors.textMuted, fontSize: 12 },
   levels: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12 },
   level: {
     width: '22%',
     alignItems: 'center',
-    backgroundColor: '#1c1c1e',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     borderWidth: 2,
     borderColor: 'transparent',
     paddingVertical: 10,
   },
   levelSelected: { borderColor: colors.accent },
-  levelText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  levelText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label: { flex: 1 },
-  labelText: { color: '#fff', fontSize: 14, marginBottom: 2 },
-});
+  labelText: { color: colors.text, fontSize: 14, marginBottom: 2 },
+}));

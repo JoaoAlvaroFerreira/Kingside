@@ -6,11 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**The app is called Bookline** (renamed from Kingside 2026-12-27). Only what people see was renamed: the package id
+**The app is called Chessfolio** (Kingside, then Bookline until 2026-12-31). Only what people see was renamed: the package id
 `com.kingside.app`, `kingside.db`, the `@kingside/*` keys, the `exp+kingside` scheme, native module
 names and this repository keep the old name, because changing them would strand existing data.
 
-Bookline is a React Native/Expo chess training app. Personal tool for a 2000+ rated player focused on deep repertoire understanding and efficient drilling through intelligent spaced repetition.
+Chessfolio is a React Native/Expo chess training app. Personal tool for a 2000+ rated player focused on deep repertoire understanding and efficient drilling through intelligent spaced repetition.
 
 **Core Philosophy:** Learn from your own games, not just memorize theory.
 
@@ -560,6 +560,8 @@ inactive repertoires. So do Find Position and the repertoire arrows on every boa
 list every repertoire. Quick Train (`quickTrain.ts`) ranks active
 repertoires from line stats only and starts a `recommended`, depth-first session on the chosen one;
 sessions are single-repertoire, so it picks a repertoire rather than mixing lines across them.
+The side menu shows the total due beside it, from the same counts. Due lines are not shown on the Analysis
+Board: training is deliberately kept off it.
 
 ## Stockfish is a separate program
 
@@ -703,11 +705,26 @@ renumber downwards.
 
 ## App Icon / Splash
 
-- Source design: `logo.svg` (project root): a gold pawn on an open book, ink background `#17191f`.
+- Source design: `logo.svg` (project root): a pawn cut out of a gold bookmark, ink background `#17191f`. The same mark is
+  `components/Logo.tsx` (side menu, loading screen) and `drawable/ic_stat_work.xml` (notifications): change them together.
+- The name in its own lettering is `components/Wordmark.tsx`, with `wordmark.svg` as its source: Young Serif outlines and a pawn for the i.
 - `assets/images/`: `icon.png`, `adaptive-icon.png`, `favicon.png`, `splash-icon.png`/`.svg` (transparent, for the splash).
 - Referenced from `app.json` (`icon`, `android.adaptiveIcon`, `web.favicon`, `expo-splash-screen` plugin).
 - Android native resources (`mipmap-*/ic_launcher*.webp`, `mipmap-anydpi-v26/ic_launcher*.xml` with its foreground, `drawable-*/splashscreen_logo.png`, `values/colors.xml`) are **made by hand** from the SVG: this project does NOT use `expo prebuild`, which could clobber the native Stockfish integration. After changing `logo.svg`, render each density again and rebuild.
-- Colours live in `src/theme.ts`: one gold `accent`, `onAccent` for text on it, `accentMuted` as a fill under white text, `accentTint` for a selected row. Do not add another accent colour.
+
+## Light and dark
+
+`src/theme.ts` holds both palettes. Styles are `const useStyles = createStyles(colors => ({...}))`, called in the
+component as `const styles = useStyles()`; colours used in JSX come from `useColors()`. **No hex colour in a
+screen**: add a token to both palettes. The choice is the `themeMode` setting (Settings > Board), `system` by default.
+
+- One gold `accent`, as a fill or outline. **Gold as text is `accentText`**: the fill colour is unreadable on white.
+  `onAccent` goes on `accent`, `text` on `accentMuted` and `accentTint`, `onFill` on `success`, `danger` and `warning`.
+- Pages are `background`, cards `surface`, things on a card `surfaceRaised`, neutral buttons `control`.
+- `Alert.alert` is the app's own dialog on every platform (`utils/appAlert.ts`, drawn by `components/AppAlerts.tsx`):
+  call it as usual. `style: 'cancel'` is grey and answers Back, `'destructive'` is red, the rest gold.
+- The board, eval bar, loading screen and `ErrorBoundary` look the same in both.
+- Symbols are drawn by `components/Icon.tsx`, not typed as emoji or arrows: each phone draws those differently.
 
 ## Web version
 
@@ -716,7 +733,6 @@ runs SQLite in a worker and keeps the file in the browser, so there is no separa
 
 - `metro.config.js` lets Metro bundle the `.wasm`; `unstable_transformImportMeta` in `babel.config.js` is
   what stops zustand's `import.meta` from leaving a blank page (build with `-c` after changing it).
-- `utils/webAlert.ts` makes `Alert.alert` work, which react-native-web leaves empty.
 - `saveToFolder` downloads the file. Browsers must not be sent a `User-Agent` header (`gameSources/http.ts`):
   Chess.com refuses the request.
 - Not on the web: Stockfish, Maia, opening books and opponents, voice, reminders, backup.
@@ -727,6 +743,10 @@ runs SQLite in a worker and keeps the file in the browser, so there is no separa
 activity but not the process, so reopening mounts `App` and calls it again; opening a second
 connection then made every later read and write fail. Only `close()` and `deleteDatabase()` let it
 reopen.
+
+`patches/expo-modules-core` adds two missing locks to Expo's `SharedObjectRegistry`. Without them a read during
+many parallel queries could report the live connection as "already released", and now and then the app started with
+no data. Keep it until an Expo version has the locks itself.
 
 ## Startup Performance (fixed 2026-08-04 — keep these invariants)
 
@@ -798,7 +818,7 @@ matters is which chapters contain the position, not which side's repertoire they
 
 A drill is four independent choices, and `TrainingConfig` keeps them apart:
 
-- **`selection`** — which lines go in the pool (`all`, `due`, `recommended`, `from-position`)
+- **`selection`** — which lines go in the pool (`all`, `new`, `due`, `recommended`, `from-position`)
 - **`order`** — how the pool is walked (`depth-first`, `width-first`, `random`)
 - **`guidance`** — whether the board shows the answer (`none`, `learn`, `semi-learn`)
 - **`presentation`** — how the line reaches you (`board`, `blindfold`, `listen`; absent is `board`)
@@ -830,6 +850,10 @@ Things worth knowing about the individual values:
   depth, and the next pass asked them one move *deeper* — the owed move was never asked
   and the line was rated as if it had been. `nextWidthFirstLine` is the single place that
   choice is made, and every caller sets `currentMoveIndex` to that line's own progress.
+- **`new` is how a large repertoire is continued**: lines never drilled (`totalDrills` 0 or no row), in book order.
+- **A finished line picked again from the list starts over** (`selectLine`): its progress equals its move count, which
+  is past the last move. It is drilled straight through in every order, and passing it twice in a session changes no
+  schedule. Depth-first then goes to the next *undrilled* line, so skipped ones are still reached.
 - **`random` shuffles before the active/holdback split**, not after. Shuffling the active
   batch alone just reorders the same first hundred lines and never reaches the rest of a
   large repertoire. The exception is `recommended`, where priority order is the point: there

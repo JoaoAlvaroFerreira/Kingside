@@ -16,4 +16,16 @@
     <item name="windowSplashScreenAnimatedIcon">@drawable/splashscreen_logo</item>
     <item name="postSplashScreenTheme">@style/AppTheme</item>
   </style>
+  <!-- The reminder's time picker, in the colours of src/theme.ts -->
+  <style name="TimePickerDark" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorAccent">#f2b544</item>
+    <item name="android:colorControlActivated">#f2b544</item>
+    <item name="android:colorBackgroundFloating">#1f222a</item>
+    <item name="android:textColorPrimaryInverse">#17191f</item>
+  </style>
+  <style name="TimePickerLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+    <item name="android:colorAccent">#875700</item>
+    <item name="android:colorControlActivated">#875700</item>
+    <item name="android:colorBackgroundFloating">#ffffff</item>
+  </style>
 </resources>

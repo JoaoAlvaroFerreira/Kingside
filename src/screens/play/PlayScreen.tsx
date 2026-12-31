@@ -1,7 +1,7 @@
 /** A game against the computer, from the start or from a position handed over by a board. */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { Alert, ScrollView, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { StackActions, useFocusEffect } from '@react-navigation/native';
 import { Chess } from 'chess.js';
 import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace';
@@ -21,6 +21,7 @@ import { stopMaia } from '@services/play/maia';
 import { useStore } from '@store';
 import { MoveTree } from '@utils/MoveTree';
 import { RepertoireColor } from '@types';
+import { createStyles } from '@/theme';
 
 /** An instant answer feels like the board misfiring. */
 const MIN_REPLY_MS = 400;
@@ -49,6 +50,7 @@ function buildTree(params?: PlayParams): MoveTree {
 }
 
 export default function PlayScreen({ navigation, route }: PlayScreenProps) {
+  const styles = useStyles();
   const params = route?.params;
   const computer = useStore(s => s.computerOpponent);
   const screenSettings = useStore(s => s.screenSettings.play);
@@ -260,6 +262,7 @@ export default function PlayScreen({ navigation, route }: PlayScreenProps) {
 }
 
 function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity style={[styles.action, disabled && styles.actionDisabled]} onPress={onPress} disabled={disabled}>
       <Text style={styles.actionText}>{label}</Text>
@@ -267,19 +270,19 @@ function Action({ label, onPress, disabled }: { label: string; onPress: () => vo
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#2c2c2c' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   panel: { flexGrow: 1, flexShrink: 0, paddingHorizontal: 8, paddingTop: 8, gap: 8 },
   sidePanel: { flexBasis: 0, flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerText: { flex: 1 },
-  opponent: { color: '#aaa', fontSize: 12 },
-  status: { color: '#e0e0e0', fontSize: 15, marginTop: 2 },
-  result: { color: '#fff', fontWeight: '700' },
+  opponent: { color: colors.textSecondary, fontSize: 12 },
+  status: { color: colors.text, fontSize: 15, marginTop: 2 },
+  result: { color: colors.text, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 8 },
-  action: { flex: 1, backgroundColor: '#3a3a3a', borderRadius: 6, paddingVertical: 9, alignItems: 'center' },
+  action: { flex: 1, backgroundColor: colors.surfaceRaised, borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
   actionDisabled: { opacity: 0.4 },
-  actionText: { color: '#e0e0e0', fontSize: 13, fontWeight: '600' },
+  actionText: { color: colors.text, fontSize: 13, fontWeight: '600' },
   moves: { flex: 1 },
-  movesPlayed: { color: '#ccc', fontSize: 14, lineHeight: 20 },
-});
+  movesPlayed: { color: colors.text, fontSize: 14, lineHeight: 20 },
+}));

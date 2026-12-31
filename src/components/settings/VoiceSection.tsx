@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import { Chess } from 'chess.js';
 import { useStore } from '@store';
 import { MIC_TEST_FEN, MIC_TEST_MOVES } from '@services/speech/micTest';
@@ -9,7 +9,7 @@ import {
 } from '@services/speech/voice';
 import { PhoneVoice } from '@services/speech/distinctVoices';
 import { VOICE_RATES, VoiceSettings } from '@services/speech/voiceSettings';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 const SAMPLE = ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6', 'Bg5', 'e6', 'f4', 'Nbd7', 'Qf3', 'Qc7', 'O-O-O']
   .map(spokenMove).join(', ');
@@ -23,6 +23,7 @@ const HINTS = LEGAL.map(spokenMove);
 
 /** Takes effect as it is changed, unlike the settings behind the Save button. */
 export function VoiceSection() {
+  const styles = useStyles();
   const voice = useStore(s => s.voice);
   const save = useStore(s => s.saveVoice);
   const [voices, setVoices] = useState<PhoneVoice[] | null>(null);
@@ -87,6 +88,8 @@ export function VoiceSection() {
 interface Attempt { alternatives: string[]; onDevice: boolean; result: string; right: boolean }
 
 function MicrophoneTest() {
+  const styles = useStyles();
+  const colors = useColors();
   const [index, setIndex] = useState(0);
   const [right, setRight] = useState(0);
   const [last, setLast] = useState<Attempt | null>(null);
@@ -97,7 +100,7 @@ function MicrophoneTest() {
   const tryMove = async () => {
     if (listening) { stopListening(); return; }
     if (!(await mayListen())) {
-      Alert.alert('Microphone is off', 'Allow the microphone for Bookline in Android settings to say moves.');
+      Alert.alert('Microphone is off', 'Allow the microphone for Chessfolio in Android settings to say moves.');
       return;
     }
     setListening(true);
@@ -135,12 +138,12 @@ function MicrophoneTest() {
           onPress={done ? restart : tryMove}
           accessibilityLabel={done ? 'Test again' : listening ? 'Stop listening' : 'Say the move'}
         >
-          <Text style={[styles.chipText, !listening && styles.micText]}>{done ? 'Again' : listening ? 'Listening…' : '🎤 Speak'}</Text>
+          <Text style={[styles.chipText, !listening && styles.micText]}>{done ? 'Again' : listening ? 'Listening…' : 'Speak'}</Text>
         </TouchableOpacity>
       </View>
       {!done && index > 0 && <Text style={styles.hint}>{right} of {index} understood so far</Text>}
       {last && (
-        <Text style={[styles.hint, { color: last.right ? '#81c784' : '#ffb74d' }]}>
+        <Text style={[styles.hint, { color: last.right ? colors.successText : colors.warningText }]}>
           {last.alternatives.length === 0
             ? 'Heard nothing. Try again.'
             : `Heard: ${last.alternatives.map(a => `“${a}”`).join(', ')}\nTaken as: ${last.result}`}
@@ -154,6 +157,7 @@ function MicrophoneTest() {
 function Chip({ label, description, selected, onPress }: {
   label: string; description?: string; selected?: boolean; onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.chip, selected && styles.chipSelected]}
@@ -166,27 +170,27 @@ function Chip({ label, description, selected, onPress }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   section: { marginBottom: 24 },
-  title: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 6 },
-  hint: { color: '#888', fontSize: 12, marginTop: 4 },
-  label: { color: '#fff', fontSize: 14, marginTop: 14, marginBottom: 6 },
+  title: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  hint: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
+  label: { color: colors.text, fontSize: 14, marginTop: 14, marginBottom: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     minWidth: 48,
     alignItems: 'center',
-    backgroundColor: '#1c1c1e',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     borderWidth: 2,
     borderColor: 'transparent',
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
   chipSelected: { borderColor: colors.accent },
-  chipText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   test: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  prompt: { flex: 1, color: '#e0e0e0', fontSize: 15 },
+  prompt: { flex: 1, color: colors.text, fontSize: 15 },
   micText: { color: colors.onAccent },
-  mic: { backgroundColor: colors.accent, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16 },
-  micOn: { backgroundColor: '#d32f2f' },
-});
+  mic: { backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16 },
+  micOn: { backgroundColor: colors.danger },
+}));

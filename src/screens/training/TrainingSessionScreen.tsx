@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
   Alert,
   Platform,
@@ -29,7 +28,8 @@ import { spokenMove } from '@services/speech/spokenMove';
 import { VariationSelector } from '@components/training/VariationSelector';
 import { SessionMenu } from '@components/training/SessionMenu';
 import { Chess } from 'chess.js';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 /** How long a passed line stays on the board: long enough for the check to play. */
 const AUTO_ADVANCE_MS = 1000;
@@ -42,6 +42,8 @@ interface TrainingSessionScreenProps {
 }
 
 export default function TrainingSessionScreen({ navigation, route }: TrainingSessionScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const repertoires = useStore(s => s.repertoires);
   const lineStats = useStore(s => s.lineStats);
   const setTrainingSession = useStore(s => s.setTrainingSession);
@@ -448,17 +450,17 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   const handleRetry = async () => {
     if (!session?.awaitingRating) return;
     const failed = TrainingService.failLineAndRestart(session, lineStats);
-    showRestartedLine();
+    showCurrentPosition();
     if (recordsStats) await updateLineStats(failed);
   };
 
   const handleRepeatVariation = () => {
     if (!session) return;
     TrainingService.restartLine(session);
-    showRestartedLine();
+    showCurrentPosition();
   };
 
-  const showRestartedLine = () => {
+  const showCurrentPosition = () => {
     if (!session) return;
     setFeedback(null);
     setHintArrowUci(undefined);
@@ -641,20 +643,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   const handleSelectLine = (lineIndex: number) => {
     if (!session || session.awaitingRating || isAnimating) return;
 
-    // Switch to selected line
-    session.currentLineIndex = lineIndex;
-    session.currentMoveIndex = session.lineProgress[session.lines[lineIndex].id] || 0;
-
-    setSession({ ...session });
-    setFeedback(null);
-
-    // Update position
-    const position = TrainingService.getCurrentPosition(session);
-    if (position) {
-      setCurrentFen(position.fen);
-      setExpectedMove(position.expectedMove);
-    }
-    updateComment(session);
+    TrainingService.selectLine(session, lineIndex);
+    showCurrentPosition();
   };
 
   if (!session || !progress) {
@@ -734,7 +724,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity onPress={() => setMenuVisible(true)} style={styles.menuButton}>
-            <Text style={styles.menuButtonText}>{'\u2022\u2022\u2022'}</Text>
+            <Icon name="menu" color={colors.text} />
           </TouchableOpacity>
           <TouchableOpacity onPress={handleEndSession} style={styles.endButton}>
             <Text style={styles.endButtonText}>End Session</Text>
@@ -881,13 +871,13 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
   },
   loadingText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 18,
     textAlign: 'center',
     marginTop: 100,
@@ -898,9 +888,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   // The counts grow with the repertoire — three digits a side, plus "120 on hold" — while
   // the buttons are a fixed width. Without a shrinking left half the row simply overflowed
@@ -917,29 +907,29 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   modeBadge: {
-    backgroundColor: '#f57c00',
+    backgroundColor: colors.warning,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   modeBadgeLearn: {
-    backgroundColor: '#1976d2',
+    backgroundColor: colors.info,
   },
   modeBadgeBlind: {
-    backgroundColor: '#5e35b1',
+    backgroundColor: colors.violet,
   },
   modeBadgeText: {
-    color: '#fff',
+    color: colors.onFill,
     fontSize: 11,
     fontWeight: '700',
   },
   progressText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 14,
     fontWeight: '600',
   },
   subProgressText: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 12,
     marginTop: 1,
   },
@@ -950,27 +940,22 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   menuButton: {
-    backgroundColor: '#455a64',
+    backgroundColor: colors.control,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 4,
-  },
-  menuButtonText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '700',
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   modeBadgeAlt: {
-    backgroundColor: '#455a64',
+    backgroundColor: colors.info,
   },
   endButton: {
-    backgroundColor: '#d32f2f',
+    backgroundColor: colors.control,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   endButtonText: {
-    color: '#fff',
+    color: colors.dangerText,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1008,23 +993,23 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#3a3a3a',
+    backgroundColor: colors.surfaceRaised,
     borderLeftWidth: 3,
     borderLeftColor: colors.accent,
-    borderRadius: 4,
+    borderRadius: 8,
     maxHeight: 120,
   },
   commentText: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 13,
     lineHeight: 18,
   },
   commentBoxOpponent: {
-    borderLeftColor: '#FFA726',
+    borderLeftColor: colors.warningText,
     marginBottom: 4,
   },
   commentLabel: {
-    color: '#aaa',
+    color: colors.textSecondary,
     fontSize: 11,
     marginBottom: 4,
     fontWeight: '600',
@@ -1036,23 +1021,23 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#2e7d32',
-    borderRadius: 4,
+    backgroundColor: colors.success,
+    borderRadius: 8,
     alignItems: 'center',
   },
   feedbackIncorrect: {
-    backgroundColor: '#c62828',
+    backgroundColor: colors.danger,
   },
   feedbackAlternative: {
-    backgroundColor: '#e65100',
+    backgroundColor: colors.warning,
   },
   feedbackText: {
-    color: '#fff',
+    color: colors.onFill,
     fontSize: 14,
     fontWeight: '600',
   },
   suggestionText: {
-    color: '#fff',
+    color: colors.onFill,
     fontSize: 13,
     marginTop: 4,
     opacity: 0.9,
@@ -1061,8 +1046,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     marginTop: 8,
     padding: 12,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 6,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
   },
   lineEndButtons: {
     flexDirection: 'row',
@@ -1071,18 +1056,18 @@ const styles = StyleSheet.create({
   lineEndButton: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 4,
+    borderRadius: 8,
     alignItems: 'center',
   },
   lineEndRetry: {
-    backgroundColor: '#c62828',
+    backgroundColor: colors.danger,
   },
   lineEndNext: {
     flex: 2,
-    backgroundColor: '#388e3c',
+    backgroundColor: colors.success,
   },
   lineEndButtonText: {
-    color: '#fff',
+    color: colors.onFill,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -1092,7 +1077,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   analyseLineText: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 12,
   },
-});
+}));

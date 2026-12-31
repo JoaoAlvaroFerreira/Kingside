@@ -6,7 +6,8 @@ import { normalizeFen } from '@/types/repertoire.types';
 import type { ChapterSource } from '@services/pgn/buildChapters';
 import { DraftChapter, mergeSelected, moveChapter } from '@services/pgn/importDraft';
 import { START_FEN } from '@services/pgn/startFen';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 export interface DraftRepertoire {
   color: RepertoireColor;
@@ -53,6 +54,7 @@ const SOURCE_NOTE: Record<ChapterSource, string> = {
 
 /** How the file's games became these chapters, and what the unusual ones are. */
 function DraftSummary({ draft }: { draft: DraftRepertoire }) {
+  const styles = useStyles();
   const { chapters, games, source } = draft;
   const lines = chapters.reduce((sum, chapter) => sum + chapter.lines.length, 0);
   const reading = chapters.filter(chapter => chapter.lines.length === 0).length;
@@ -82,6 +84,7 @@ function DraftSummary({ draft }: { draft: DraftRepertoire }) {
 
 /** What was left out, by name, so it can be looked up in the file. */
 function UnreadableNotice({ skipped, cut }: UnreadableGames) {
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   if (skipped.length + cut.length === 0) return null;
   return (
@@ -100,6 +103,8 @@ function UnreadableNotice({ skipped, cut }: UnreadableGames) {
 }
 
 export function ImportPreview(props: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const { drafts, onChange, suggested } = props;
   const [selected, setSelected] = useState(new Set<string>());
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -144,7 +149,7 @@ export function ImportPreview(props: Props) {
           accessibilityLabel={`Select ${chapter.name}`}
           hitSlop={8}
         >
-          {isSelected && <Text style={styles.checkmark}>✓</Text>}
+          {isSelected && <Icon name="check" color={colors.onAccent} size={14} strokeWidth={3} />}
         </TouchableOpacity>
         <View style={styles.body}>
           {renaming === chapter.key ? (
@@ -226,45 +231,44 @@ export function ImportPreview(props: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#2c2c2c' },
-  hint: { color: '#999', fontSize: 13, padding: 12 },
-  colorBar: { marginHorizontal: 12, marginBottom: 8, padding: 12, borderRadius: 8, backgroundColor: '#3a3a3a' },
-  warning: { backgroundColor: '#6b4e00' },
-  colorText: { color: '#e0e0e0' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.surface },
+  hint: { color: colors.textSecondary, fontSize: 13, padding: 12 },
+  colorBar: { marginHorizontal: 12, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceRaised },
+  warning: { backgroundColor: colors.accentTint },
+  colorText: { color: colors.text },
   summary: { padding: 12, gap: 4 },
-  heading: { color: '#e0e0e0', fontSize: 16, fontWeight: '600' },
-  note: { color: '#999', fontSize: 13 },
-  unreadable: { color: '#cbb994', fontSize: 12, marginTop: 4 },
+  heading: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  note: { color: colors.textSecondary, fontSize: 13 },
+  unreadable: { color: colors.warningText, fontSize: 12, marginTop: 4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 4,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#666',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  checkmark: { color: colors.onAccent, fontWeight: 'bold' },
   body: { flex: 1, marginHorizontal: 12 },
-  name: { color: '#e0e0e0', fontSize: 15 },
-  input: { color: '#fff', fontSize: 15, padding: 4, backgroundColor: '#1f1f1f', borderRadius: 4 },
-  detail: { color: '#999', fontSize: 12, marginTop: 2 },
+  name: { color: colors.text, fontSize: 15 },
+  input: { color: colors.text, fontSize: 15, padding: 4, backgroundColor: colors.surface, borderRadius: 8 },
+  detail: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
   arrow: { paddingHorizontal: 10, paddingVertical: 8 },
-  arrowText: { color: '#999', fontSize: 14 },
+  arrowText: { color: colors.textSecondary, fontSize: 14 },
   footer: { flexDirection: 'row', gap: 8, padding: 12 },
-  button: { flex: 1, padding: 14, borderRadius: 8, alignItems: 'center', backgroundColor: '#3a3a3a' },
+  button: { flex: 1, padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: colors.surfaceRaised },
   primary: { backgroundColor: colors.accent },
   primaryText: { color: colors.onAccent },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '600' },
-});
+  buttonText: { color: colors.text, fontWeight: '600' },
+}));

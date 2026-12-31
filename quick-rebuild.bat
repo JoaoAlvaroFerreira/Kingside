@@ -1,6 +1,6 @@
 @echo off
 echo ========================================
-echo Bookline Quick Rebuild Script
+echo Chessfolio Quick Rebuild Script
 echo ========================================
 echo.
 

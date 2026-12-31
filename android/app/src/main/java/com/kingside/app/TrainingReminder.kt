@@ -126,13 +126,13 @@ class TrainingReminderModule(private val context: ReactApplicationContext) :
 
   /** Resolves to the chosen hour and minute, or null if the dialog was dismissed. */
   @ReactMethod
-  fun pickTime(hour: Double, minute: Double, promise: Promise) {
+  fun pickTime(hour: Double, minute: Double, dark: Boolean, promise: Promise) {
     val activity = context.currentActivity ?: return promise.resolve(null)
     activity.runOnUiThread {
       var picked: Pair<Int, Int>? = null
       val dialog = TimePickerDialog(
           activity,
-          android.R.style.Theme_DeviceDefault_Dialog_Alert,
+          if (dark) R.style.TimePickerDark else R.style.TimePickerLight,
           { _, h, m -> picked = Pair(h, m) },
           hour.toInt(), minute.toInt(), DateFormat.is24HourFormat(activity))
       dialog.setOnDismissListener {
@@ -141,9 +141,9 @@ class TrainingReminderModule(private val context: ReactApplicationContext) :
         })
       }
       dialog.show()
-      // The app theme's black button text would be unreadable on the dark dialog
+      // The dialog's buttons take the app theme's black otherwise, unreadable on the dark one
       for (button in listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)) {
-        dialog.getButton(button)?.setTextColor(Color.parseColor("#4A9EFF"))
+        dialog.getButton(button)?.setTextColor(Color.parseColor(if (dark) "#F2B544" else "#875700"))
       }
     }
   }

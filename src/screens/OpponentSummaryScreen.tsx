@@ -1,10 +1,10 @@
 /** An opponent's main openings on one page: as White, and as Black against each first move. */
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { BookService } from '@services/books/BookService';
 import { OpeningSection, OpeningSummary } from '@services/books/openingSummary';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 const ROWS_SHOWN = 5;
 const CODES_SHOWN = 3;
@@ -18,6 +18,8 @@ interface Props {
 }
 
 export default function OpponentSummaryScreen({ route }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const { bookId, name } = route.params;
   const [summary, setSummary] = useState<OpeningSummary | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,7 +30,7 @@ export default function OpponentSummaryScreen({ route }: Props) {
 
   if (failed) return <Message text="These games could not be read. Try Rebuild on the opponent's card." />;
   if (!summary) {
-    return <View style={styles.centered}><ActivityIndicator size="large" color={colors.accent} /></View>;
+    return <View style={styles.centered}><ActivityIndicator size="large" color={colors.accentText} /></View>;
   }
 
   const { white, firstMoves, blackVsE4, blackVsD4, blackVsOther } = summary;
@@ -56,10 +58,12 @@ export default function OpponentSummaryScreen({ route }: Props) {
 }
 
 function Message({ text }: { text: string }) {
+  const styles = useStyles();
   return <View style={styles.centered}><Text style={styles.note}>{text}</Text></View>;
 }
 
 function Section({ title, section, lead }: { title: string; section: OpeningSection; lead?: string }) {
+  const styles = useStyles();
   const [showAll, setShowAll] = useState(false);
   if (section.games === 0) return null;
   const hidden = section.openings.length - ROWS_SHOWN;
@@ -98,22 +102,22 @@ function Section({ title, section, lead }: { title: string; section: OpeningSect
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#121212' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, paddingBottom: 48, gap: 12 },
-  centered: { flex: 1, backgroundColor: '#121212', alignItems: 'center', justifyContent: 'center', padding: 32 },
-  title: { color: '#fff', fontSize: 24, fontWeight: '700' },
-  note: { color: '#999', fontSize: 13, lineHeight: 19 },
-  card: { backgroundColor: '#1c1c1e', borderRadius: 8, padding: 16 },
-  heading: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  sub: { color: '#999', fontSize: 12, marginTop: 2 },
-  lead: { color: '#e0e0e0', fontSize: 14, marginTop: 8 },
+  centered: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  title: { color: colors.text, fontSize: 24, fontWeight: '700' },
+  note: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  card: { backgroundColor: colors.surface, borderRadius: 12, padding: 16 },
+  heading: { color: colors.text, fontSize: 17, fontWeight: '600' },
+  sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  lead: { color: colors.text, fontSize: 14, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 12 },
   rowText: { flex: 1 },
-  name: { color: '#e0e0e0', fontSize: 15 },
-  track: { height: 4, borderRadius: 2, backgroundColor: '#333', marginTop: 6, marginBottom: 4 },
+  name: { color: colors.text, fontSize: 15 },
+  track: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceRaised, marginTop: 6, marginBottom: 4 },
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
-  share: { color: '#fff', fontSize: 17, fontWeight: '600', width: 52, textAlign: 'right' },
+  share: { color: colors.text, fontSize: 17, fontWeight: '600', width: 52, textAlign: 'right' },
   more: { paddingTop: 14 },
-  moreText: { color: colors.accent, fontSize: 14, fontWeight: '600' },
-});
+  moreText: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
+}));

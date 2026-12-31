@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useStore } from '@store';
 import { DatabaseService } from '@services/database/DatabaseService';
@@ -14,7 +14,7 @@ import {
   BookMoveRecords, findHighlights, Highlight, RECORDS_SETTING, updateRecords,
 } from '@services/gameReview/highlights';
 import { MissModal, moveNumber } from './MissModal';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 interface RecentGamesPanelProps {
   navigation: any;
@@ -34,6 +34,8 @@ function describeHighlight(highlight: Highlight): string {
 const opponent = ({ game, color }: CheckedGame) => (color === 'white' ? game.black : game.white);
 
 export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const repertoires = useStore(s => s.repertoires);
   const addUserGames = useStore(s => s.addUserGames);
   const updateLineStats = useStore(s => s.updateLineStats);
@@ -149,7 +151,7 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
           key={source}
           style={styles.input}
           placeholder={source === 'lichess' ? 'Lichess username' : 'Chess.com username'}
-          placeholderTextColor="#777"
+          placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           value={accounts[source] ?? ''}
@@ -225,20 +227,20 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   content: { padding: 12, gap: 8 },
-  input: { backgroundColor: '#2a2a2a', color: '#fff', borderRadius: 6, padding: 12, fontSize: 15 },
-  check: { backgroundColor: colors.accent, borderRadius: 6, padding: 14, alignItems: 'center' },
+  input: { backgroundColor: colors.surface, color: colors.text, borderRadius: 10, padding: 12, fontSize: 15 },
+  check: { backgroundColor: colors.accent, borderRadius: 10, padding: 14, alignItems: 'center' },
   checkText: { color: colors.onAccent, fontSize: 15, fontWeight: '600' },
-  summary: { backgroundColor: '#23332a', borderRadius: 6, padding: 14, gap: 4 },
-  summaryTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  summaryText: { color: '#bbb', fontSize: 13, lineHeight: 18 },
-  highlight: { color: '#81c784', fontSize: 14, lineHeight: 20, marginTop: 2 },
-  heading: { color: '#e0e0e0', fontSize: 16, fontWeight: '600', marginTop: 8 },
-  card: { backgroundColor: '#2a2a2a', borderRadius: 6, padding: 12 },
-  missCard: { borderLeftWidth: 3, borderLeftColor: '#f44336' },
-  goodCard: { borderLeftWidth: 3, borderLeftColor: '#4caf50' },
-  cardDetail: { color: '#ddd', fontSize: 13, marginTop: 1 },
-  cardTitle: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  cardSub: { color: '#999', fontSize: 12, marginTop: 2 },
-});
+  summary: { backgroundColor: colors.successTint, borderRadius: 10, padding: 14, gap: 4 },
+  summaryTitle: { color: colors.text, fontSize: 20, fontWeight: '700' },
+  summaryText: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
+  highlight: { color: colors.successText, fontSize: 14, lineHeight: 20, marginTop: 2 },
+  heading: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 8 },
+  card: { backgroundColor: colors.surface, borderRadius: 10, padding: 12 },
+  missCard: { borderLeftWidth: 3, borderLeftColor: colors.dangerText },
+  goodCard: { borderLeftWidth: 3, borderLeftColor: colors.successText },
+  cardDetail: { color: colors.text, fontSize: 13, marginTop: 1 },
+  cardTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  cardSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+}));

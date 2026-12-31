@@ -11,16 +11,16 @@ import { ReminderSettings } from './reminderSettings';
 interface NativeTrainingReminder {
   schedule(at: number, hour: number, minute: number): void;
   cancel(): void;
-  pickTime(hour: number, minute: number): Promise<{ hour: number; minute: number } | null>;
+  pickTime(hour: number, minute: number, dark: boolean): Promise<{ hour: number; minute: number } | null>;
 }
 
 const native: NativeTrainingReminder | undefined = NativeModules.TrainingReminder;
 
 export const remindersAvailable = !!native;
 
-/** Android's own time picker. Null when it is dismissed. */
-export async function pickReminderTime({ hour, minute }: ReminderSettings) {
-  return native ? native.pickTime(hour, minute) : null;
+/** Android's own time picker, in the app's colours. Null when it is dismissed. */
+export async function pickReminderTime({ hour, minute }: ReminderSettings, dark: boolean) {
+  return native ? native.pickTime(hour, minute, dark) : null;
 }
 
 /**

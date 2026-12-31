@@ -1,8 +1,8 @@
 import React from 'react';
-import { Alert, PermissionsAndroid, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useStore } from '@store';
 import { pickReminderTime, remindersAvailable } from '@services/reminders/trainingReminder';
-import { colors } from '@/theme';
+import { createStyles, useColors, useIsDark } from '@/theme';
 
 async function mayNotify(): Promise<boolean> {
   if (Number(Platform.Version) < 33) return true;
@@ -12,20 +12,23 @@ async function mayNotify(): Promise<boolean> {
 
 /** Takes effect as it is changed, unlike the settings behind the Save button. */
 export function TrainingReminderSection() {
+  const styles = useStyles();
+  const colors = useColors();
+  const dark = useIsDark();
   const reminder = useStore(s => s.trainingReminder);
   const save = useStore(s => s.saveTrainingReminder);
   if (!remindersAvailable) return null;
 
   const toggle = async (enabled: boolean) => {
     if (enabled && !(await mayNotify())) {
-      Alert.alert('Notifications are off', 'Allow notifications for Bookline in Android settings, then turn this on again.');
+      Alert.alert('Notifications are off', 'Allow notifications for Chessfolio in Android settings, then turn this on again.');
       return;
     }
     await save({ ...reminder, enabled });
   };
 
   const changeTime = async () => {
-    const picked = await pickReminderTime(reminder);
+    const picked = await pickReminderTime(reminder, dark);
     if (picked) await save({ ...reminder, ...picked });
   };
 
@@ -42,8 +45,8 @@ export function TrainingReminderSection() {
         <Switch
           value={reminder.enabled}
           onValueChange={toggle}
-          trackColor={{ false: '#444', true: colors.accent }}
-          thumbColor={reminder.enabled ? '#fff' : '#bbb'}
+          trackColor={{ false: colors.control, true: colors.accent }}
+          thumbColor={reminder.enabled ? colors.onFill : colors.onFill}
         />
       </View>
       {reminder.enabled && (
@@ -59,16 +62,16 @@ export function TrainingReminderSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   section: { marginBottom: 16 },
-  title: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 6 },
+  title: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   label: { flex: 1, marginRight: 10 },
-  labelText: { fontSize: 14, fontWeight: '600', color: '#fff' },
-  hint: { fontSize: 11, color: '#999', marginTop: 4 },
+  labelText: { fontSize: 14, fontWeight: '600', color: colors.text },
+  hint: { fontSize: 11, color: colors.textSecondary, marginTop: 4 },
   timeRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    padding: 12, borderRadius: 6, backgroundColor: '#2a2a2a',
+    padding: 12, borderRadius: 10, backgroundColor: colors.surface,
   },
-  time: { fontSize: 20, fontWeight: '600', color: colors.accent, fontVariant: ['tabular-nums'] },
-});
+  time: { fontSize: 20, fontWeight: '600', color: colors.accentText, fontVariant: ['tabular-nums'] },
+}));

@@ -8,7 +8,7 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace';
 import { MoveHistory } from '@components/chess/MoveHistory/MoveHistory';
 import { MoveNavBar } from '@components/chess/MoveHistory/MoveNavBar';
@@ -37,7 +37,7 @@ import { useStore } from '@store';
 import { CandidateSource } from '@hooks/useCandidateMoves';
 import { useInactiveRepertoireIds } from '@hooks/useInactiveRepertoireIds';
 import { useCompactLandscape } from '@hooks/useCompactLandscape';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 const EMPTY_MATCHES: ChapterFenMatch[] = [];
 
@@ -133,6 +133,8 @@ export function ChessAnalysisLayout({
   wideLeftPanel,
   narrowHeader,
 }: ChessAnalysisLayoutProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const navigation = useNavigation();
   const { width, height } = useWindowDimensions();
   const screenSettings = useStore(s => s.screenSettings);
@@ -288,7 +290,7 @@ export function ChessAnalysisLayout({
           <View style={styles.tabGameList}>
             {loadingGames ? (
               <View style={styles.tabLoading}>
-                <ActivityIndicator size="small" color={colors.accent} />
+                <ActivityIndicator size="small" color={colors.accentText} />
                 <Text style={styles.tabLoadingText}>Searching games...</Text>
               </View>
             ) : (
@@ -308,7 +310,7 @@ export function ChessAnalysisLayout({
           <View style={styles.tabGameList}>
             {loadingGames ? (
               <View style={styles.tabLoading}>
-                <ActivityIndicator size="small" color={colors.accent} />
+                <ActivityIndicator size="small" color={colors.accentText} />
                 <Text style={styles.tabLoadingText}>Searching games...</Text>
               </View>
             ) : (
@@ -338,7 +340,7 @@ export function ChessAnalysisLayout({
           <View style={styles.tabGameList}>
             {loadingGames ? (
               <View style={styles.tabLoading}>
-                <ActivityIndicator size="small" color={colors.accent} />
+                <ActivityIndicator size="small" color={colors.accentText} />
                 <Text style={styles.tabLoadingText}>Searching games...</Text>
               </View>
             ) : (
@@ -443,10 +445,10 @@ export function ChessAnalysisLayout({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.background,
   },
   // ── Wide layout ──
   wideRow: {
@@ -467,8 +469,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: 8,
     marginTop: 4,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 4,
+    backgroundColor: colors.surface,
+    borderRadius: 8,
     overflow: 'hidden',
   },
   tabButton: {
@@ -480,18 +482,18 @@ const styles = StyleSheet.create({
   },
   tabButtonActive: {
     borderBottomColor: colors.accent,
-    backgroundColor: '#333',
+    backgroundColor: colors.surfaceRaised,
   },
   tabButtonText: {
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 11,
     fontWeight: '600',
   },
   tabButtonTextActive: {
-    color: colors.accent,
+    color: colors.accentText,
   },
   tabButtonTextLocked: {
-    color: '#666',
+    color: colors.textMuted,
   },
   tabContent: {
     flex: 1,
@@ -507,11 +509,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   locked: { padding: 16, gap: 8 },
-  lockedText: { color: '#888', fontSize: 13, textAlign: 'center' },
+  lockedText: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
   drillButton: {
     backgroundColor: colors.accent,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     marginBottom: 10,
   },
@@ -525,11 +527,11 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   opponentHint: {
-    color: '#888', fontSize: 12, paddingHorizontal: 4, paddingBottom: 8,
+    color: colors.textMuted, fontSize: 12, paddingHorizontal: 4, paddingBottom: 8,
   },
   tabLoadingText: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 11,
     marginTop: 8,
   },
-});
+}));

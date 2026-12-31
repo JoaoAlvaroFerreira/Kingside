@@ -8,7 +8,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
   Switch,
   ActivityIndicator,
@@ -21,6 +20,7 @@ import { BookService } from '@services/books/BookService';
 import { AboutSection } from '@components/settings/AboutSection';
 import { BoardAppearanceSection } from '@components/settings/BoardAppearanceSection';
 import { ComputerOpponentSection } from '@components/settings/ComputerOpponentSection';
+import { ThemeSection } from '@components/settings/ThemeSection';
 import { TrainingReminderSection } from '@components/settings/TrainingReminderSection';
 import { UserNameSection } from '@components/settings/UserNameSection';
 import { VoiceSection } from '@components/settings/VoiceSection';
@@ -31,7 +31,7 @@ import { BookBuilder } from '@services/books/BookBuilder';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 type SettingsTab = 'board' | 'engine' | 'training' | 'voice' | 'data' | 'about';
 
@@ -50,6 +50,8 @@ interface SettingsScreenProps {
 }
 
 export default function SettingsScreen({ navigation }: SettingsScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const reviewSettings = useStore(s => s.reviewSettings);
   const saveReviewSettings = useStore(s => s.saveReviewSettings);
   const resetIntros = useStore(s => s.resetIntros);
@@ -403,6 +405,7 @@ ${msg}`)) void runRestore();
 
       <ScrollView key={tab} style={styles.scrollView} contentContainerStyle={styles.content}>
         {tab === 'board' && <>
+          <ThemeSection />
           <BoardAppearanceSection />
         </>}
 
@@ -423,7 +426,7 @@ ${msg}`)) void runRestore();
                   onChangeText={setMoveTime}
                   placeholder="1000"
                   keyboardType="numeric"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.hint}>How long the engine thinks about each position. 100-10000 (default: 1000)</Text>
               </View>
@@ -436,7 +439,7 @@ ${msg}`)) void runRestore();
                   onChangeText={setDepth}
                   placeholder="12"
                   keyboardType="numeric"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.hint}>How deep Game Review searches each position, unless the time runs out first. Lower is faster. The board always uses the full time. 1-30 (default: 12)</Text>
               </View>
@@ -451,7 +454,7 @@ ${msg}`)) void runRestore();
                   onChangeText={setThreads}
                   placeholder="1"
                   keyboardType="numeric"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.hint}>CPU cores Stockfish may use. Higher is stronger but drains battery. 1-4 (default: 1)</Text>
               </View>
@@ -464,7 +467,7 @@ ${msg}`)) void runRestore();
                   onChangeText={setMultiPV}
                   placeholder="3"
                   keyboardType="numeric"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.hint}>How many candidate lines the engine reports at once. 1-5 lines (default: 3)</Text>
               </View>
@@ -489,8 +492,8 @@ ${msg}`)) void runRestore();
               <Switch
                 value={showEvalBar}
                 onValueChange={setShowEvalBar}
-                trackColor={{ false: '#444', true: colors.accent }}
-                thumbColor={showEvalBar ? '#fff' : '#bbb'}
+                trackColor={{ false: colors.control, true: colors.accent }}
+                thumbColor={colors.onFill}
               />
             </View>
 
@@ -502,8 +505,8 @@ ${msg}`)) void runRestore();
               <Switch
                 value={showBestMove}
                 onValueChange={setShowBestMove}
-                trackColor={{ false: '#444', true: colors.accent }}
-                thumbColor={showBestMove ? '#fff' : '#bbb'}
+                trackColor={{ false: colors.control, true: colors.accent }}
+                thumbColor={colors.onFill}
               />
             </View>
 
@@ -515,7 +518,7 @@ ${msg}`)) void runRestore();
                 onChangeText={setAutoAdvanceDelay}
                 placeholder="0"
                 keyboardType="numeric"
-                placeholderTextColor="#666"
+                placeholderTextColor={colors.textMuted}
               />
               <Text style={styles.hint}>Auto-step to the next move during review. 0 = manual navigation (default: 0)</Text>
             </View>
@@ -543,7 +546,7 @@ ${msg}`)) void runRestore();
                   onChangeText={setCorrectDelay}
                   placeholder="150"
                   keyboardType="numeric"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.hint}>0-5000 (default: 150)</Text>
               </View>
@@ -556,7 +559,7 @@ ${msg}`)) void runRestore();
                   onChangeText={setIncorrectDelay}
                   placeholder="500"
                   keyboardType="numeric"
-                  placeholderTextColor="#666"
+                  placeholderTextColor={colors.textMuted}
                 />
                 <Text style={styles.hint}>0-5000 (default: 500)</Text>
               </View>
@@ -570,7 +573,7 @@ ${msg}`)) void runRestore();
                 onChangeText={setLineCompleteDelay}
                 placeholder="150"
                 keyboardType="numeric"
-                placeholderTextColor="#666"
+                placeholderTextColor={colors.textMuted}
               />
               <Text style={styles.hint}>Pause before advancing to next line in learn mode (default: 150)</Text>
             </View>
@@ -583,8 +586,8 @@ ${msg}`)) void runRestore();
               <Switch
                 value={opponentAnimation}
                 onValueChange={setOpponentAnimation}
-                trackColor={{ false: '#444', true: colors.accent }}
-                thumbColor={opponentAnimation ? '#fff' : '#bbb'}
+                trackColor={{ false: colors.control, true: colors.accent }}
+                thumbColor={colors.onFill}
               />
             </View>
           </View>
@@ -688,8 +691,8 @@ ${msg}`)) void runRestore();
               <Switch
                 value={playerMovesOnly}
                 onValueChange={setPlayerMovesOnly}
-                trackColor={{ false: '#3a3a3c', true: colors.accent }}
-                thumbColor="#fff"
+                trackColor={{ false: colors.control, true: colors.accent }}
+                thumbColor={colors.onFill}
               />
             </View>
 
@@ -739,7 +742,7 @@ ${msg}`)) void runRestore();
             disabled={saving}
           >
             {saving ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={colors.onAccent} />
             ) : (
               <Text style={styles.saveButtonText}>Save Settings</Text>
             )}
@@ -750,10 +753,10 @@ ${msg}`)) void runRestore();
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -761,9 +764,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 8,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   backButton: {
     paddingHorizontal: 8,
@@ -771,14 +774,14 @@ const styles = StyleSheet.create({
     minWidth: 60,
   },
   backButtonText: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 14,
     fontWeight: '600',
   },
   title: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     flex: 1,
     textAlign: 'center',
   },
@@ -789,18 +792,18 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   resetButtonText: {
-    color: '#f57c00',
+    color: colors.warningText,
     fontSize: 14,
     fontWeight: '600',
   },
-  tabs: { flexGrow: 1, backgroundColor: '#2a2a2a' },
+  tabs: { flexGrow: 1, backgroundColor: colors.surface },
   tab: {
     flexGrow: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12,
     borderBottomWidth: 2, borderBottomColor: 'transparent',
   },
   tabActive: { borderBottomColor: colors.accent },
-  tabText: { color: '#aaa', fontSize: 14, fontWeight: '600' },
-  tabTextActive: { color: '#fff' },
+  tabText: { color: colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  tabTextActive: { color: colors.text },
   scrollView: {
     flex: 1,
   },
@@ -808,15 +811,15 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   devRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  devLabel: { color: '#e0e0e0', fontSize: 14 },
+  devLabel: { color: colors.text, fontSize: 14 },
   section: {
     marginBottom: 16,
   },
   bookRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1c1c1e',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     padding: 12,
     marginBottom: 8,
   },
@@ -825,13 +828,13 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   bookName: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 15,
     fontWeight: '600',
     marginBottom: 2,
   },
   bookMeta: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
   },
   bookActions: {
@@ -841,34 +844,34 @@ const styles = StyleSheet.create({
   bookRefresh: {
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 6,
+    borderRadius: 10,
     backgroundColor: colors.accentTint,
   },
   bookRefreshText: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 13,
     fontWeight: '600',
   },
   bookDelete: {
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 6,
-    backgroundColor: '#3a1f1f',
+    borderRadius: 10,
+    backgroundColor: colors.dangerTint,
   },
   bookDeleteText: {
-    color: '#ff6b6b',
+    color: colors.dangerText,
     fontSize: 13,
     fontWeight: '600',
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 6,
   },
   sectionDescription: {
     fontSize: 13,
-    color: '#bbb',
+    color: colors.textSecondary,
     marginBottom: 10,
   },
   field: {
@@ -884,34 +887,34 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 6,
   },
   input: {
-    backgroundColor: '#2a2a2a',
-    color: '#fff',
+    backgroundColor: colors.surface,
+    color: colors.text,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 6,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
     fontSize: 14,
   },
   hint: {
     fontSize: 11,
-    color: '#999',
+    color: colors.textSecondary,
     marginTop: 4,
   },
   infoNote: {
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     padding: 12,
-    borderRadius: 6,
+    borderRadius: 10,
     borderLeftWidth: 3,
     borderLeftColor: colors.accent,
   },
   noteText: {
     fontSize: 12,
-    color: '#bbb',
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   switchRow: {
@@ -928,36 +931,36 @@ const styles = StyleSheet.create({
   backupButton: {
     backgroundColor: colors.accentMuted,
     paddingVertical: 12,
-    borderRadius: 6,
+    borderRadius: 10,
     alignItems: 'center',
     marginBottom: 8,
   },
   restoreButton: {
-    backgroundColor: '#7a4a1e',
+    backgroundColor: colors.danger,
     paddingVertical: 12,
-    borderRadius: 6,
+    borderRadius: 10,
     alignItems: 'center',
     marginBottom: 8,
   },
   backupButtonText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 15,
     fontWeight: '600',
   },
   saveButton: {
-    backgroundColor: '#4caf50',
+    backgroundColor: colors.accent,
     paddingVertical: 14,
     paddingHorizontal: 24,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     marginTop: 8,
   },
   saveButtonDisabled: {
-    backgroundColor: '#666',
+    backgroundColor: colors.control,
   },
   saveButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 16,
     fontWeight: '600',
   },
-});
+}));

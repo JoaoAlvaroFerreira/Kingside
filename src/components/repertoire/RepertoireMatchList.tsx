@@ -4,9 +4,10 @@
  */
 
 import React from 'react';
-import { Text, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
+import { Text, TouchableOpacity, FlatList } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { ChapterFenMatch } from '@utils/extractRepertoirePositions';
+import { createStyles } from '@/theme';
 
 interface RepertoireMatchListProps {
   matches: ChapterFenMatch[];
@@ -15,6 +16,7 @@ interface RepertoireMatchListProps {
 }
 
 export function RepertoireMatchList({ matches, onSelect, defaultCollapsed }: RepertoireMatchListProps) {
+  const styles = useStyles();
   return (
     <CollapsiblePanel title={`Find Position (${matches.length})`} defaultCollapsed={defaultCollapsed} shrink>
       {matches.length === 0 ? (
@@ -49,12 +51,12 @@ export function RepertoireMatchList({ matches, onSelect, defaultCollapsed }: Rep
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   list: {
     flexShrink: 1,
   },
   empty: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 11,
     fontStyle: 'italic',
     textAlign: 'center',
@@ -63,18 +65,18 @@ const styles = StyleSheet.create({
   matchItem: {
     paddingVertical: 7,
     paddingHorizontal: 8,
-    borderRadius: 4,
+    borderRadius: 8,
     marginBottom: 4,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
   },
   repertoireName: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 12,
     fontWeight: '500',
   },
   chapterName: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 11,
     marginTop: 1,
   },
-});
+}));

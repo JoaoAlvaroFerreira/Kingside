@@ -1,10 +1,13 @@
 import { HeroColor, TrainingConfig } from '@types';
-import { createDrawerNavigator } from '@react-navigation/drawer';
+import { createDrawerNavigator, useDrawerStatus } from '@react-navigation/drawer';
 import { createStackNavigator } from '@react-navigation/stack';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
-import { Alert, StyleSheet } from 'react-native';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { useMemo } from 'react';
+import { Alert, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SessionSnapshot } from '@services/training/SessionSnapshot';
+import { rankQuickTrainOptions } from '@services/training/quickTrain';
 
 import AnalysisBoardScreen from '@screens/AnalysisBoardScreen';
 import RepertoireScreen from '@screens/RepertoireScreen';
@@ -29,7 +32,7 @@ import { canUse, Feature } from '@services/tiers/tiers';
 import { useStore } from '@store';
 import DrawerContent from '@components/navigation/DrawerContent';
 import { withScreenIntro } from '@components/intro/ScreenIntro';
-import { colors } from '@/theme';
+import { createStyles, useColors, useIsDark } from '@/theme';
 
 export type RootStackParamList = {
   Main: undefined;
@@ -66,12 +69,36 @@ const Stack = createStackNavigator<RootStackParamList>();
 const AnalysisTab = withScreenIntro(AnalysisBoardScreen, 'Analysis');
 const RepertoireTab = withScreenIntro(RepertoireScreen, 'Repertoire');
 const TrainingTab = withScreenIntro(TrainingDashboardScreen, 'Training');
+
+function QuickTrainLabel({ color }: { color: string }) {
+  const styles = useStyles();
+  const repertoires = useStore(s => s.repertoires);
+  const lineStats = useStore(s => s.lineStats);
+  // Lines come due as time passes, so opening the menu counts again
+  const drawerStatus = useDrawerStatus();
+  const due = useMemo(
+    () => rankQuickTrainOptions(repertoires, lineStats, new Date())
+      .reduce((total, option) => total + option.due, 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [repertoires, lineStats, drawerStatus]
+  );
+  return (
+    <View style={styles.quickTrainLabel}>
+      <Text style={[styles.drawerLabel, { color }]}>Quick Train</Text>
+      {due > 0 && (
+        <Text style={styles.dueCount} accessibilityLabel={`${due} due`}>{due}</Text>
+      )}
+    </View>
+  );
+}
+
 function PrepareAgainstLabel({ color }: { color: string }) {
+  const colors = useColors();
   const { can } = useEntitlement();
   return (
     <ProLabel
       feature="prepareAgainst"
-      style={{ color: can('prepareAgainst') ? color : '#777', fontSize: 16, fontWeight: '500' }}
+      style={{ color: can('prepareAgainst') ? color : colors.textMuted, fontSize: 16, fontWeight: '500' }}
     >
       Prepare Against
     </ProLabel>
@@ -84,6 +111,7 @@ const GamesTab = withScreenIntro(GameListScreen, 'Games');
 const ReviewTab = withScreenIntro(GameReviewDashboardScreen, 'GameReviewDashboard');
 
 function DrawerNavigator() {
+  const colors = useColors();
   return (
     <Drawer.Navigator
       initialRouteName="Analysis"
@@ -91,11 +119,11 @@ function DrawerNavigator() {
       screenOptions={{
         headerShown: true,
         drawerType: 'front',
-        drawerStyle: { backgroundColor: '#1e1e1e', width: 280 },
-        headerStyle: { backgroundColor: '#2c2c2c' },
-        headerTintColor: '#e0e0e0',
-        drawerActiveTintColor: colors.accent,
-        drawerInactiveTintColor: '#e0e0e0',
+        drawerStyle: { backgroundColor: colors.background, width: 280 },
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.text,
+        drawerActiveTintColor: colors.accentText,
+        drawerInactiveTintColor: colors.text,
         drawerLabelStyle: { fontSize: 16 },
       }}
     >
@@ -107,7 +135,10 @@ function DrawerNavigator() {
       <Drawer.Screen
         name="QuickTrain"
         component={QuickTrainScreen}
-        options={{ title: 'Quick Train' }}
+        options={{
+          title: 'Quick Train',
+          drawerLabel: ({ color }) => <QuickTrainLabel color={color} />,
+        }}
       />
       <Drawer.Screen
         name="Repertoire"
@@ -185,20 +216,32 @@ async function offerToResumeSession() {
 }
 
 export default function AppNavigator() {
+  const styles = useStyles();
+  const colors = useColors();
+  const isDark = useIsDark();
+  // What shows between screens while one slides over another
+  const theme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: colors.background, card: colors.surface, text: colors.text, border: colors.border } };
+  }, [isDark, colors]);
+
   return (
     // Android draws edge-to-edge. Headers already clear the status bar, so only the other
     // edges are inset here; screens without a header add the top one themselves.
     <SafeAreaView style={styles.root} edges={['bottom', 'left', 'right']}>
-      <NavigationContainer ref={navigationRef} onReady={offerToResumeSession}>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <NavigationContainer ref={navigationRef} theme={theme} onReady={offerToResumeSession}>
+        <Stack.Navigator screenOptions={{
+          headerShown: false,
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.text,
+        }}>
           <Stack.Screen name="Main" component={DrawerNavigator} />
           <Stack.Screen
             name="ImportPGN"
             component={ImportPGNScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               presentation: 'modal',
               title: 'Import',
             }}
@@ -208,10 +251,8 @@ export default function AppNavigator() {
             component={PaywallScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               presentation: 'modal',
-              title: 'Bookline Pro',
+              title: 'Chessfolio Pro',
             }}
           />
           <Stack.Screen
@@ -219,8 +260,6 @@ export default function AppNavigator() {
             component={BuildBookScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               title: 'Build Book',
             }}
           />
@@ -229,8 +268,6 @@ export default function AppNavigator() {
             component={OpponentSummaryScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               title: 'Opponent Summary',
             }}
           />
@@ -239,8 +276,6 @@ export default function AppNavigator() {
             component={RepertoireStudyScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               title: 'Study Repertoire',
             }}
           />
@@ -257,8 +292,6 @@ export default function AppNavigator() {
             component={ListenScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               title: 'Listen',
             }}
           />
@@ -267,8 +300,6 @@ export default function AppNavigator() {
             component={PlayScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               title: 'Play From Here',
             }}
           />
@@ -277,8 +308,6 @@ export default function AppNavigator() {
             component={AnalysisBoardScreen}
             options={{
               headerShown: true,
-              headerStyle: { backgroundColor: '#2c2c2c' },
-              headerTintColor: '#e0e0e0',
               title: 'Analyse Line',
             }}
           />
@@ -296,6 +325,18 @@ export default function AppNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#1e1e1e' },
-});
+const useStyles = createStyles(colors => ({
+  root: { flex: 1, backgroundColor: colors.background },
+  quickTrainLabel: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  drawerLabel: { fontSize: 16, fontWeight: '500' },
+  dueCount: {
+    color: colors.onAccent,
+    backgroundColor: colors.accent,
+    fontSize: 12,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+}));

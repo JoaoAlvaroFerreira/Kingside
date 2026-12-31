@@ -1,13 +1,14 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, Linking } from 'react-native';
 import Constants from 'expo-constants';
 import { PIECE_SETS } from '@components/chess/boardTheme';
+import { createStyles } from '@/theme';
 
 const SOURCE_URL = 'https://github.com/JoaoAlvaroFerreira/Kingside';
 
 const CREDITS = [
   {
-    name: 'Bookline source code',
+    name: 'Chessfolio source code',
     licence: 'GNU General Public License v3 or later',
     url: SOURCE_URL,
   },
@@ -35,10 +36,11 @@ const CREDITS = [
 ];
 
 export function AboutSection() {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.title}>About</Text>
-      <Text style={styles.version}>Bookline {Constants.expoConfig?.version}</Text>
+      <Text style={styles.version}>Chessfolio {Constants.expoConfig?.version}</Text>
       {CREDITS.map(credit => (
         <TouchableOpacity
           key={credit.name}
@@ -54,11 +56,11 @@ export function AboutSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   section: { marginBottom: 16 },
-  title: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 6 },
-  version: { color: '#888', fontSize: 13, marginBottom: 8 },
-  credit: { backgroundColor: '#1c1c1e', borderRadius: 8, padding: 12, marginBottom: 8 },
-  name: { color: '#fff', fontSize: 14, marginBottom: 2 },
-  licence: { color: '#888', fontSize: 12 },
-});
+  title: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  version: { color: colors.textMuted, fontSize: 13, marginBottom: 8 },
+  credit: { backgroundColor: colors.surface, borderRadius: 12, padding: 12, marginBottom: 8 },
+  name: { color: colors.text, fontSize: 14, marginBottom: 2 },
+  licence: { color: colors.textMuted, fontSize: 12 },
+}));

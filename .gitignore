@@ -42,6 +42,7 @@ android/keystore.properties
 # Release APK
 Kingside.apk
 Bookline.apk
+Chessfolio.apk
 
 # Lichess API spec (contains example tokens flagged by secret scanning)
 lichess-api.json

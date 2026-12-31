@@ -69,6 +69,11 @@ export const TrainingService = {
       allLines = allLines.filter(line => dueLineIds.has(line.id));
     }
 
+    if (config.selection.kind === 'new') {
+      const drilled = new Set(allLineStats.filter(stat => stat.totalDrills > 0).map(stat => stat.lineId));
+      allLines = allLines.filter(line => !drilled.has(line.id));
+    }
+
     if (config.selection.kind === 'from-position') {
       const target = normalizeFen(config.selection.fen);
       allLines = allLines
@@ -357,7 +362,9 @@ export const TrainingService = {
    * Returns true if there's more to drill, false if line is complete
    */
   advanceToNextPosition(session: TrainingSession): boolean {
-    if (session.order === 'width-first') {
+    // A finished line picked again is drilled straight through: width-first would hop away
+    const line = session.lines[session.currentLineIndex];
+    if (session.order === 'width-first' && !session.completedLineIds.includes(line.id)) {
       return this.advanceWidthFirst(session);
     } else {
       return this.advanceDepthFirst(session);
@@ -473,7 +480,14 @@ export const TrainingService = {
     existingStats: LineStats[]
   ): { updatedStats: LineStats; alsoCompleted: LineStats[]; hasMore: boolean } {
     const currentLine = session.lines[session.currentLineIndex];
-    const updatedStats = this.gradeLine(session, currentLine, existingStats);
+    // Drilled again after it was finished: passing twice in one sitting is no new evidence
+    // for the schedule, but failing is
+    const recorded = existingStats.find(s => s.lineId === currentLine.id);
+    const passedAgain = session.completedLineIds.includes(currentLine.id) && !this.isCurrentLineFailed(session);
+    const updatedStats = passedAgain && recorded
+      ? recorded
+      : this.gradeLine(session, currentLine, existingStats);
+    this.takeMistakes(session, currentLine.id);
 
     // Record the line as fully drilled. Progress is normally written by advanceWidthFirst,
     // but the *last* move of a line never reaches it: processUserMove answers that move
@@ -508,8 +522,9 @@ export const TrainingService = {
 
     if (session.order !== 'width-first') {
       // Depth-first and random both walk the pool sequentially; random just shuffled it
-      if (session.currentLineIndex < session.lines.length - 1) {
-        session.currentLineIndex++;
+      const next = this.nextUndrilledLine(session);
+      if (next !== null) {
+        session.currentLineIndex = next;
         session.currentMoveIndex = 0;
         return { updatedStats, alsoCompleted, hasMore: true };
       } else if (session.holdbackLines.length > 0) {
@@ -539,6 +554,26 @@ export const TrainingService = {
       session.isComplete = true;
       return { updatedStats, alsoCompleted, hasMore: false };
     }
+  },
+
+  /** The next line not drilled yet, wrapping round: lines can be picked out of order from the list. */
+  nextUndrilledLine(session: TrainingSession): number | null {
+    const count = session.lines.length;
+    for (let step = 1; step < count; step++) {
+      const index = (session.currentLineIndex + step) % count;
+      if (!session.completedLineIds.includes(session.lines[index].id)) return index;
+    }
+    return null;
+  },
+
+  /** Move to a line picked from the list. A finished one starts over: it has no move left to ask. */
+  selectLine(session: TrainingSession, lineIndex: number): void {
+    const line = session.lines[lineIndex];
+    const progress = session.lineProgress[line.id] ?? 0;
+    const total = line.moves.filter(m => m.isUserMove).length;
+    session.currentLineIndex = lineIndex;
+    session.currentMoveIndex = progress < total ? progress : 0;
+    session.currentDepth = session.currentMoveIndex;
   },
 
   isCurrentLineFailed(session: TrainingSession): boolean {

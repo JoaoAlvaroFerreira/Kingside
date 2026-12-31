@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors } from '@/theme';
+import { palettes } from '@/theme';
 
 interface Props {
   children: React.ReactNode;
@@ -50,7 +50,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1a1a1a',
+    backgroundColor: palettes.dark.background,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   button: {
-    backgroundColor: colors.accentMuted,
+    backgroundColor: palettes.dark.accentMuted,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,

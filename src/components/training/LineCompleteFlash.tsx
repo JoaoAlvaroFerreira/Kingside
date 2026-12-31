@@ -1,9 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, NativeModules, StyleSheet, Text } from 'react-native';
+import { Animated, NativeModules, StyleSheet } from 'react-native';
 import { useStore } from '@store';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 /** Dings and flashes a check over the board each time `active` turns on. */
 export function LineCompleteFlash({ active }: { active: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
   const [progress] = useState(() => new Animated.Value(1));
   // Starts at `active`, so resuming a session saved on the rating panel stays quiet
   const wasActive = useRef(active);
@@ -30,13 +34,13 @@ export function LineCompleteFlash({ active }: { active: boolean }) {
   return (
     <Animated.View pointerEvents="none" style={[styles.overlay, { opacity }]}>
       <Animated.View style={[styles.badge, { transform: [{ scale }] }]}>
-        <Text style={styles.check}>{'✓'}</Text>
+        <Icon name="check" color={colors.onFill} size={72} strokeWidth={3} />
       </Animated.View>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
@@ -47,13 +51,8 @@ const styles = StyleSheet.create({
     width: 104,
     height: 104,
     borderRadius: 52,
-    backgroundColor: 'rgba(46, 125, 50, 0.9)',
+    backgroundColor: colors.success,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  check: {
-    color: '#fff',
-    fontSize: 62,
-    fontWeight: '700',
-  },
-});
+}));

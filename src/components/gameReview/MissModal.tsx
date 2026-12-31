@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Chess } from 'chess.js';
 import { InteractiveChessBoard } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
 import { Miss } from '@services/gameReview/recentGames';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 const PLAYED_COLOR = 'rgba(244, 67, 54, 0.85)';
 const RIGHT_COLOR = 'rgba(39, 174, 96, 0.85)';
@@ -26,6 +26,7 @@ function arrow(fen: string, san: string, color: string) {
 
 /** What you played first; the right move on request, so there is a moment to recall it. */
 export function MissModal({ miss, onClose, onDrill, onReviewGame }: MissModalProps) {
+  const styles = useStyles();
   const [revealed, setRevealed] = useState(false);
   const { width, height } = useWindowDimensions();
   const { ply, played, expected } = miss.outcome;
@@ -61,6 +62,7 @@ export function MissModal({ miss, onClose, onDrill, onReviewGame }: MissModalPro
 }
 
 function Button({ label, primary, onPress }: { label: string; primary?: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity style={[styles.button, primary && styles.primary]} onPress={onPress}>
       <Text style={[styles.buttonText, primary && styles.primaryText]}>{label}</Text>
@@ -68,16 +70,16 @@ function Button({ label, primary, onPress }: { label: string; primary?: boolean;
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1e1e1e' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 12, alignItems: 'center', gap: 10 },
-  played: { color: '#ff8a80', fontSize: 18, fontWeight: '600' },
-  right: { color: '#81c784', fontSize: 18, fontWeight: '600' },
+  played: { color: colors.dangerText, fontSize: 18, fontWeight: '600' },
+  right: { color: colors.successText, fontSize: 18, fontWeight: '600' },
   button: {
     alignSelf: 'stretch', alignItems: 'center', padding: 14,
-    borderRadius: 6, backgroundColor: '#333',
+    borderRadius: 10, backgroundColor: colors.surfaceRaised,
   },
   primary: { backgroundColor: colors.accent },
   primaryText: { color: colors.onAccent },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-});
+  buttonText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+}));

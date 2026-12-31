@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import { Chess } from 'chess.js';
 import { EngineEvaluation } from '@types';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 interface EngineLinesProps {
   evaluation: EngineEvaluation | null | undefined;
@@ -62,6 +62,7 @@ function formatMoveList(fen: string, sanMoves: string[]): string {
 }
 
 export const EngineLines: React.FC<EngineLinesProps> = ({ evaluation, lineCount }) => {
+  const styles = useStyles();
   const formattedLines = useMemo(() => {
     if (!evaluation?.lines || evaluation.lines.length === 0) return [];
     return evaluation.lines.map((line, index) => {
@@ -95,10 +96,10 @@ export const EngineLines: React.FC<EngineLinesProps> = ({ evaluation, lineCount 
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
-    backgroundColor: '#1e1e1e',
-    borderRadius: 3,
+    backgroundColor: colors.surface,
+    borderRadius: 6,
     paddingVertical: 3,
     paddingHorizontal: 6,
     gap: 2,
@@ -109,10 +110,10 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
   },
   scoreSpan: {
-    color: colors.accent,
+    color: colors.accentText,
     fontWeight: '600',
   },
   moveSpan: {
-    color: '#b0b0b0',
+    color: colors.textSecondary,
   },
-});
+}));

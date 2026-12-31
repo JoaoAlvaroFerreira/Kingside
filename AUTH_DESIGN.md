@@ -44,7 +44,7 @@ Status: **revised 2026-12-12.** Built so far: the local Free limits and the payw
 - **Find Position limit (decided):** the tab works for positions reached in 4 plies or fewer and locks from the 5th ply on (1. e4 e5 2. Nf3 Nc6 3. Bb5 is locked). The tab then shows the upgrade prompt. Stateless, no counter.
 - **Pro needs no account** (reversed for 1.0): Play restores it. Subscriptions only, no one-time purchase.
 - **At the Free cap** a third repertoire shows the paywall. No replace-one flow.
-- **Prices:** Pro about 30 EUR a year (decided in principle); Premium not set, see Costs.
+- **Prices:** Pro 5 EUR a month, 20 EUR for six months or 30 EUR a year (the maintainer's figures, 2026-12-31); Premium not set, see Costs.
 - Implementation: one `canUse(feature)` function and a `useEntitlement` hook, with the feature list and limits as data in one file, so changing what a tier gets is a one-line edit. Limits are checked where something is *created* (add repertoire, start drill), never on read.
 
 ### Ads (deferred; decide after the tiers work)

@@ -80,6 +80,8 @@ export interface LineStats {
 export type LineSelection =
   | { kind: 'all' }
   | { kind: 'due' }
+  /** Lines never drilled, in book order: picks a large repertoire up where it was left. */
+  | { kind: 'new' }
   | { kind: 'recommended' }
   /** Only lines passing through this position, each trimmed to start there. */
   | { kind: 'from-position'; fen: string };

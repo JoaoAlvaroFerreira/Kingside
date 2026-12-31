@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { useStore } from '@store';
 import { rankQuickTrainOptions, QuickTrainOption } from '@services/training/quickTrain';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface QuickTrainScreenProps {
   navigation: any;
@@ -18,6 +19,8 @@ function describe({ due, struggling, untouched }: QuickTrainOption): string {
 }
 
 export default function QuickTrainScreen({ navigation }: QuickTrainScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const repertoires = useStore(s => s.repertoires);
   const lineStats = useStore(s => s.lineStats);
 
@@ -60,23 +63,24 @@ export default function QuickTrainScreen({ navigation }: QuickTrainScreenProps) 
               {option.repertoire.color === 'white' ? 'White' : 'Black'} · {describe(option)}
             </Text>
           </View>
-          <Text style={styles.go}>{index === 0 ? 'Start ▶' : '▶'}</Text>
+          {index === 0 && <Text style={styles.go}>Start</Text>}
+          <Icon name="next" color={index === 0 ? colors.accentText : colors.textMuted} />
         </TouchableOpacity>
       ))}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1e1e1e' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20 },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#fff', marginBottom: 8 },
-  subtitle: { color: '#aaa', fontSize: 14, marginBottom: 20 },
-  empty: { color: '#888', fontSize: 14, fontStyle: 'italic' },
+  title: { fontSize: 24, fontWeight: 'bold', color: colors.text, marginBottom: 8 },
+  subtitle: { color: colors.textSecondary, fontSize: 14, marginBottom: 20 },
+  empty: { color: colors.textMuted, fontSize: 14, fontStyle: 'italic' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 16,
     marginBottom: 10,
@@ -85,7 +89,7 @@ const styles = StyleSheet.create({
   },
   suggested: { borderColor: colors.accent },
   rowText: { flex: 1 },
-  name: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  detail: { color: '#aaa', fontSize: 13, marginTop: 4 },
-  go: { color: colors.accent, fontSize: 15, fontWeight: '600', marginLeft: 12 },
-});
+  name: { color: colors.text, fontSize: 17, fontWeight: '600' },
+  detail: { color: colors.textSecondary, fontSize: 13, marginTop: 4 },
+  go: { color: colors.accentText, fontSize: 15, fontWeight: '600', marginLeft: 12 },
+}));

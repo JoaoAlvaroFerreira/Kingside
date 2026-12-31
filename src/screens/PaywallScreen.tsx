@@ -4,9 +4,9 @@
  */
 
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Feature, PRO_FEATURES } from '@services/tiers/tiers';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 interface Props {
   navigation: any;
@@ -14,6 +14,7 @@ interface Props {
 }
 
 export default function PaywallScreen({ navigation, route }: Props) {
+  const styles = useStyles();
   const asked = route.params?.feature;
 
   return (
@@ -35,21 +36,21 @@ export default function PaywallScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#121212' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48 },
-  asked: { color: '#fff', fontSize: 17, fontWeight: '600', marginBottom: 16 },
+  asked: { color: colors.text, fontSize: 17, fontWeight: '600', marginBottom: 16 },
   feature: {
-    backgroundColor: '#1c1c1e', borderRadius: 8, padding: 14, marginBottom: 8,
-    borderLeftWidth: 3, borderLeftColor: '#1c1c1e',
+    backgroundColor: colors.surface, borderRadius: 12, padding: 14, marginBottom: 8,
+    borderLeftWidth: 3, borderLeftColor: colors.border,
   },
   featureAsked: { borderLeftColor: colors.accent },
-  featureTitle: { color: '#e0e0e0', fontSize: 15, fontWeight: '600', marginBottom: 2 },
-  featureText: { color: '#888', fontSize: 13, lineHeight: 19 },
-  note: { color: '#888', fontSize: 13, textAlign: 'center', marginTop: 12 },
+  featureTitle: { color: colors.text, fontSize: 15, fontWeight: '600', marginBottom: 2 },
+  featureText: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
+  note: { color: colors.textMuted, fontSize: 13, textAlign: 'center', marginTop: 12 },
   button: {
-    backgroundColor: '#2c2c2e', borderRadius: 8, paddingVertical: 14,
+    backgroundColor: colors.surfaceRaised, borderRadius: 12, paddingVertical: 14,
     alignItems: 'center', marginTop: 12,
   },
-  buttonText: { color: colors.accent, fontSize: 16, fontWeight: '600' },
-});
+  buttonText: { color: colors.accentText, fontSize: 16, fontWeight: '600' },
+}));

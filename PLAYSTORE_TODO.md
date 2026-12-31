@@ -25,9 +25,9 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 - [ ] Verify on device: Stockfish, move-history arrows, startup time
 - [ ] Crash reporting (Play Vitals may be enough at first)
 - [ ] Accessibility labels
-- [x] Name: Bookline (no chess app with it on Play or the App Store, 2026-12-27)
-- [ ] Trademark search for Bookline (TMview)
-- [ ] Decide the package id before creating the Play Console app: it cannot change afterwards
+- [x] Name: Chessfolio (2026-12-31)
+- [ ] House of Staunton has a pending US application for CHESSFOLIO (class 28, chess sets): ask them or a US lawyer before marketing there
+- [x] Package id stays `com.kingside.app`, so a forced rename would only touch the name
 
 ## Process
 - [ ] New personal accounts (after 13 Nov 2023): closed test, 12 testers, 14 consecutive days

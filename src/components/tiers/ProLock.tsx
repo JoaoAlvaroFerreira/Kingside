@@ -10,6 +10,7 @@ import {
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useEntitlement } from '@hooks/useEntitlement';
 import { Feature } from '@services/tiers/tiers';
+import { createStyles, useColors } from '@/theme';
 
 export function LockIcon({ color, size = 12 }: { color: string; size?: number }) {
   return (
@@ -31,13 +32,16 @@ export function ProLabel({ feature, locked, style, children }: LockProps & {
   style?: StyleProp<TextStyle>;
   children: React.ReactNode;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   const { can } = useEntitlement();
   if (!(locked ?? !can(feature))) return <Text style={style}>{children}</Text>;
 
-  const { color, fontSize } = StyleSheet.flatten(style) ?? {};
+  // The caller's colour may be meant for a bright fill, which a locked button does not have
+  const { fontSize } = StyleSheet.flatten(style) ?? {};
   return (
     <View style={styles.label}>
-      <LockIcon color={typeof color === 'string' ? color : '#fff'} size={fontSize} />
+      <LockIcon color={colors.text} size={fontSize} />
       <Text style={[style, styles.text]}>{children}</Text>
     </View>
   );
@@ -48,6 +52,7 @@ export function ProTouchable({ feature, locked, style, onPress, beforePaywall, .
   /** A Modal stays above any screen opened under it, so it closes itself here. */
   beforePaywall?: () => void;
 }) {
+  const styles = useStyles();
   const { can, showPaywall } = useEntitlement();
   const isLocked = locked ?? !can(feature);
   // Fading a bright button leaves it coloured, so its fill goes grey as well
@@ -62,9 +67,9 @@ export function ProTouchable({ feature, locked, style, onPress, beforePaywall, .
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   label: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  text: { flexShrink: 1 },
+  text: { flexShrink: 1, color: colors.text },
   locked: { opacity: 0.5 },
-  lockedFill: { backgroundColor: '#555' },
-});
+  lockedFill: { backgroundColor: colors.control },
+}));

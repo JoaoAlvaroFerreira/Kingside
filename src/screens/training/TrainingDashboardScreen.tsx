@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
   TextInput,
   Platform,
@@ -17,7 +16,8 @@ import { LineExtractor } from '@services/training/LineExtractor';
 import { WEAK_LINE_THRESHOLD } from '@services/training/quickTrain';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { Feature } from '@services/tiers/tiers';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 
 const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string; hint: string }> = [
@@ -25,6 +25,11 @@ const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string; hi
     value: 'all',
     label: 'Everything',
     hint: 'Every line in the selected chapters, due or not.',
+  },
+  {
+    value: 'new',
+    label: 'New lines',
+    hint: 'Carry on where you left off: lines you have never drilled, in order. Lines gone through in Learn still count as new.',
   },
   {
     value: 'due',
@@ -109,6 +114,8 @@ interface TrainingDashboardScreenProps {
 }
 
 export default function TrainingDashboardScreen({ navigation, route }: TrainingDashboardScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   // Handed over by "Drill from here" on the Analysis Board. The repertoire is still picked
   // here, because a position usually appears in several of them.
   const fromFen = route?.params?.fromFen;
@@ -203,12 +210,13 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
       return;
     }
 
-    if (stats.totalLines === 0) {
-      const msg = 'No lines available for training';
+    const nothingNew = selectionKind === 'new' && stats.unseenLines === 0;
+    if (stats.totalLines === 0 || nothingNew) {
+      const msg = nothingNew ? 'You have drilled every line here at least once.' : 'No lines available for training';
       if (Platform.OS === 'web') {
         window.alert(msg);
       } else {
-        Alert.alert('Error', msg);
+        Alert.alert('Nothing to train', msg);
       }
       return;
     }
@@ -305,7 +313,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
                   }}
                 >
                   <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-                    {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                    {isSelected && <Icon name="check" color={colors.onAccent} size={14} strokeWidth={3} />}
                   </View>
                   <Text style={styles.chapterItemText} numberOfLines={2}>{ch.name}</Text>
                 </TouchableOpacity>
@@ -326,7 +334,11 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
               onPress={() => setSelectionKind(opt.value)}
             >
               <View style={[styles.radio, selectionKind === opt.value && styles.radioSelected]} />
-              <Text style={styles.radioText}>{opt.label}</Text>
+              <Text style={styles.radioText}>
+                {opt.label}
+                {selectedRepertoire && opt.value === 'new' && ` (${stats.unseenLines})`}
+                {selectedRepertoire && opt.value === 'due' && ` (${stats.linesDue})`}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -401,7 +413,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
           onChangeText={setMaxDepth}
           placeholder="Leave empty for no limit"
           keyboardType="numeric"
-          placeholderTextColor="#999"
+          placeholderTextColor={colors.textMuted}
         />
       </View>
 
@@ -412,7 +424,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
           onPress={() => setOpponentBranchingOnly(!opponentBranchingOnly)}
         >
           <View style={[styles.checkbox, opponentBranchingOnly && styles.checkboxSelected]}>
-            {opponentBranchingOnly && <Text style={styles.checkmark}>✓</Text>}
+            {opponentBranchingOnly && <Icon name="check" color={colors.onAccent} size={14} strokeWidth={3} />}
           </View>
           <Text style={styles.checkboxLabel}>Main line only for my moves</Text>
         </TouchableOpacity>
@@ -473,6 +485,7 @@ function DrillOption({ label, pro, selected, onPress }: {
   selected: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   const radio = <View style={[styles.radio, selected && styles.radioSelected]} />;
   if (!pro) {
     return (
@@ -490,10 +503,10 @@ function DrillOption({ label, pro, selected, onPress }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
   },
   contentContainer: {
     padding: 20,
@@ -501,7 +514,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 20,
   },
   section: {
@@ -509,7 +522,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 16,
-    color: '#fff',
+    color: colors.text,
     marginBottom: 10,
     fontWeight: '600',
   },
@@ -519,11 +532,11 @@ const styles = StyleSheet.create({
   },
   colorButton: {
     flex: 1,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
     alignItems: 'center',
   },
   colorButtonSelected: {
@@ -531,7 +544,7 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
   },
   colorButtonText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -540,10 +553,10 @@ const styles = StyleSheet.create({
   },
   repertoireList: {
     marginTop: 12,
-    backgroundColor: '#1e1e1e',
-    borderRadius: 8,
+    backgroundColor: colors.background,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#333',
+    borderColor: colors.border,
   },
   repertoireItem: {
     flexDirection: 'row',
@@ -551,24 +564,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#333',
+    borderBottomColor: colors.border,
   },
   repertoireItemSelected: {
     backgroundColor: colors.accentTint,
   },
   repertoireItemText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 15,
     flex: 1,
     marginLeft: 10,
   },
   repertoireItemMeta: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 13,
     marginLeft: 8,
   },
   emptyHint: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 14,
     padding: 14,
     fontStyle: 'italic',
@@ -577,20 +590,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   chip: {
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
   chipSelected: {
     backgroundColor: colors.accent,
     borderColor: colors.accent,
   },
   chipText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 14,
   },
   chipTextSelected: {
@@ -604,14 +617,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   chapterSelection: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 13,
   },
   chapterList: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
     maxHeight: 250,
   },
   chapterItem: {
@@ -620,10 +633,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#333',
+    borderBottomColor: colors.border,
   },
   chapterItemText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 14,
     flex: 1,
     marginLeft: 10,
@@ -644,7 +657,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#666',
+    borderColor: colors.border,
     marginRight: 8,
   },
   radioSelected: {
@@ -652,16 +665,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   radioText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 16,
   },
   input: {
-    backgroundColor: '#2a2a2a',
-    color: '#fff',
+    backgroundColor: colors.surface,
+    color: colors.text,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
     fontSize: 16,
   },
   checkboxRow: {
@@ -671,9 +684,9 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 24,
     height: 24,
-    borderRadius: 4,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#666',
+    borderColor: colors.border,
     marginRight: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -682,33 +695,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderColor: colors.accent,
   },
-  checkmark: {
-    color: colors.onAccent,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
   checkboxLabel: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 16,
     flexShrink: 1,
   },
   checkboxHint: {
-    color: '#9aa4b2',
+    color: colors.textMuted,
     fontSize: 13,
     lineHeight: 18,
     marginLeft: 34,
     marginTop: 4,
   },
   statsContainer: {
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 12,
     marginBottom: 20,
   },
   statsTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 12,
   },
   statRow: {
@@ -717,30 +725,30 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statLabel: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 16,
   },
   statValue: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '600',
   },
   statValueWarn: {
-    color: '#e8a87e',
+    color: colors.warningText,
   },
   startButton: {
     backgroundColor: colors.accent,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: 'center',
     marginTop: 10,
   },
   startButtonDisabled: {
-    backgroundColor: '#6b6b6b',
+    backgroundColor: colors.control,
   },
   startButtonText: {
     color: colors.onAccent,
     fontSize: 18,
     fontWeight: '600',
   },
-});
+}));

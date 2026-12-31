@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { InteractiveChessBoard } from '@components/chess/InteractiveChessBoard/InteractiveChessBoard';
 import type { PromotionPiece } from '@components/chess/InteractiveChessBoard/PromotionPicker';
 import { BlindfoldBoard } from '@components/chess/BlindfoldBoard/BlindfoldBoard';
@@ -20,7 +20,8 @@ import { SettingsModal } from './SettingsModal';
 import { useStore } from '@store';
 import { useEngine } from '@hooks/useEngine';
 import { useCandidateMoves, CandidateSource } from '@hooks/useCandidateMoves';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 /** Below this board size the side column is too short for a full-height comment. */
 const SHORT_BOARD = 400;
@@ -116,6 +117,8 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   sidePanel,
   sidePanelHeight,
 }) => {
+  const styles = useStyles();
+  const colors = useColors();
   const { width, height } = useWindowDimensions();
   const screenSettings = useStore(s => s.screenSettings);
   const settings = screenSettings[screenKey];
@@ -281,7 +284,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
           onPress={() => setSettingsVisible(true)}
           style={styles.floatingGear}
         >
-          <Text style={styles.floatingGearText}>⚙️</Text>
+          <Icon name="settings" color={colors.textSecondary} />
         </TouchableOpacity>
       )}
 
@@ -298,7 +301,7 @@ export const ChessWorkspace: React.FC<ChessWorkspaceProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   // Narrow: no flex so height = content (works inside ScrollViews)
   container: {
     paddingTop: 4,
@@ -332,8 +335,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
     marginTop: 4,
     flexShrink: 1,
-    backgroundColor: '#3a3a3a',
-    borderRadius: 6,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
     borderLeftWidth: 3,
     borderLeftColor: colors.accent,
   },
@@ -345,9 +348,9 @@ const styles = StyleSheet.create({
     maxHeight: 56,
   },
   commentText: {
-    color: '#e0e0e0',
-    fontSize: 11,
-    lineHeight: 16,
+    color: colors.text,
+    fontSize: 13,
+    lineHeight: 19,
   },
   rightColumn: {
     flex: 1,
@@ -367,12 +370,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginTop: 4,
     padding: 6,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
-  floatingGearText: {
-    fontSize: 16,
-  },
-});
+}));

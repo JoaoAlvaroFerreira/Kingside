@@ -1,7 +1,7 @@
 /** Reads lines aloud one after the other, with nothing to answer. */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { ChessWorkspace } from '@components/chess/ChessWorkspace/ChessWorkspace';
 import { PeekButton, SpeechSpeed, Toggle } from '@components/chess/BlindfoldBoard/BlindfoldPanel';
@@ -14,7 +14,8 @@ import { speak, stopSpeaking } from '@services/speech/voice';
 import { TrainingService } from '@services/training/TrainingService';
 import { useStore } from '@store';
 import { TrainingConfig } from '@types';
-import { colors } from '@/theme';
+import { Icon, IconName } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 /** The place, the buttons and the choices under the board. */
 const MIN_PANEL_HEIGHT = 300;
@@ -25,6 +26,7 @@ interface ListenScreenProps {
 }
 
 export default function ListenScreen({ navigation, route }: ListenScreenProps) {
+  const styles = useStyles();
   const settings = useStore(s => s.blindfold);
   const save = useStore(s => s.saveBlindfold);
   const voice = useStore(s => s.voice);
@@ -110,9 +112,9 @@ export default function ListenScreen({ navigation, route }: ListenScreenProps) {
       <Text style={styles.move}>{current ? moveText([current]) : ' '}</Text>
       <View style={styles.row}>
         {/* Back restarts the line first, as a music player does */}
-        <Control label="⏮" name="Start of line" onPress={() => goToLine(place.moves > 2 ? place.line : place.line - 1)} />
-        <Control label={playing ? '❚❚' : '▶'} name={playing ? 'Pause' : 'Read'} main onPress={() => setPlaying(on => !on)} />
-        <Control label="⏭" name="Next line" disabled={place.line === lines.length - 1} onPress={() => goToLine(place.line + 1)} />
+        <Control icon="first" name="Start of line" onPress={() => goToLine(place.moves > 2 ? place.line : place.line - 1)} />
+        <Control icon={playing ? 'pause' : 'play'} name={playing ? 'Pause' : 'Read'} main onPress={() => setPlaying(on => !on)} />
+        <Control icon="last" name="Next line" disabled={place.line === lines.length - 1} onPress={() => goToLine(place.line + 1)} />
       </View>
       <View style={styles.row}>
         <PeekButton onPeek={setPeeking} />
@@ -171,9 +173,11 @@ export default function ListenScreen({ navigation, route }: ListenScreenProps) {
   );
 }
 
-function Control({ label, name, main, disabled, onPress }: {
-  label: string; name: string; main?: boolean; disabled?: boolean; onPress: () => void;
+function Control({ icon, name, main, disabled, onPress }: {
+  icon: IconName; name: string; main?: boolean; disabled?: boolean; onPress: () => void;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <TouchableOpacity
       style={[styles.control, main && styles.mainControl, disabled && styles.off]}
@@ -181,23 +185,22 @@ function Control({ label, name, main, disabled, onPress }: {
       onPress={onPress}
       accessibilityLabel={name}
     >
-      <Text style={styles.controlText}>{label}</Text>
+      <Icon name={icon} color={colors.text} size={22} />
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1e1e1e' },
+const useStyles = createStyles(colors => ({
+  container: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   panel: { padding: 12, gap: 10 },
-  where: { color: '#aaa', fontSize: 13 },
-  move: { color: '#fff', fontSize: 24, fontWeight: '700' },
+  where: { color: colors.textSecondary, fontSize: 13 },
+  move: { color: colors.text, fontSize: 24, fontWeight: '700' },
   row: { flexDirection: 'row', gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  label: { color: '#aaa', fontSize: 13 },
-  moves: { color: '#ccc', fontSize: 14, lineHeight: 20 },
-  control: { flex: 1, backgroundColor: '#3a3a3a', borderRadius: 6, paddingVertical: 12, alignItems: 'center' },
+  label: { color: colors.textSecondary, fontSize: 13 },
+  moves: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  control: { flex: 1, backgroundColor: colors.surfaceRaised, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   mainControl: { backgroundColor: colors.accentMuted },
-  controlText: { color: '#fff', fontSize: 18 },
   off: { opacity: 0.4 },
-});
+}));

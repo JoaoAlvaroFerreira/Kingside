@@ -5,10 +5,10 @@
  */
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { RepertoireColor, OpeningType } from '@types';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 interface HierarchyBrowserProps {
   color: RepertoireColor;
@@ -31,6 +31,7 @@ export function HierarchyBrowser({
   onNavigateToSubVariation,
   defaultCollapsed,
 }: HierarchyBrowserProps) {
+  const styles = useStyles();
   const formatOpeningType = (type?: OpeningType) => {
     if (!type) return '';
     if (type === 'irregular') return 'Other';
@@ -102,7 +103,7 @@ export function HierarchyBrowser({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   breadcrumb: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -112,16 +113,16 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   breadcrumbText: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 10,
   },
   currentLevel: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontWeight: '600',
   },
   separator: {
-    color: '#666',
+    color: colors.textMuted,
     fontSize: 10,
     marginHorizontal: 4,
   },
-});
+}));

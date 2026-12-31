@@ -4,10 +4,10 @@
  */
 
 import React from 'react';
-import { Text, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
+import { Text, TouchableOpacity, FlatList } from 'react-native';
 import { CollapsiblePanel } from './CollapsiblePanel';
 import { Chapter } from '@types';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 interface ChapterListProps {
   chapters: Chapter[];
@@ -17,6 +17,7 @@ interface ChapterListProps {
 }
 
 export function ChapterList({ chapters, selectedId, onSelect, defaultCollapsed }: ChapterListProps) {
+  const styles = useStyles();
   if (chapters.length === 0) {
     return (
       <CollapsiblePanel title="Chapters (0)" defaultCollapsed={defaultCollapsed}>
@@ -64,12 +65,12 @@ export function ChapterList({ chapters, selectedId, onSelect, defaultCollapsed }
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   list: {
     maxHeight: 200,
   },
   empty: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 10,
     fontStyle: 'italic',
     textAlign: 'center',
@@ -78,15 +79,15 @@ const styles = StyleSheet.create({
   chapterItem: {
     paddingVertical: 6,
     paddingHorizontal: 8,
-    borderRadius: 4,
+    borderRadius: 8,
     marginBottom: 4,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
   },
   selectedChapter: {
     backgroundColor: colors.accent,
   },
   chapterName: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 11,
     fontWeight: '500',
     marginBottom: 2,
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   chapterDate: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 9,
   },
-});
+}));

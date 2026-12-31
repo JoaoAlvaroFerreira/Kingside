@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput, Platform, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, TextInput, Platform, Switch } from 'react-native';
 import { useStore } from '@store';
 import { RepertoireColor, OpeningType, Repertoire, isRepertoireActive } from '@types';
 import * as FileSystem from 'expo-file-system/legacy';
 import { saveToFolder } from '@services/backup/saveToFolder';
 import { repertoireToPgn } from '@services/pgn/exportPgn';
 import { getChapterStats, formatLastStudied } from '@utils/chapterUtils';
-import { colors } from '@/theme';
+import { Icon } from '@components/Icon';
+import { createStyles, useColors } from '@/theme';
 
 interface RepertoireScreenProps {
   navigation: any;
@@ -15,6 +16,8 @@ interface RepertoireScreenProps {
 const CHAPTER_PAGE_SIZE = 50;
 
 export default function RepertoireScreen({ navigation }: RepertoireScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const repertoires = useStore(s => s.repertoires);
   const updateRepertoireMetadata = useStore(s => s.updateRepertoireMetadata);
   const deleteRepertoire = useStore(s => s.deleteRepertoire);
@@ -334,9 +337,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
                         ) : (
                           <Text style={styles.repertoireName}>{repertoire.name}</Text>
                         )}
-                        <Text style={styles.expandIcon}>
-                          {expandedRepertoire === repertoire.id ? '▼' : '▶'}
-                        </Text>
+                        <Icon name={expandedRepertoire === repertoire.id ? 'down' : 'next'} color={colors.textMuted} />
                       </View>
                       <Text style={styles.repertoireInfo}>
                         {repertoire.eco} • {repertoire.chapters.length} chapter{repertoire.chapters.length !== 1 ? 's' : ''}
@@ -368,6 +369,8 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
                           <Switch
                             value={isRepertoireActive(repertoire)}
                             onValueChange={() => handleToggleActive(repertoire)}
+                            trackColor={{ false: colors.control, true: colors.accent }}
+                            thumbColor={colors.onFill}
                           />
                         </View>
                         <TouchableOpacity
@@ -480,7 +483,7 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   inactiveCard: {
     opacity: 0.55,
   },
@@ -490,14 +493,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   activeToggleLabel: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 12,
   },
   showMoreButton: {
     paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: '#2c2c2c',
-    borderRadius: 6,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
     marginTop: 4,
   },
   exportButton: {
@@ -505,13 +508,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   showMoreText: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 13,
     fontWeight: '600',
   },
   container: {
     flex: 1,
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.background,
   },
   header: {
     padding: 10,
@@ -519,18 +522,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#3a3a3a',
+    borderBottomColor: colors.border,
   },
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#e0e0e0',
+    color: colors.text,
   },
   importButton: {
     backgroundColor: colors.accent,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   importButtonText: {
     color: colors.onAccent,
@@ -546,12 +549,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#e0e0e0',
+    color: colors.text,
     marginBottom: 6,
   },
   emptySubtitle: {
     fontSize: 12,
-    color: '#888',
+    color: colors.textMuted,
     textAlign: 'center',
     marginBottom: 10,
   },
@@ -559,7 +562,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 6,
+    borderRadius: 10,
   },
   emptyButtonText: {
     color: colors.onAccent,
@@ -575,8 +578,8 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 10,
+    backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
   },
   selected: {
@@ -585,7 +588,7 @@ const styles = StyleSheet.create({
   colorBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#aaa',
+    color: colors.textSecondary,
   },
   selectedText: {
     color: colors.onAccent,
@@ -600,34 +603,34 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    borderRadius: 4,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
   },
   typeSelected: {
-    backgroundColor: '#555',
+    backgroundColor: colors.control,
   },
   typeBtnText: {
     fontSize: 11,
     fontWeight: '500',
-    color: '#aaa',
+    color: colors.textSecondary,
   },
   typeSelectedText: {
-    color: '#fff',
+    color: colors.text,
   },
   listContent: {
     padding: 10,
   },
   noResults: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
     textAlign: 'center',
     fontStyle: 'italic',
     marginTop: 12,
   },
   repertoireCard: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     marginBottom: 8,
     overflow: 'hidden',
   },
@@ -650,11 +653,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#e0e0e0',
-    backgroundColor: '#2c2c2c',
+    color: colors.text,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.accent,
-    borderRadius: 4,
+    borderRadius: 8,
     paddingHorizontal: 6,
     paddingVertical: 3,
     marginRight: 6,
@@ -671,66 +674,66 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   editButton: {
-    backgroundColor: '#555',
+    backgroundColor: colors.control,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   editButtonText: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 10,
     fontWeight: '600',
   },
   deleteButton: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: colors.dangerTint,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   deleteButtonText: {
-    color: '#fff',
+    color: colors.dangerText,
     fontSize: 10,
     fontWeight: '600',
   },
   saveButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: colors.accent,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   saveButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 10,
     fontWeight: '600',
   },
   cancelButton: {
-    backgroundColor: '#555',
+    backgroundColor: colors.control,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   cancelButtonText: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 10,
     fontWeight: '600',
   },
   repertoireName: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#e0e0e0',
+    color: colors.text,
     flex: 1,
   },
   expandIcon: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
     marginLeft: 6,
   },
   repertoireInfo: {
     fontSize: 11,
-    color: '#aaa',
+    color: colors.textSecondary,
   },
   chaptersContainer: {
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
@@ -740,8 +743,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRadius: 4,
-    backgroundColor: '#3a3a3a',
+    borderRadius: 8,
+    backgroundColor: colors.surfaceRaised,
     marginBottom: 6,
   },
   chapterMainContent: {
@@ -750,22 +753,22 @@ const styles = StyleSheet.create({
   chapterName: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#e0e0e0',
+    color: colors.text,
     marginBottom: 2,
   },
   chapterMeta: {
     fontSize: 10,
-    color: '#888',
+    color: colors.textMuted,
   },
   chapterEditButton: {
-    backgroundColor: '#555',
+    backgroundColor: colors.control,
     paddingHorizontal: 6,
     paddingVertical: 3,
-    borderRadius: 3,
+    borderRadius: 6,
     marginLeft: 6,
   },
   chapterEditButtonText: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 9,
     fontWeight: '600',
   },
@@ -775,11 +778,11 @@ const styles = StyleSheet.create({
   chapterEditInput: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#e0e0e0',
-    backgroundColor: '#2c2c2c',
+    color: colors.text,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.accent,
-    borderRadius: 3,
+    borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 4,
     marginBottom: 6,
@@ -789,29 +792,29 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chapterSaveButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: colors.accent,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 3,
+    borderRadius: 6,
     flex: 1,
     alignItems: 'center',
   },
   chapterSaveButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 10,
     fontWeight: '600',
   },
   chapterCancelButton: {
-    backgroundColor: '#555',
+    backgroundColor: colors.control,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 3,
+    borderRadius: 6,
     flex: 1,
     alignItems: 'center',
   },
   chapterCancelButtonText: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 10,
     fontWeight: '600',
   },
-});
+}));

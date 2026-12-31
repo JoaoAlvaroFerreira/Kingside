@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Chapter } from '@types';
 import { countMoveTreeNodes, formatLastStudied } from '@utils/chapterUtils';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 interface ChapterSelectModalProps {
   visible: boolean;
@@ -28,6 +28,8 @@ export function ChapterSelectModal({
   onSelect,
   onClose,
 }: ChapterSelectModalProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [filter, setFilter] = useState('');
 
   const filteredChapters = useMemo(() => {
@@ -87,7 +89,7 @@ export function ChapterSelectModal({
         <TextInput
           style={styles.searchInput}
           placeholder="Filter chapters..."
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.textMuted}
           value={filter}
           onChangeText={setFilter}
           testID="chapter-filter-input"
@@ -105,10 +107,10 @@ export function ChapterSelectModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -119,21 +121,21 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   title: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 18,
     fontWeight: '600',
   },
   closeButton: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 28,
     lineHeight: 28,
     paddingHorizontal: 8,
   },
   searchInput: {
-    backgroundColor: '#2c2c2c',
-    color: '#fff',
+    backgroundColor: colors.surface,
+    color: colors.text,
     fontSize: 14,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginHorizontal: 16,
@@ -145,40 +147,40 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#2c2c2c',
+    borderBottomColor: colors.border,
   },
   selectedRow: {
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
   },
   rowContent: {
     flex: 1,
   },
   chapterName: {
-    color: '#e0e0e0',
+    color: colors.text,
     fontSize: 14,
     marginBottom: 4,
   },
   selectedName: {
     fontWeight: 'bold',
-    color: '#fff',
+    color: colors.text,
   },
   metaRow: {
     flexDirection: 'row',
     gap: 16,
   },
   metaText: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 12,
   },
   checkmark: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 18,
     marginLeft: 8,
   },
   emptyText: {
-    color: '#888',
+    color: colors.textMuted,
     fontSize: 14,
     textAlign: 'center',
     paddingVertical: 32,
   },
-});
+}));

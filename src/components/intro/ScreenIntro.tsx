@@ -1,11 +1,12 @@
 import React from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useStore } from '@store';
 import { SCREEN_INTROS, IntroId } from './screenIntros';
-import { colors } from '@/theme';
+import { createStyles } from '@/theme';
 
 function ScreenIntro({ id }: { id: IntroId }) {
+  const styles = useStyles();
   const focused = useIsFocused();
   const seen = useStore(s => s.seenIntros.includes(id));
   const markIntroSeen = useStore(s => s.markIntroSeen);
@@ -49,10 +50,10 @@ export function withScreenIntro<P extends object>(Screen: React.ComponentType<P>
   };
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -61,20 +62,20 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     maxHeight: '100%',
-    backgroundColor: '#2c2c2c',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 20,
   },
-  title: { color: '#fff', fontSize: 20, fontWeight: '700', marginBottom: 12 },
+  title: { color: colors.text, fontSize: 20, fontWeight: '700', marginBottom: 12 },
   point: { flexDirection: 'row', marginBottom: 10 },
-  bullet: { color: colors.accent, fontSize: 15, lineHeight: 21, marginRight: 8 },
-  text: { flex: 1, color: '#e0e0e0', fontSize: 15, lineHeight: 21 },
+  bullet: { color: colors.accentText, fontSize: 15, lineHeight: 21, marginRight: 8 },
+  text: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 21 },
   button: {
     backgroundColor: colors.accent,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 8,
   },
   buttonText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
-});
+}));

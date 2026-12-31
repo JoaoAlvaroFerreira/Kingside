@@ -7,7 +7,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
   FlatList,
   useWindowDimensions,
@@ -22,7 +21,7 @@ import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame, MasterGame, MoveAnalysis } from '@types';
 import { bookMovesLabel } from '@components/gameReview/RecentGamesPanel';
 import { KeyMoveMarker } from '@components/chess/EvalBar/EvalBar';
-import { colors } from '@/theme';
+import { createStyles, useColors } from '@/theme';
 
 type ReviewTab = 'keyMoves' | 'graph' | 'yourGames' | 'masterGames';
 
@@ -36,6 +35,8 @@ interface GameReviewScreenProps {
 }
 
 export default function GameReviewScreen({ navigation, route: _route }: GameReviewScreenProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const currentReviewSession = useStore(s => s.currentReviewSession);
   const advanceReviewMove = useStore(s => s.advanceReviewMove);
   const completeGameReview = useStore(s => s.completeGameReview);
@@ -121,7 +122,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
           </>
         ) : (
           <>
-            <ActivityIndicator size="large" color={colors.accent} />
+            <ActivityIndicator size="large" color={colors.accentText} />
             <Text style={styles.loadingText}>Loading review...</Text>
           </>
         )}
@@ -147,18 +148,18 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
   const getKeyMoveColor = (reason?: string): string => {
     switch (reason) {
       case 'blunder':
-        return '#c62828';
+        return colors.dangerText;
       case 'mistake':
-        return '#f57c00';
+        return colors.warningText;
       case 'inaccuracy':
-        return '#fbc02d';
+        return colors.warningText;
       case 'repertoire-deviation':
       case 'opponent-novelty':
         return '#8e24aa';
       case 'transposition':
-        return '#00897b';
+        return colors.successText;
       case 'brilliant':
-        return '#00897b';
+        return colors.successText;
       default:
         return '#fff';
     }
@@ -276,7 +277,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
           disabled={completing}
         >
           {completing ? (
-            <ActivityIndicator size="small" color="#fff" />
+            <ActivityIndicator size="small" color={colors.text} />
           ) : (
             <Text style={styles.completeButtonText}>Complete</Text>
           )}
@@ -431,7 +432,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
             <View>
               {loadingUserGames ? (
                 <View style={styles.tabLoading}>
-                  <ActivityIndicator size="small" color={colors.accent} />
+                  <ActivityIndicator size="small" color={colors.accentText} />
                   <Text style={styles.tabLoadingText}>Searching games...</Text>
                 </View>
               ) : fenUserGames.length > 0 ? (
@@ -452,7 +453,7 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
             <View>
               {loadingMasterGames ? (
                 <View style={styles.tabLoading}>
-                  <ActivityIndicator size="small" color={colors.accent} />
+                  <ActivityIndicator size="small" color={colors.accentText} />
                   <Text style={styles.tabLoadingText}>Searching games...</Text>
                 </View>
               ) : fenMasterGames.length > 0 ? (
@@ -473,24 +474,24 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(colors => ({
   container: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadingText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 13,
     marginTop: 8,
   },
   errorText: {
-    color: '#ff5252',
+    color: colors.dangerText,
     fontSize: 13,
     marginBottom: 12,
     textAlign: 'center',
@@ -500,7 +501,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 4,
+    borderRadius: 8,
   },
   header: {
     flexDirection: 'row',
@@ -508,16 +509,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 6,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#444',
+    borderBottomColor: colors.border,
   },
   backButton: {
     paddingHorizontal: 6,
     paddingVertical: 3,
   },
   backButtonText: {
-    color: colors.accent,
+    color: colors.accentText,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -526,26 +527,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 11,
     fontWeight: '600',
   },
-  headerPraise: { fontSize: 12, fontWeight: '600', color: '#81c784' },
+  headerPraise: { fontSize: 12, fontWeight: '600', color: colors.successText },
   headerSubtext: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 9,
     marginTop: 1,
   },
   completeButton: {
-    backgroundColor: '#4caf50',
+    backgroundColor: colors.success,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 3,
+    borderRadius: 6,
     minWidth: 64,
     alignItems: 'center',
   },
   completeButtonText: {
-    color: '#fff',
+    color: colors.onFill,
     fontSize: 10,
     fontWeight: '600',
   },
@@ -564,15 +565,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   panelTitle: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 11,
     fontWeight: '600',
     marginBottom: 4,
   },
   moveHistoryBeside: {
     flex: 1,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     padding: 8,
   },
   moveItem: {
@@ -589,7 +590,7 @@ const styles = StyleSheet.create({
   },
   moveItemKey: {
     borderLeftWidth: 3,
-    borderLeftColor: '#fbc02d',
+    borderLeftColor: colors.warningText,
   },
   moveNumber: {
     fontSize: 9,
@@ -604,12 +605,12 @@ const styles = StyleSheet.create({
   keyMoveBadge: {
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyMoveBadgeText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 8,
     fontWeight: '700',
   },
@@ -623,19 +624,19 @@ const styles = StyleSheet.create({
   },
   navButton: {
     flex: 1,
-    backgroundColor: '#2a2a2a',
+    backgroundColor: colors.surface,
     paddingVertical: 6,
     paddingHorizontal: 6,
-    borderRadius: 4,
+    borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#444',
+    borderColor: colors.border,
   },
   navButtonDisabled: {
     opacity: 0.3,
   },
   navButtonText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 10,
     fontWeight: '600',
   },
@@ -644,8 +645,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: 8,
     marginTop: 8,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 4,
+    backgroundColor: colors.surface,
+    borderRadius: 8,
     overflow: 'hidden',
   },
   tabButton: {
@@ -657,15 +658,15 @@ const styles = StyleSheet.create({
   },
   tabButtonActive: {
     borderBottomColor: colors.accent,
-    backgroundColor: '#333',
+    backgroundColor: colors.surfaceRaised,
   },
   tabButtonText: {
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 9,
     fontWeight: '600',
   },
   tabButtonTextActive: {
-    color: colors.accent,
+    color: colors.accentText,
   },
   tabContent: {
     marginHorizontal: 8,
@@ -675,20 +676,20 @@ const styles = StyleSheet.create({
   // Key moves tab
   keyMovePanel: {
     padding: 8,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 4,
+    backgroundColor: colors.surface,
+    borderRadius: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#fbc02d',
+    borderLeftColor: colors.warningText,
     marginBottom: 8,
   },
   keyMoveTitle: {
-    color: '#fbc02d',
+    color: colors.warningText,
     fontSize: 11,
     fontWeight: '700',
     marginBottom: 4,
   },
   keyMoveDetail: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 10,
     marginBottom: 2,
   },
@@ -696,7 +697,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: '#444',
+    borderTopColor: colors.border,
   },
   deviationTitle: {
     color: '#8e24aa',
@@ -705,7 +706,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   deviationText: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 10,
     marginBottom: 1,
   },
@@ -713,8 +714,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 6,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 3,
+    backgroundColor: colors.surface,
+    borderRadius: 6,
     marginBottom: 2,
     gap: 6,
   },
@@ -734,10 +735,10 @@ const styles = StyleSheet.create({
   keyMoveReasonBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 3,
+    borderRadius: 6,
   },
   keyMoveReasonText: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 8,
     fontWeight: '600',
     textTransform: 'capitalize',
@@ -753,24 +754,24 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   tabLoadingText: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 11,
     marginTop: 8,
   },
   emptyTabText: {
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 11,
     textAlign: 'center',
     paddingVertical: 12,
   },
   gameListItem: {
     padding: 6,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 3,
+    backgroundColor: colors.surface,
+    borderRadius: 6,
     marginBottom: 2,
   },
   gameListPlayers: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 11,
     fontWeight: '600',
     marginBottom: 2,
@@ -780,12 +781,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   gameListResult: {
-    color: '#bbb',
+    color: colors.textSecondary,
     fontSize: 10,
     fontWeight: '600',
   },
   gameListDate: {
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 10,
   },
-});
+}));
