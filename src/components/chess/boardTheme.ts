@@ -39,15 +39,15 @@ export interface BoardColors {
   dark: string;
 }
 
-/** Common looks from Lichess and chess.com. Colours only: neither site's piece art is reusable. */
+/** Common looks from other chess sites, which the labels must not name. The ids are never shown. */
 export const BOARD_COLOR_PRESETS: BoardColors[] = [
-  { id: 'lichess-brown', label: 'Lichess brown', light: '#f0d9b5', dark: '#b58863' },
-  { id: 'lichess-blue', label: 'Lichess blue', light: '#dee3e6', dark: '#8ca2ad' },
-  { id: 'lichess-green', label: 'Lichess green', light: '#ffffdd', dark: '#86a666' },
-  { id: 'lichess-purple', label: 'Lichess purple', light: '#9f90b0', dark: '#7d4a8d' },
-  { id: 'chesscom-green', label: 'Chess.com green', light: '#eeeed2', dark: '#769656' },
-  { id: 'chesscom-brown', label: 'Chess.com brown', light: '#edd6b0', dark: '#b88762' },
-  { id: 'chesscom-blue', label: 'Chess.com blue', light: '#eaf0f6', dark: '#7b9bb7' },
+  { id: 'lichess-brown', label: 'Brown', light: '#f0d9b5', dark: '#b58863' },
+  { id: 'lichess-blue', label: 'Blue', light: '#dee3e6', dark: '#8ca2ad' },
+  { id: 'lichess-green', label: 'Light green', light: '#ffffdd', dark: '#86a666' },
+  { id: 'lichess-purple', label: 'Purple', light: '#9f90b0', dark: '#7d4a8d' },
+  { id: 'chesscom-green', label: 'Green', light: '#eeeed2', dark: '#769656' },
+  { id: 'chesscom-brown', label: 'Light brown', light: '#edd6b0', dark: '#b88762' },
+  { id: 'chesscom-blue', label: 'Light blue', light: '#eaf0f6', dark: '#7b9bb7' },
   { id: 'slate', label: 'Slate', light: '#c9ced6', dark: '#59616f' },
 ];
 

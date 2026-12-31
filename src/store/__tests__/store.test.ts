@@ -60,6 +60,14 @@ jest.mock('@services/database/DatabaseService', () => ({
   },
 }));
 
+jest.mock('@services/gameReview/recentGames', () => ({
+  loadRecentGames: jest.fn().mockResolvedValue({ playerAccounts: {}, recentGames: [], bookMoveRecords: {} }),
+}));
+
+jest.mock('@services/starter/starterRepertoires', () => ({
+  installStarterRepertoires: jest.fn().mockResolvedValue([]),
+}));
+
 jest.mock('@services/database/MigrationService', () => ({
   MigrationService: {
     migrateIfNeeded: jest.fn().mockResolvedValue(undefined),

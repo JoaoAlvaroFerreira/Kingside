@@ -267,6 +267,20 @@ describe('interrupted work', () => {
     expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM staging WHERE game_id > ?', [40]);
   });
 
+  it('resumes a build as the kind of book it was started as', async () => {
+    const db = fakeBook({ donePeriods: ['2025-03'] });
+    (db.getFirstAsync as jest.Mock).mockImplementation(async (s: string) =>
+      s.includes('last_game_id') ? { value: '40' } : s.includes('COUNT(*)') ? { n: 500 } : null);
+    mockSQLite.openDatabaseAsync.mockResolvedValue(db);
+    mockSource.listPeriods.mockResolvedValue([month(3)]);
+
+    const { record: saved } = await BookBuilder.resume(
+      { fileName: 'book_1.kbook', displayName: 'Rival', kind: 'opponent', spec: JSON.parse(SPEC) }, noop, never
+    );
+
+    expect(saved.kind).toBe('opponent');
+  });
+
   it('merges the finished months when a refresh is paused', async () => {
     const db = fakeBook();
     mockSQLite.openDatabaseAsync.mockResolvedValue(db);

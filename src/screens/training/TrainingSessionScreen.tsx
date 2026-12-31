@@ -342,7 +342,8 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     }
   };
 
-  const blind = useBlindfold(currentFen, handleMove);
+  const canMove = !isAnimating && !!session && !session.awaitingRating;
+  const blind = useBlindfold(currentFen, handleMove, { active: isBlindfold, canMove });
   const { say } = blind;
   useKeepAwakeWhile(isBlindfold);
 
@@ -666,7 +667,6 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
         soFar={announceMoves(LineExtractor.revealedMoves(
           session.lines[session.currentLineIndex], session.currentMoveIndex
         )).speech}
-        canMove={!isAnimating && !session.awaitingRating}
       />
     </View>
   );

@@ -39,11 +39,6 @@ export default function QuickTrainScreen({ navigation }: QuickTrainScreenProps) 
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Quick Train</Text>
-      <Text style={styles.subtitle}>
-        Jump straight into the lines that need you most. Only active repertoires are listed.
-      </Text>
-
       {options.length === 0 && (
         <Text style={styles.empty}>
           No active repertoires. Import one, or switch one on under Repertoire.
@@ -74,8 +69,6 @@ export default function QuickTrainScreen({ navigation }: QuickTrainScreenProps) 
 const useStyles = createStyles(colors => ({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20 },
-  title: { fontSize: 24, fontWeight: 'bold', color: colors.text, marginBottom: 8 },
-  subtitle: { color: colors.textSecondary, fontSize: 14, marginBottom: 20 },
   empty: { color: colors.textMuted, fontSize: 14, fontStyle: 'italic' },
   row: {
     flexDirection: 'row',

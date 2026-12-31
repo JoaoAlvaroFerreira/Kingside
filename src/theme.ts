@@ -40,6 +40,8 @@ const dark = {
   successText: '#81c784',
   dangerText: '#ff8a80',
   warningText: '#ffb74d',
+  /** A move that left the repertoire. */
+  deviationText: '#ce93d8',
   dangerTint: '#3a1f21',
   successTint: '#20332a',
 
@@ -75,6 +77,8 @@ const light: Colors = {
   successText: '#2a7030',
   dangerText: '#b3261e',
   warningText: '#96500a',
+  /** A move that left the repertoire. */
+  deviationText: '#7b1fa2',
   dangerTint: '#fbe4e1',
   successTint: '#e1f0e2',
 

@@ -32,6 +32,9 @@ import type { ThemeMode } from '@/theme';
 import { BoardTheme, DEFAULT_BOARD_THEME, sanitizeBoardTheme } from '@components/chess/boardTheme';
 import { DatabaseService, DatabaseOpenError, SaveProgress } from '@services/database/DatabaseService';
 import { MigrationService } from '@services/database/MigrationService';
+import { installStarterRepertoires } from '@services/starter/starterRepertoires';
+import { loadRecentGames, PlayerAccounts } from '@services/gameReview/recentGames';
+import type { BookMoveRecords } from '@services/gameReview/highlights';
 import { DEFAULT_REMINDER, ReminderSettings } from '@services/reminders/reminderSettings';
 
 /** Until Play Billing can sell Pro, nobody is held back in a released app. */
@@ -47,6 +50,12 @@ interface AppState {
   reviewSettings: ReviewSettings;
   screenSettings: AllScreenSettings;
   gameReviewStatuses: GameReviewStatus[];
+  /** The player's online accounts, and what the last update of their games found. */
+  playerAccounts: PlayerAccounts;
+  recentGames: UserGame[];
+  bookMoveRecords: BookMoveRecords;
+  /** An update is running, whichever screen started it. */
+  updatingGames: boolean;
   /** Screens whose first-time introduction has been dismissed. */
   seenIntros: string[];
   markIntroSeen: (id: string) => Promise<void>;
@@ -132,6 +141,10 @@ export const useStore = create<AppState>((set, get) => ({
   reviewSettings: SettingsService.getDefaults(),
   screenSettings: ScreenSettingsService.getDefaults(),
   gameReviewStatuses: [],
+  playerAccounts: {},
+  recentGames: [],
+  bookMoveRecords: {},
+  updatingGames: false,
   seenIntros: [],
   boardTheme: DEFAULT_BOARD_THEME,
   themeMode: 'system',
@@ -161,7 +174,7 @@ export const useStore = create<AppState>((set, get) => ({
       await MigrationService.migrateIfNeeded(onProgress);
 
       onProgress('Loading your data…');
-      const [repertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent, voice, blindfold, userName, themeMode] = await Promise.all([
+      const [savedRepertoires, userGamesCount, masterGamesCount, lineStats, storedReviewSettings, screenSettings, gameReviewStatuses, storedIntros, devTier, lineSoundMuted, trainingReminder, storedBoardTheme, computerOpponent, voice, blindfold, userName, themeMode] = await Promise.all([
         DatabaseService.getAllRepertoires(),
         DatabaseService.getUserGamesCount(),
         DatabaseService.getMasterGamesCount(),
@@ -181,6 +194,8 @@ export const useStore = create<AppState>((set, get) => ({
         DatabaseService.getSetting<ThemeMode>('themeMode'),
       ]);
 
+      const repertoires = [...savedRepertoires, ...await installStarterRepertoires(savedRepertoires)];
+
       const defaults = SettingsService.getDefaults();
       const reviewSettings: ReviewSettings = storedReviewSettings
         ? {
@@ -199,6 +214,8 @@ export const useStore = create<AppState>((set, get) => ({
         gameReviewStatuses: gameReviewStatuses.length,
       });
       set({ repertoires, userGamesCount, masterGamesCount, lineStats, reviewSettings, screenSettings, gameReviewStatuses, seenIntros: storedIntros ?? [], lineSoundMuted: lineSoundMuted ?? false, boardTheme: sanitizeBoardTheme(storedBoardTheme), computerOpponent: computerOpponent ?? DEFAULT_COMPUTER, userName: userName ?? '', themeMode: themeMode ?? 'system', voice: voice ?? DEFAULT_VOICE, blindfold: { ...DEFAULT_BLINDFOLD, ...blindfold }, trainingReminder: trainingReminder ?? DEFAULT_REMINDER, tier: __DEV__ ? devTier ?? 'free' : RELEASE_TIER, isLoading: false, initStatus: null });
+
+      set(await loadRecentGames());
 
       // Index any repertoires missing position rows — only after the app is usable, since
       // it shares the SQLite connection with the load above and would otherwise stall startup.

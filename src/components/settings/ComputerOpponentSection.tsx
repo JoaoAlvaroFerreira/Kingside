@@ -15,8 +15,7 @@ export function ComputerOpponentSection() {
     <View style={styles.section}>
       <Text style={styles.title}>Play Against the Computer</Text>
       <Text style={styles.hint}>
-        Maia plays like a person of the rating you pick, typical mistakes included. These are
-        Lichess ratings.
+        Maia plays like a person of this online rating, mistakes included.
       </Text>
       <View style={styles.levels}>
         {MAIA_LEVELS.map(elo => (
@@ -34,10 +33,6 @@ export function ComputerOpponentSection() {
       <View style={styles.row}>
         <View style={styles.label}>
           <Text style={styles.labelText}>Follow master games</Text>
-          <Text style={styles.hint}>
-            While your master games and books know the position, the computer picks from their
-            most played moves. After that, Maia plays.
-          </Text>
         </View>
         <Switch
           value={computer.followMasters}

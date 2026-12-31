@@ -19,13 +19,15 @@ interface BlindfoldBoardProps {
   boardSize: number;
 }
 
+/** Drawn inside the board's size, so the squares share what is left of it. */
+const BORDER = 2;
 const STEPS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export function BlindfoldBoard({ fen, onMove, orientation, showCoordinates, disabled, boardSize }: BlindfoldBoardProps) {
   const theme = useStore(s => s.boardTheme);
   const [from, setFrom] = useState<string | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
-  const size = boardSize / 8;
+  const size = (boardSize - 2 * BORDER) / 8;
 
   useEffect(() => {
     setFrom(null);
@@ -89,7 +91,7 @@ export function BlindfoldBoard({ fen, onMove, orientation, showCoordinates, disa
 }
 
 const styles = StyleSheet.create({
-  board: { borderWidth: 2, borderColor: '#000', overflow: 'hidden' },
+  board: { borderWidth: BORDER, borderColor: '#000', overflow: 'hidden' },
   row: { flexDirection: 'row' },
   selected: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(255, 220, 40, 0.55)' },
   rank: { position: 'absolute', top: 0, left: 2, fontWeight: '600' },

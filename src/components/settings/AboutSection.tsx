@@ -35,12 +35,21 @@ const CREDITS = [
   },
 ];
 
+const PRIVACY_POLICY = 'https://joaoalvaroferreira.github.io/Kingside/privacy.html';
+
 export function AboutSection() {
   const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.title}>About</Text>
       <Text style={styles.version}>Chessfolio {Constants.expoConfig?.version}</Text>
+      <TouchableOpacity
+        style={styles.credit}
+        onPress={() => void Linking.openURL(PRIVACY_POLICY)}
+        accessibilityRole="link"
+      >
+        <Text style={styles.name}>Privacy policy</Text>
+      </TouchableOpacity>
       {CREDITS.map(credit => (
         <TouchableOpacity
           key={credit.name}

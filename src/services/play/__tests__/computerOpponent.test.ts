@@ -20,6 +20,11 @@ describe('pickWeighted', () => {
     expect(pickWeighted(options, () => 0.74)).toBe('a');
     expect(pickWeighted(options, () => 0.76)).toBe('b');
   });
+
+  it('never picks a move far rarer than the favourite', () => {
+    const withBlunder = [{ move: 'a', weight: 60 }, { move: 'b', weight: 7 }, { move: 'blunder', weight: 5 }];
+    expect(pickWeighted(withBlunder, () => 0.999)).toBe('b');
+  });
 });
 
 describe('maiaMove', () => {
@@ -52,6 +57,13 @@ describe('chooseComputerMove', () => {
     await expect(chooseComputerMove([START], { elo: 1500, followMasters: true }))
       .resolves.toEqual({ san: 'd4', source: 'masters' });
     expect(mockPredict).not.toHaveBeenCalled();
+  });
+
+  it('does not copy a move played in a single master game', async () => {
+    mockCandidates.mockResolvedValue([{ move: 'g4', count: 1 }]);
+    mockPredict.mockResolvedValue('e2e4 1');
+    await expect(chooseComputerMove([START], { elo: 1500, followMasters: true }))
+      .resolves.toEqual({ san: 'e4', source: 'maia' });
   });
 
   it('asks Maia once they do not, ignoring moves that are not legal here', async () => {

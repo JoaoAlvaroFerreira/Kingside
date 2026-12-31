@@ -5,11 +5,13 @@
 import {
   FetchSpec, GameSourceId, isRepertoireActive, Line, LineStats, Repertoire, RepertoireColor, UserGame,
 } from '@types';
+import { DatabaseService } from '@services/database/DatabaseService';
 import { getGameSource, scanGame } from '@services/gameSources';
 import { GOOD, TrainingService } from '@services/training/TrainingService';
 import {
   buildRepertoireIndex, checkGame, finishedLines, GameCheck, GameOutcome, RepertoireIndex,
 } from './repertoireDeviation';
+import { BookMoveRecords, RECORDS_SETTING } from './highlights';
 
 export type PlayerAccounts = Partial<Record<GameSourceId, string>>;
 
@@ -78,10 +80,13 @@ function wasPlayedAfter(game: UserGame, date: Date | undefined): boolean {
   return played > new Date(date).getTime();
 }
 
-/** The latest games across every saved account, newest first. */
-export async function fetchRecentGames(
-  accounts: PlayerAccounts,
-  signal: AbortSignal
+/** Newest first. */
+export const latestGames = (games: UserGame[], count = RECENT_GAME_COUNT): UserGame[] =>
+  [...games].sort((a, b) => playedAt(b).localeCompare(playedAt(a))).slice(0, count);
+
+/** An account's games since a moment, or its latest ones the first time. */
+export async function fetchNewGames(
+  source: GameSourceId, username: string, since: Date | undefined, signal: AbortSignal
 ): Promise<UserGame[]> {
   const spec: FetchSpec = {
     accounts: [],
@@ -89,20 +94,34 @@ export async function fetchRecentGames(
     speeds: ['blitz', 'rapid', 'classical', 'correspondence'],
     ratedOnly: false,
     standardOnly: true,
+    since,
   };
-
-  const games: UserGame[] = [];
-  for (const [source, username] of Object.entries(accounts) as [GameSourceId, string][]) {
-    if (!username?.trim()) continue;
-    const pgns = await getGameSource(source).fetchRecent(
-      spec, { source, username }, RECENT_GAME_COUNT, signal
-    );
-    games.push(...pgns.map(toUserGame).filter(g => g.moves.length > 0));
+  const account = { source, username };
+  const from = getGameSource(source);
+  const pgns: string[] = [];
+  if (since) {
+    for (const period of await from.listPeriods(spec, account, signal)) {
+      pgns.push(...await from.fetchPeriod(spec, account, period, signal));
+    }
+  } else {
+    pgns.push(...await from.fetchRecent(spec, account, RECENT_GAME_COUNT, signal));
   }
+  return pgns.map(toUserGame).filter(game => game.moves.length > 0);
+}
 
-  return games
-    .sort((a, b) => playedAt(b).localeCompare(playedAt(a)))
-    .slice(0, RECENT_GAME_COUNT);
+/** What the last update left behind, for the store to hold. */
+export async function loadRecentGames() {
+  const [playerAccounts, ids, bookMoveRecords] = await Promise.all([
+    DatabaseService.getSetting<PlayerAccounts>(ACCOUNTS_SETTING),
+    DatabaseService.getSetting<string[]>(RECENT_IDS_SETTING),
+    DatabaseService.getSetting<BookMoveRecords>(RECORDS_SETTING),
+  ]);
+  const games = await Promise.all((ids ?? []).map(id => DatabaseService.getUserGameById(id)));
+  return {
+    playerAccounts: playerAccounts ?? {},
+    recentGames: games.filter((game): game is UserGame => game !== null),
+    bookMoveRecords: bookMoveRecords ?? {},
+  };
 }
 
 export function checkGames(

@@ -152,7 +152,8 @@ ${message}`);
   };
 
   const refreshBooks = async () => {
-    setBooks(await BookService.listBooks());
+    // Opponents have their own screen, with the same actions
+    setBooks(await BookService.listBooks('master'));
   };
 
   useEffect(() => { refreshBooks(); }, []);
@@ -377,16 +378,6 @@ ${msg}`)) void runRestore();
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Settings</Text>
-        <TouchableOpacity onPress={handleReset} style={styles.resetButton}>
-          <Text style={styles.resetButtonText}>Reset</Text>
-        </TouchableOpacity>
-      </View>
-
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
           {TABS.map(({ key, label }) => (
@@ -413,9 +404,6 @@ ${msg}`)) void runRestore();
           {/* Engine Settings */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Engine Configuration</Text>
-            <Text style={styles.sectionDescription}>
-              Local Stockfish engine for position analysis and move classification
-            </Text>
 
             <View style={styles.row}>
               <View style={[styles.field, styles.fieldHalf]}>
@@ -428,7 +416,7 @@ ${msg}`)) void runRestore();
                   keyboardType="numeric"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text style={styles.hint}>How long the engine thinks about each position. 100-10000 (default: 1000)</Text>
+                <Text style={styles.hint}>100-10000</Text>
               </View>
 
               <View style={[styles.field, styles.fieldHalf]}>
@@ -441,7 +429,7 @@ ${msg}`)) void runRestore();
                   keyboardType="numeric"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text style={styles.hint}>How deep Game Review searches each position, unless the time runs out first. Lower is faster. The board always uses the full time. 1-30 (default: 12)</Text>
+                <Text style={styles.hint}>1-30, for Game Review</Text>
               </View>
             </View>
 
@@ -456,11 +444,11 @@ ${msg}`)) void runRestore();
                   keyboardType="numeric"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text style={styles.hint}>CPU cores Stockfish may use. Higher is stronger but drains battery. 1-4 (default: 1)</Text>
+                <Text style={styles.hint}>1-4</Text>
               </View>
 
               <View style={[styles.field, styles.fieldHalf]}>
-                <Text style={styles.label}>MultiPV</Text>
+                <Text style={styles.label}>Lines Shown</Text>
                 <TextInput
                   style={styles.input}
                   value={multiPV}
@@ -469,14 +457,8 @@ ${msg}`)) void runRestore();
                   keyboardType="numeric"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text style={styles.hint}>How many candidate lines the engine reports at once. 1-5 lines (default: 3)</Text>
+                <Text style={styles.hint}>1-5</Text>
               </View>
-            </View>
-
-            <View style={styles.infoNote}>
-              <Text style={styles.noteText}>
-                Move classification uses Lichess-style win probability analysis. Blunders, mistakes, and inaccuracies are detected automatically based on win% changes.
-              </Text>
             </View>
           </View>
 
@@ -487,7 +469,6 @@ ${msg}`)) void runRestore();
             <View style={styles.switchRow}>
               <View style={styles.switchLabel}>
                 <Text style={styles.label}>Show Evaluation Bar</Text>
-                <Text style={styles.hint}>Display vertical eval bar during review</Text>
               </View>
               <Switch
                 value={showEvalBar}
@@ -500,7 +481,6 @@ ${msg}`)) void runRestore();
             <View style={styles.switchRow}>
               <View style={styles.switchLabel}>
                 <Text style={styles.label}>Show Best Move</Text>
-                <Text style={styles.hint}>{"Highlight engine's best move on board"}</Text>
               </View>
               <Switch
                 value={showBestMove}
@@ -520,7 +500,7 @@ ${msg}`)) void runRestore();
                 keyboardType="numeric"
                 placeholderTextColor={colors.textMuted}
               />
-              <Text style={styles.hint}>Auto-step to the next move during review. 0 = manual navigation (default: 0)</Text>
+              <Text style={styles.hint}>0 = off</Text>
             </View>
           </View>
 
@@ -533,9 +513,6 @@ ${msg}`)) void runRestore();
           {/* Training Timing */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Training Timing</Text>
-            <Text style={styles.sectionDescription}>
-              Control feedback delays during variation training
-            </Text>
 
             <View style={styles.row}>
               <View style={[styles.field, styles.fieldHalf]}>
@@ -548,7 +525,6 @@ ${msg}`)) void runRestore();
                   keyboardType="numeric"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text style={styles.hint}>0-5000 (default: 150)</Text>
               </View>
 
               <View style={[styles.field, styles.fieldHalf]}>
@@ -561,7 +537,6 @@ ${msg}`)) void runRestore();
                   keyboardType="numeric"
                   placeholderTextColor={colors.textMuted}
                 />
-                <Text style={styles.hint}>0-5000 (default: 500)</Text>
               </View>
             </View>
 
@@ -575,13 +550,12 @@ ${msg}`)) void runRestore();
                 keyboardType="numeric"
                 placeholderTextColor={colors.textMuted}
               />
-              <Text style={styles.hint}>Pause before advancing to next line in learn mode (default: 150)</Text>
+              <Text style={styles.hint}>Learn mode only</Text>
             </View>
 
             <View style={styles.switchRow}>
               <View style={styles.switchLabel}>
                 <Text style={styles.label}>Opponent Animation</Text>
-                <Text style={styles.hint}>Brief pause to animate opponent moves (adds ~200ms)</Text>
               </View>
               <Switch
                 value={opponentAnimation}
@@ -599,9 +573,6 @@ ${msg}`)) void runRestore();
           {/* Backup & Restore */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Backup & Restore</Text>
-            <Text style={styles.sectionDescription}>
-              Save a copy of your repertoires, games and settings, or restore one.
-            </Text>
 
             <TouchableOpacity
               style={[styles.backupButton, backupBusy && styles.saveButtonDisabled]}
@@ -619,9 +590,6 @@ ${msg}`)) void runRestore();
               <Text style={styles.backupButtonText}>Restore From Backup</Text>
             </TouchableOpacity>
 
-            <Text style={styles.hint}>
-              Restoring replaces everything currently in the app.
-            </Text>
           </View>
 
           <UserNameSection />
@@ -629,9 +597,6 @@ ${msg}`)) void runRestore();
           {/* Opening Books */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Opening Books</Text>
-            <Text style={styles.sectionDescription}>
-              Prebuilt move-frequency indexes. Their moves feed the Master arrows on the board.
-            </Text>
 
             {books.length === 0 ? (
               <Text style={styles.hint}>
@@ -679,13 +644,12 @@ ${msg}`)) void runRestore();
               ))
             )}
 
+            {books.length > 0 && <>
             <View style={styles.switchRow}>
               <View style={styles.switchLabel}>
                 <Text style={styles.label}>Player Moves Only</Text>
                 <Text style={styles.hint}>
-                  Show only the moves the book&apos;s own player chose, instead of every move
-                  played from the position. Positions where the opponent is to move will show
-                  nothing.
+                  Leaves out what the opponents played.
                 </Text>
               </View>
               <Switch
@@ -697,9 +661,9 @@ ${msg}`)) void runRestore();
             </View>
 
             <Text style={styles.hint}>
-              Refresh fetches only the months a book does not have yet. Books are not
-              included in backups — they are large and can be rebuilt from their source.
+              Books are not included in backups.
             </Text>
+            </>}
           </View>
         </>}
 
@@ -707,9 +671,6 @@ ${msg}`)) void runRestore();
           {/* Help */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Help</Text>
-            <Text style={styles.sectionDescription}>
-              Each feature screen explains itself the first time you open it.
-            </Text>
             <TouchableOpacity
               style={styles.backupButton}
               onPress={async () => {
@@ -735,7 +696,7 @@ ${msg}`)) void runRestore();
         </>}
 
         {/* The sections in their own files save each change at once */}
-        {TABS.find(t => t.key === tab)?.saves && (
+        {TABS.find(t => t.key === tab)?.saves && <>
           <TouchableOpacity
             style={[styles.saveButton, saving && styles.saveButtonDisabled]}
             onPress={handleSave}
@@ -747,7 +708,10 @@ ${msg}`)) void runRestore();
               <Text style={styles.saveButtonText}>Save Settings</Text>
             )}
           </TouchableOpacity>
-        )}
+          <TouchableOpacity onPress={handleReset} style={styles.resetButton}>
+            <Text style={styles.resetButtonText}>Reset</Text>
+          </TouchableOpacity>
+        </>}
       </ScrollView>
     </View>
   );
@@ -758,39 +722,7 @@ const useStyles = createStyles(colors => ({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    minWidth: 60,
-  },
-  backButtonText: {
-    color: colors.accentText,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: colors.text,
-    flex: 1,
-    textAlign: 'center',
-  },
-  resetButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    minWidth: 60,
-    alignItems: 'flex-end',
-  },
+  resetButton: { alignItems: 'center', padding: 12 },
   resetButtonText: {
     color: colors.warningText,
     fontSize: 14,
@@ -869,11 +801,6 @@ const useStyles = createStyles(colors => ({
     color: colors.text,
     marginBottom: 6,
   },
-  sectionDescription: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginBottom: 10,
-  },
   field: {
     marginBottom: 10,
   },
@@ -904,18 +831,6 @@ const useStyles = createStyles(colors => ({
     fontSize: 11,
     color: colors.textSecondary,
     marginTop: 4,
-  },
-  infoNote: {
-    backgroundColor: colors.surface,
-    padding: 12,
-    borderRadius: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.accent,
-  },
-  noteText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    lineHeight: 18,
   },
   switchRow: {
     flexDirection: 'row',

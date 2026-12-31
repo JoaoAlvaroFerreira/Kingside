@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Announcement } from '@services/blindfold/announcement';
 import { stopSpeaking, voiceAvailable } from '@services/speech/voice';
 import { VOICE_RATES } from '@services/speech/voiceSettings';
@@ -14,17 +14,15 @@ interface BlindfoldPanelProps {
   announcement: Announcement;
   /** Every move up to here, as speech. */
   soFar: string;
-  /** Whether it is the user's turn to answer. */
-  canMove: boolean;
 }
 
 /** Stands in for the pieces: what was played, and how to answer or look. */
-export function BlindfoldPanel({ blindfold, announcement, soFar, canMove }: BlindfoldPanelProps) {
+export function BlindfoldPanel({ blindfold, announcement, soFar }: BlindfoldPanelProps) {
   const styles = useStyles();
   const colors = useColors();
   const settings = useStore(s => s.blindfold);
   const save = useStore(s => s.saveBlindfold);
-  const { listening, note, choices } = blindfold;
+  const { micOn, listening, note, choices } = blindfold;
 
   return (
     <View style={styles.panel}>
@@ -42,15 +40,18 @@ export function BlindfoldPanel({ blindfold, announcement, soFar, canMove }: Blin
       <View style={styles.row}>
         {voiceAvailable && (
           <TouchableOpacity
-            style={[styles.button, styles.mic, listening && styles.micOn, !canMove && styles.off]}
-            disabled={!canMove}
-            onPress={blindfold.toggleListening}
+            style={[styles.button, styles.mic, micOn && styles.micOn]}
+            onPress={blindfold.toggleMic}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: micOn }}
           >
-            <Icon name="mic" color={listening ? colors.onFill : colors.text} size={18} />
-            <Text style={[styles.buttonText, listening && styles.onFill]}>{listening ? 'Listening…' : 'Say a move'}</Text>
+            <Icon name="mic" color={micOn ? colors.onFill : colors.text} size={18} />
+            <Text style={[styles.buttonText, micOn && styles.onFill]}>
+              {listening ? 'Listening…' : micOn ? 'Microphone on' : 'Microphone'}
+            </Text>
           </TouchableOpacity>
         )}
-        <PeekButton onPeek={blindfold.setPeeking} />
+        <PeekButton peeking={blindfold.peeking} onPeek={blindfold.setPeeking} />
       </View>
       <View style={styles.row}>
         {voiceAvailable && (
@@ -94,12 +95,12 @@ export function SpeechSpeed({ rate, onChange }: { rate: number; onChange: (rate:
   );
 }
 
-export function PeekButton({ onPeek }: { onPeek: (peeking: boolean) => void }) {
+export function PeekButton({ peeking, onPeek }: { peeking: boolean; onPeek: (peeking: boolean) => void }) {
   const styles = useStyles();
   return (
-    <Pressable style={styles.button} onPressIn={() => onPeek(true)} onPressOut={() => onPeek(false)}>
-      <Text style={styles.buttonText}>Hold: see pieces</Text>
-    </Pressable>
+    <TouchableOpacity style={styles.button} onPress={() => onPeek(!peeking)}>
+      <Text style={styles.buttonText}>{peeking ? 'Hide pieces' : 'Show pieces'}</Text>
+    </TouchableOpacity>
   );
 }
 

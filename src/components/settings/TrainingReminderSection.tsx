@@ -40,7 +40,7 @@ export function TrainingReminderSection() {
       <View style={styles.row}>
         <View style={styles.label}>
           <Text style={styles.labelText}>Daily reminder</Text>
-          <Text style={styles.hint}>One notification a day, only when you have lines due.</Text>
+          <Text style={styles.hint}>Only when lines are due.</Text>
         </View>
         <Switch
           value={reminder.enabled}
@@ -55,7 +55,7 @@ export function TrainingReminderSection() {
             <Text style={styles.labelText}>Time</Text>
             <Text style={styles.time}>{time}</Text>
           </TouchableOpacity>
-          <Text style={styles.hint}>Android may deliver it up to an hour late to save battery.</Text>
+          <Text style={styles.hint}>It can arrive up to an hour late.</Text>
         </>
       )}
     </View>

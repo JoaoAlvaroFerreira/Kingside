@@ -28,6 +28,12 @@ describe('piece sets', () => {
 });
 
 describe('board colours', () => {
+  it('presets have different labels, which name no other site', () => {
+    const labels = BOARD_COLOR_PRESETS.map(preset => preset.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels.join()).not.toMatch(/lichess|chess\.com/i);
+  });
+
   it('presets are valid hex colours', () => {
     for (const preset of BOARD_COLOR_PRESETS) {
       expect(isHexColor(preset.light)).toBe(true);

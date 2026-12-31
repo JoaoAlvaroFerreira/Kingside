@@ -35,7 +35,7 @@ import {
 } from '@types';
 import { getGameSource } from '@services/gameSources';
 import { scanGame, splitGames } from '@services/gameSources/pgnScan';
-import { BookService } from './BookService';
+import { BookService, PendingBuild } from './BookService';
 import * as FileSystem from 'expo-file-system/legacy';
 
 let SQLite: any = null;
@@ -285,6 +285,13 @@ class BookBuilderClass {
       }
       throw error;
     }
+  }
+
+  /** Carries on a build that stopped, as the kind of book it was started as. */
+  resume(pending: PendingBuild, onProgress: (p: BuildProgress) => void, signal: AbortSignal): Promise<BuildResult> {
+    return this.build(
+      reviveSpec(pending.spec), pending.displayName, onProgress, signal, pending.fileName, pending.kind
+    );
   }
 
   /**

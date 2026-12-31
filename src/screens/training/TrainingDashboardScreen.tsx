@@ -20,26 +20,22 @@ import { Icon } from '@components/Icon';
 import { createStyles, useColors } from '@/theme';
 
 
-const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string; hint: string }> = [
+const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string }> = [
   {
     value: 'all',
     label: 'Everything',
-    hint: 'Every line in the selected chapters, due or not.',
   },
   {
     value: 'new',
     label: 'New lines',
-    hint: 'Carry on where you left off: lines you have never drilled, in order. Lines gone through in Learn still count as new.',
   },
   {
     value: 'due',
     label: 'Due for review',
-    hint: 'Only what the scheduler is asking for today.',
   },
   {
     value: 'recommended',
     label: 'Recommended',
-    hint: 'Lines you get wrong most often first, then material you have never drilled.',
   },
 ];
 
@@ -47,64 +43,59 @@ const SELECTION_OPTIONS: Array<{ value: LineSelection['kind']; label: string; hi
 const FROM_POSITION_OPTION = {
   value: 'from-position' as const,
   label: 'From position',
-  hint: 'Only lines that reach the position you came from, each starting there.',
 };
 
 const ORDER_OPTIONS: Array<{ value: LineOrder; label: string; hint: string; pro?: Feature }> = [
   {
     value: 'depth-first',
     label: 'Depth-first',
-    hint: 'Finish one line to its end before starting the next.',
+    hint: 'One line to its end, then the next.',
   },
   {
     value: 'width-first',
     label: 'Width-first',
     pro: 'widthFirst',
-    hint: 'Drill every line a few moves deep, then go deeper on all of them.',
+    hint: 'All lines a few moves deep, then deeper.',
   },
   {
     value: 'random',
     label: 'Random',
-    hint: 'Shuffle the whole pool, then drill each line to its end.',
+    hint: 'Lines in any order.',
   },
 ];
 
-const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string; pro?: Feature }> = [
+const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint?: string; pro?: Feature }> = [
   {
     value: 'none',
     label: 'None',
-    hint: 'No help. This is the one that actually tests recall.',
   },
   {
     value: 'learn',
     label: 'Learn',
-    hint: 'Shows the move arrow and any chapter comment before you play.',
+    hint: 'Shows each move and comment. Nothing is recorded.',
   },
   {
     value: 'semi-learn',
     label: 'Semi-learn',
     pro: 'semiLearn',
-    hint: 'Teaches each move once. The arrow stops after you play it correctly, and comes back if you later get it wrong.',
+    hint: 'Shows each move until you get it right.',
   },
 ];
 
-const PRESENTATION_OPTIONS: Array<{ value: Presentation; label: string; hint: string; pro?: Feature }> = [
+const PRESENTATION_OPTIONS: Array<{ value: Presentation; label: string; pro?: Feature }> = [
   {
     value: 'board',
     label: 'On the board',
-    hint: 'The usual drill, with the pieces in view.',
   },
   {
     value: 'blindfold',
     label: 'Blindfold',
     pro: 'blindfold',
-    hint: 'The pieces are hidden and the replies are read to you. Tap two squares or say your move. Does not change when a line is due.',
   },
   ...(voiceAvailable ? [{
     value: 'listen' as const,
     label: 'Listen',
     pro: 'blindfold' as const,
-    hint: 'Just listen while the lines are read aloud, one after the other. Nothing to answer.',
   }] : []),
 ];
 
@@ -160,7 +151,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
   // Calculate stats for selected repertoire
   const stats = useMemo(() => {
     if (!selectedRepertoire) {
-      return { totalLines: 0, linesDue: 0, linesLearned: 0, completionPercent: 0, weakLines: 0, unseenLines: 0 };
+      return { totalLines: 0, linesDue: 0, linesLearned: 0, weakLines: 0, unseenLines: 0 };
     }
 
     // Extract all lines from selected chapters
@@ -187,7 +178,6 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
     const now = new Date();
     const linesDue = relevantStats.filter(stat => new Date(stat.nextReviewDate) <= now).length;
     const linesLearned = relevantStats.filter(stat => stat.totalDrills > 0).length;
-    const completionPercent = allLines > 0 ? Math.round((linesLearned / allLines) * 100) : 0;
 
     // What "Recommended" would put in front of you: lines you keep getting wrong, and
     // lines you have never drilled at all.
@@ -196,7 +186,7 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
     ).length;
     const unseenLines = Math.max(0, allLines - linesLearned);
 
-    return { totalLines: allLines, linesDue, linesLearned, completionPercent, weakLines, unseenLines };
+    return { totalLines: allLines, linesDue, linesLearned, weakLines, unseenLines };
   }, [selectedRepertoire, selectedChapterIds, maxDepth, lineStats, opponentBranchingOnly]);
 
   const handleStartSession = () => {
@@ -237,8 +227,6 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-      <Text style={styles.title}>Training Dashboard</Text>
-
       {/* Repertoire Selector — colour first, then that colour's repertoires */}
       <View style={styles.section}>
         <Text style={styles.label}>Select Repertoire</Text>
@@ -342,9 +330,6 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
             </TouchableOpacity>
           ))}
         </View>
-        <Text style={styles.checkboxHint}>
-          {selectionOptions.find(o => o.value === selectionKind)?.hint}
-        </Text>
       </View>
 
       {/* Order */}
@@ -380,9 +365,6 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
             />
           ))}
         </View>
-        <Text style={styles.checkboxHint}>
-          {PRESENTATION_OPTIONS.find(o => o.value === presentation)?.hint}
-        </Text>
       </View>
 
       {/* Guidance */}
@@ -399,19 +381,21 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
             />
           ))}
         </View>
-        <Text style={styles.checkboxHint}>
-          {GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}
-        </Text>
+        {guidance !== 'none' && (
+          <Text style={styles.checkboxHint}>
+            {GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}
+          </Text>
+        )}
       </View>}
 
       {/* Max Moves */}
       <View style={styles.section}>
-        <Text style={styles.label}>Max Full Moves (Optional)</Text>
+        <Text style={styles.label}>Max Full Moves</Text>
         <TextInput
           style={styles.input}
           value={maxDepth}
           onChangeText={setMaxDepth}
-          placeholder="Leave empty for no limit"
+          placeholder="No limit"
           keyboardType="numeric"
           placeholderTextColor={colors.textMuted}
         />
@@ -428,10 +412,6 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
           </View>
           <Text style={styles.checkboxLabel}>Main line only for my moves</Text>
         </TouchableOpacity>
-        <Text style={styles.checkboxHint}>
-          When it is your turn, drill only the main line — you are not quizzed on every alternative you
-          could have chosen. Opponent moves still branch into all their tries. Fewer, more focused lines.
-        </Text>
       </View>
 
       {/* Stats */}
@@ -439,30 +419,18 @@ export default function TrainingDashboardScreen({ navigation, route }: TrainingD
         <View style={styles.statsContainer}>
           <Text style={styles.statsTitle}>Statistics</Text>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Total Lines:</Text>
+            <Text style={styles.statLabel}>Lines:</Text>
             <Text style={styles.statValue}>{stats.totalLines}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Lines Due:</Text>
-            <Text style={styles.statValue}>{stats.linesDue}</Text>
-          </View>
-          <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Lines Learned:</Text>
+            <Text style={styles.statLabel}>Learned:</Text>
             <Text style={styles.statValue}>{stats.linesLearned}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Struggling With:</Text>
+            <Text style={styles.statLabel}>Struggling:</Text>
             <Text style={[styles.statValue, stats.weakLines > 0 && styles.statValueWarn]}>
               {stats.weakLines}
             </Text>
-          </View>
-          <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Never Drilled:</Text>
-            <Text style={styles.statValue}>{stats.unseenLines}</Text>
-          </View>
-          <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Completion:</Text>
-            <Text style={styles.statValue}>{stats.completionPercent}%</Text>
           </View>
         </View>
       )}
@@ -510,12 +478,6 @@ const useStyles = createStyles(colors => ({
   },
   contentContainer: {
     padding: 20,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: colors.text,
-    marginBottom: 20,
   },
   section: {
     marginBottom: 20,

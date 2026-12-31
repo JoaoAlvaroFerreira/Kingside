@@ -1,7 +1,8 @@
 import { canAddRepertoires, canFindPosition, canUse } from '../tiers';
 import { RepertoireColor } from '@types';
+import { STARTER_IDS } from '@services/starter/starterIds';
 
-const held = (...colors: RepertoireColor[]) => colors.map(color => ({ color }));
+const held = (...colors: RepertoireColor[]) => colors.map((color, i) => ({ id: `own-${i}`, color }));
 
 describe('repertoire limit', () => {
   it('lets Free hold two of each colour', () => {
@@ -12,6 +13,11 @@ describe('repertoire limit', () => {
 
   it('refuses a both-colour import if either side is full', () => {
     expect(canAddRepertoires('free', held('black', 'black'), ['white', 'black'])).toBe(false);
+  });
+
+  it('does not count the starter repertoires', () => {
+    const starter = { id: STARTER_IDS.white, color: 'white' as const };
+    expect(canAddRepertoires('free', [starter, ...held('white')], ['white'])).toBe(true);
   });
 
   it('does not limit Pro', () => {

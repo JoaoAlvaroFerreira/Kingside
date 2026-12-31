@@ -50,7 +50,7 @@ export function VoiceSection() {
     <View style={styles.section}>
       <Text style={styles.title}>Voice</Text>
       <Text style={styles.hint}>
-        Used for blindfold training and play. Tap a voice to hear it read an opening. These are the voices installed on your phone; Android settings can add more.
+        Tap a voice to hear it. Android settings can add more.
       </Text>
 
       {!voices && <Text style={styles.label}>Listening to the voices on this phone…</Text>}

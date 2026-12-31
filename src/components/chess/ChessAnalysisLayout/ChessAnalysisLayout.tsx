@@ -188,8 +188,8 @@ export function ChessAnalysisLayout({
       <Text style={styles.lockedText}>
         Free looks up the first {FREE_FIND_POSITION_PLIES / 2} moves of each side.
       </Text>
-      <TouchableOpacity style={styles.drillButton} onPress={() => showPaywall('findPosition')}>
-        <Text style={styles.drillButtonText}>See Pro</Text>
+      <TouchableOpacity style={styles.proButton} onPress={() => showPaywall('findPosition')}>
+        <Text style={styles.proButtonText}>See Pro</Text>
       </TouchableOpacity>
     </View>
   );
@@ -359,11 +359,16 @@ export function ChessAnalysisLayout({
 
         {effectiveActiveTab === 'findPosition' && (
           <View style={styles.tabGameList}>
-            {onDrillFromPosition && repertoireMatches.length > 0 && (
-              <TouchableOpacity style={styles.drillButton} onPress={onDrillFromPosition}>
-                <Text style={styles.drillButtonText}>Drill from this position</Text>
+            <View style={styles.positionActions}>
+              <TouchableOpacity style={styles.positionAction} onPress={() => playFrom(currentNodeId)}>
+                <Text style={styles.positionActionText}>Play from here</Text>
               </TouchableOpacity>
-            )}
+              {onDrillFromPosition && repertoireMatches.length > 0 && (
+                <TouchableOpacity style={styles.positionAction} onPress={onDrillFromPosition}>
+                  <Text style={styles.positionActionText}>Drill from here</Text>
+                </TouchableOpacity>
+              )}
+            </View>
             {findPositionLocked ? lockedFindPosition : (
               <RepertoireMatchList
                 matches={repertoireMatches}
@@ -510,14 +515,23 @@ const useStyles = createStyles(colors => ({
   },
   locked: { padding: 16, gap: 8 },
   lockedText: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
-  drillButton: {
+  positionActions: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  positionAction: {
+    flex: 1,
+    backgroundColor: colors.control,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  positionActionText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  proButton: {
     backgroundColor: colors.accent,
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
     marginBottom: 10,
   },
-  drillButtonText: {
+  proButtonText: {
     color: colors.onAccent,
     fontSize: 15,
     fontWeight: '600',

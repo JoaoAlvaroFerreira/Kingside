@@ -282,18 +282,14 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>My Repertoires</Text>
         <TouchableOpacity style={styles.importButton} onPress={handleImportRepertoire}>
-          <Text style={styles.importButtonText}>+ Import Repertoire</Text>
+          <Text style={styles.importButtonText}>+ Import</Text>
         </TouchableOpacity>
       </View>
 
       {repertoires.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>No Repertoires Yet</Text>
-          <Text style={styles.emptySubtitle}>
-            Import a PGN file to get started with your opening repertoire
-          </Text>
           <TouchableOpacity style={styles.emptyButton} onPress={handleImportRepertoire}>
             <Text style={styles.emptyButtonText}>Import Your First Repertoire</Text>
           </TouchableOpacity>
@@ -341,7 +337,6 @@ export default function RepertoireScreen({ navigation }: RepertoireScreenProps) 
                       </View>
                       <Text style={styles.repertoireInfo}>
                         {repertoire.eco} • {repertoire.chapters.length} chapter{repertoire.chapters.length !== 1 ? 's' : ''}
-                        {!isRepertoireActive(repertoire) && ' • inactive'}
                       </Text>
                     </TouchableOpacity>
 
@@ -519,15 +514,10 @@ const useStyles = createStyles(colors => ({
   header: {
     padding: 10,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.text,
   },
   importButton: {
     backgroundColor: colors.accent,
@@ -551,12 +541,6 @@ const useStyles = createStyles(colors => ({
     fontWeight: 'bold',
     color: colors.text,
     marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: 10,
   },
   emptyButton: {
     backgroundColor: colors.accent,

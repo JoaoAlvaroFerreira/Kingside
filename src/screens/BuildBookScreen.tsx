@@ -6,13 +6,13 @@
  * interrupted one offers to continue rather than start over.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
   Alert, ActivityIndicator, Switch,
 } from 'react-native';
 import { FetchSpec, FetchAccount, GameSourceId, Speed, SPEEDS, FetchError, FetchCancelled } from '@types';
-import { BookBuilder, BuildProgress, reviveSpec } from '@services/books/BookBuilder';
+import { BookBuilder, BuildProgress, BuildResult } from '@services/books/BookBuilder';
 import { BookService, PendingBuild } from '@services/books/BookService';
 import { BookRecord } from '@types';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
@@ -176,16 +176,14 @@ export default function BuildBookScreen({ navigation, route }: Props) {
     };
   };
 
-  const run = useCallback(async (spec: FetchSpec, displayName: string, resumeFile?: string) => {
+  const run = useCallback(async (build: (signal: AbortSignal) => Promise<BuildResult>) => {
     const controller = new AbortController();
     abortRef.current = controller;
     setBuilding(true);
     setProgress({ phase: 'Starting…', periodsDone: 0, periodsTotal: 0, games: 0, plies: 0 });
 
     try {
-      const result = await runInBackground('Building opening book', () => BookBuilder.build(
-        spec, displayName, showProgress, controller.signal, resumeFile, kind
-      ));
+      const result = await runInBackground('Building opening book', () => build(controller.signal));
       setBuilding(false);
       setPending(null);
       Alert.alert(
@@ -198,7 +196,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           `${(result.record.sizeBytes / 1048576).toFixed(0)} MB`,
           `${Math.round(result.seconds)}s`,
           ...(result.remaining > 0
-            ? ['', `${result.remaining} older months not fetched yet — use Refresh in Settings to continue.`]
+            ? ['', `${result.remaining} older months not fetched yet. Use Refresh in ${result.record.kind === 'opponent' ? 'Prepare Against' : 'Settings'} to continue.`]
             : []),
         ].join('\n'),
         [{ text: 'OK', onPress: () => navigation.goBack() }]
@@ -217,17 +215,22 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       Alert.alert('Build Failed', message);
       setPending(await BookService.getPendingBuild());
     }
-  }, [navigation, kind, showProgress]);
+  }, [navigation]);
 
   const handleBuild = () => {
     const spec = buildSpec();
     if (!spec) return;
-    run(spec, spec.accounts.map(a => a.username).join(', '));
+    const displayName = spec.accounts.map(a => a.username).join(', ');
+    run(signal => BookBuilder.build(spec, displayName, showProgress, signal, undefined, kind));
   };
+
+  useLayoutEffect(() => {
+    if (preparing) navigation.setOptions({ title: 'Add Opponent' });
+  }, [navigation, preparing]);
 
   const handleResume = () => {
     if (!pending) return;
-    run(reviveSpec(pending.spec), pending.displayName, pending.fileName);
+    run(signal => BookBuilder.resume(pending, showProgress, signal));
   };
 
   const handleDiscard = () => {
@@ -275,13 +278,6 @@ export default function BuildBookScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{preparing ? 'Add Opponent' : 'Build Opening Book'}</Text>
-      <Text style={styles.subtitle}>
-        {preparing
-          ? 'Fetches this player’s games and indexes what they play from each position. Their moves then appear on the board beside your own repertoire.'
-          : 'Fetches an account’s games and indexes what gets played from each position. Nothing is downloaded to your computer first.'}
-      </Text>
-
       {!!pending && (
         <View style={styles.resumeCard}>
           <Text style={styles.resumeTitle}>Unfinished build</Text>
@@ -340,10 +336,6 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           <Text style={styles.buttonText}>Add</Text>
         </TouchableOpacity>
       </View>
-      <Text style={styles.hint}>
-        Add more than one to build a single book from several handles — your Lichess and
-        chess.com accounts, or an old username and a current one.
-      </Text>
 
       <Text style={styles.label}>Time controls</Text>
       <View style={styles.wrapRow}>
@@ -386,7 +378,6 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       <View style={styles.switchRow}>
         <View style={styles.switchLabel}>
           <Text style={styles.label}>Standard chess only</Text>
-          <Text style={styles.hint}>Excludes Chess960 and other variants</Text>
         </View>
         <Switch value={standardOnly} onValueChange={setStandardOnly}
           trackColor={{ false: colors.control, true: colors.accent }} thumbColor={colors.onFill} />
@@ -407,9 +398,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       </TouchableOpacity>
 
       <Text style={styles.hint}>
-        Fetches the most recent months first and stops after about two minutes, so you get a
-        usable book quickly. Anything older is picked up by Refresh in Settings — as many
-        times as it takes.
+        Newest games first, for about two minutes. Refresh adds older ones.
       </Text>
     </ScrollView>
   );
@@ -418,8 +407,6 @@ export default function BuildBookScreen({ navigation, route }: Props) {
 const useStyles = createStyles(colors => ({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48 },
-  title: { color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 6 },
-  subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 20 },
   label: { color: colors.text, fontSize: 15, fontWeight: '600', marginBottom: 8, marginTop: 12 },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 8 },
   input: {

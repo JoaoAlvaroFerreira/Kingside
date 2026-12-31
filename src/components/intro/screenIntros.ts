@@ -12,6 +12,7 @@ export const SCREEN_INTROS = {
   Repertoire: {
     title: 'Repertoire',
     points: [
+      'It comes with a Starter Repertoire for each colour. Keep them, switch them off or delete them.',
       'Import your openings from a PGN file, pasted text or a Lichess study.',
       'The import is split into chapters, which you can check and rename before saving.',
       'Tap a repertoire to see its chapters, then a chapter to study it.',
@@ -42,7 +43,7 @@ export const SCREEN_INTROS = {
     points: [
       'Play against Maia, a computer trained to move like a person of a chosen rating, mistakes included.',
       'Pick its rating in Settings › Engine. It can also follow your master games through the opening.',
-      'Turn on Blindfold to play with the pieces hidden. Hold a button to see them for a moment, or have the whole game repeated to you.',
+      'Turn on Blindfold to play with the pieces hidden. Show them when you need to, leave the microphone on to say your moves, or have the whole game repeated to you.',
       'A finished game can be added to My Games.',
       'To try another move, step back and play it.',
       'To start from any position, open the gear menu or long-press a move on the Analysis Board or in a repertoire chapter, or use ••• while training.',
@@ -53,13 +54,14 @@ export const SCREEN_INTROS = {
     points: [
       'Your own games and master games, kept in separate tabs.',
       'Import them from a PGN file, pasted text or Lichess, or add your own from the Analysis Board and Play Computer.',
+      'Update adds what you have played online since the last time.',
       'Tap a game to replay it on the analysis board.',
     ],
   },
   GameReviewDashboard: {
     title: 'Game Review',
     points: [
-      'Enter your Lichess or Chess.com username to see how many book moves you played in your latest games, and your personal bests.',
+      'Enter your Lichess or Chess.com username and tap Update to see how many book moves you played in your latest games, and your personal bests.',
       'A prepared move you forgot makes its lines due for training. A due line you played to the end counts as drilled.',
       'Open any game for an engine review of your inaccuracies and mistakes.',
       'Step through the key moves or follow the evaluation graph.',

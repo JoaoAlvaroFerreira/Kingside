@@ -154,19 +154,9 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Prepare Against</Text>
-      <Text style={styles.subtitle}>
-        Saved preparation for specific opponents. Pick the colour you will have — their
-        moves from each position then show beside your own repertoire.
-      </Text>
-
       {opponents.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No opponents yet</Text>
-          <Text style={styles.emptyText}>
-            Add one from their Chess.com or Lichess account. You can add their
-            over-the-board games from a PGN afterwards.
-          </Text>
         </View>
       ) : (
         opponents.map(book => (
@@ -236,14 +226,11 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
 const useStyles = createStyles(colors => ({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 48 },
-  title: { color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 6 },
-  subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 20 },
   empty: {
     backgroundColor: colors.surface, borderRadius: 12, padding: 24, alignItems: 'center',
     marginBottom: 16,
   },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 8 },
-  emptyText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   card: {
     backgroundColor: colors.surface, borderRadius: 12, padding: 16, marginBottom: 10,
     borderLeftWidth: 3, borderLeftColor: colors.warningText,

@@ -1,19 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Alert, InteractionManager, Keyboard, ScrollView, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useStore } from '@store';
-import { DatabaseService } from '@services/database/DatabaseService';
-import { RepertoireColor, UserGame } from '@types';
-import {
-  ACCOUNTS_SETTING, RECENT_GAME_COUNT, RECENT_IDS_SETTING, SCHEDULED_IDS_SETTING,
-  CheckedGame, Miss, PlayerAccounts,
-  checkGames, creditRows, dueRows, fetchRecentGames, groupMisses,
-} from '@services/gameReview/recentGames';
-import {
-  BookMoveRecords, findHighlights, Highlight, RECORDS_SETTING, updateRecords,
-} from '@services/gameReview/highlights';
+import { RepertoireColor } from '@types';
+import { CheckedGame, Miss, PlayerAccounts, checkGames, groupMisses } from '@services/gameReview/recentGames';
+import { updateMyGames } from '@services/gameReview/updateGames';
+import { findHighlights, Highlight } from '@services/gameReview/highlights';
 import { MissModal, moveNumber } from './MissModal';
+import { runInBackground } from '@services/background/backgroundWork';
 import { createStyles, useColors } from '@/theme';
 
 interface RecentGamesPanelProps {
@@ -37,34 +32,29 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
   const styles = useStyles();
   const colors = useColors();
   const repertoires = useStore(s => s.repertoires);
-  const addUserGames = useStore(s => s.addUserGames);
-  const updateLineStats = useStore(s => s.updateLineStats);
+  const accounts = useStore(s => s.playerAccounts);
+  const games = useStore(s => s.recentGames);
+  const records = useStore(s => s.bookMoveRecords);
+  const busy = useStore(s => s.updatingGames);
 
-  const [accounts, setAccounts] = useState<PlayerAccounts>({});
-  const [games, setGames] = useState<UserGame[]>([]);
-  // The accounts the shown games were fetched with, not what is being typed
-  const [checkedAccounts, setCheckedAccounts] = useState<PlayerAccounts>({});
-  const [records, setRecords] = useState<BookMoveRecords>({});
-  const [busy, setBusy] = useState(false);
+  /** The usernames being typed, or null while the saved ones stand. */
+  const [draft, setDraft] = useState<PlayerAccounts | null>(null);
   const [openMiss, setOpenMiss] = useState<Miss | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const savedNames = Object.values(accounts).filter(name => name?.trim());
+  const editing = draft !== null || savedNames.length === 0;
 
+  useEffect(() => () => abort.current?.abort(), []);
+
+  // Replaying the games takes a moment, so the screen opens first
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
-    (async () => {
-      const saved = (await DatabaseService.getSetting<PlayerAccounts>(ACCOUNTS_SETTING)) ?? {};
-      const ids = (await DatabaseService.getSetting<string[]>(RECENT_IDS_SETTING)) ?? [];
-      const stored = await Promise.all(ids.map(id => DatabaseService.getUserGameById(id)));
-      setRecords((await DatabaseService.getSetting<BookMoveRecords>(RECORDS_SETTING)) ?? {});
-      setAccounts(saved);
-      setCheckedAccounts(saved);
-      setGames(stored.filter((g): g is UserGame => g !== null));
-    })();
-    return () => abort.current?.abort();
+    const task = InteractionManager.runAfterInteractions(() => setOpened(true));
+    return () => task.cancel();
   }, []);
-
   const checked = useMemo(
-    () => checkGames(games, checkedAccounts, repertoires),
-    [games, checkedAccounts, repertoires]
+    () => (opened ? checkGames(games, accounts, repertoires) : []),
+    [opened, games, accounts, repertoires]
   );
   const misses = useMemo(() => groupMisses(checked), [checked]);
   const gaps = checked.filter(c => c.outcome.kind === 'gap');
@@ -76,49 +66,22 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
   const totalBookMoves = checked.reduce((sum, c) => sum + c.bookMoves, 0);
   const remembered = checked.filter(c => c.bookMoves > 0 && c.outcome.kind !== 'missed').length;
 
-  const updateTraining = async (results: CheckedGame[]) => {
-    const done = new Set((await DatabaseService.getSetting<string[]>(SCHEDULED_IDS_SETTING)) ?? []);
-    const now = new Date();
-    const fresh = results.filter(c => !done.has(c.game.id));
-    // Before the misses, so a line both played and forgotten ends up due
-    for (const row of creditRows(fresh, useStore.getState().lineStats, now)) await updateLineStats(row);
-    for (const miss of groupMisses(fresh)) {
-      for (const row of dueRows(miss.outcome.lines, useStore.getState().lineStats, now)) {
-        await updateLineStats(row);
-      }
-    }
-    fresh
-      .filter(c => c.outcome.kind === 'missed' || c.finished.length > 0)
-      .forEach(c => done.add(c.game.id));
-    await DatabaseService.saveSetting(SCHEDULED_IDS_SETTING, [...done].slice(-500));
-  };
-
-  const handleCheck = async () => {
-    if (!accounts.lichess?.trim() && !accounts.chesscom?.trim()) {
+  const handleUpdate = async () => {
+    const wanted = draft ?? accounts;
+    if (!wanted.lichess?.trim() && !wanted.chesscom?.trim()) {
       Alert.alert('Add an account', 'Enter your Lichess or Chess.com username.');
       return;
     }
-    setBusy(true);
-    abort.current = new AbortController();
+    Keyboard.dismiss();
+    const controller = new AbortController();
+    abort.current = controller;
     try {
-      await DatabaseService.saveSetting(ACCOUNTS_SETTING, accounts);
-      const fetched = await fetchRecentGames(accounts, abort.current.signal);
-      await addUserGames(fetched);
-      await DatabaseService.saveSetting(RECENT_IDS_SETTING, fetched.map(g => g.id));
-      const results = checkGames(fetched, accounts, repertoires);
-      await updateTraining(results);
-      const saved = (await DatabaseService.getSetting<BookMoveRecords>(RECORDS_SETTING)) ?? {};
-      const updated = updateRecords(saved, results);
-      await DatabaseService.saveSetting(RECORDS_SETTING, updated);
-      setRecords(updated);
-      setCheckedAccounts(accounts);
-      setGames(fetched);
+      await runInBackground('Updating games', () => updateMyGames(wanted, controller.signal));
+      setDraft(null);
     } catch (error) {
-      if (!abort.current.signal.aborted) {
-        Alert.alert('Could not check games', error instanceof Error ? error.message : String(error));
+      if (!controller.signal.aborted) {
+        Alert.alert('Could not update', error instanceof Error ? error.message : String(error));
       }
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -146,7 +109,7 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {(['lichess', 'chesscom'] as const).map(source => (
+      {editing ? (['lichess', 'chesscom'] as const).map(source => (
         <TextInput
           key={source}
           style={styles.input}
@@ -154,14 +117,19 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
-          value={accounts[source] ?? ''}
-          onChangeText={text => setAccounts(prev => ({ ...prev, [source]: text }))}
+          value={(draft ?? accounts)[source] ?? ''}
+          onChangeText={text => setDraft(prev => ({ ...(prev ?? accounts), [source]: text }))}
         />
-      ))}
-      <TouchableOpacity style={styles.check} onPress={handleCheck} disabled={busy}>
+      )) : (
+        <TouchableOpacity style={styles.accounts} onPress={() => setDraft(accounts)} accessibilityLabel="Change accounts">
+          <Text style={styles.accountNames} numberOfLines={1}>{savedNames.join(' · ')}</Text>
+          <Text style={styles.change}>Change</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity style={styles.check} onPress={handleUpdate} disabled={busy}>
         {busy
           ? <ActivityIndicator color={colors.onAccent} />
-          : <Text style={styles.checkText}>Check my last {RECENT_GAME_COUNT} games</Text>}
+          : <Text style={styles.checkText}>Update</Text>}
       </TouchableOpacity>
 
       {checked.length > 0 && (
@@ -230,6 +198,9 @@ export function RecentGamesPanel({ navigation, onReviewGame }: RecentGamesPanelP
 const useStyles = createStyles(colors => ({
   content: { padding: 12, gap: 8 },
   input: { backgroundColor: colors.surface, color: colors.text, borderRadius: 10, padding: 12, fontSize: 15 },
+  accounts: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4, paddingVertical: 6 },
+  accountNames: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
+  change: { color: colors.accentText, fontSize: 13, fontWeight: '600' },
   check: { backgroundColor: colors.accent, borderRadius: 10, padding: 14, alignItems: 'center' },
   checkText: { color: colors.onAccent, fontSize: 15, fontWeight: '600' },
   summary: { backgroundColor: colors.successTint, borderRadius: 10, padding: 14, gap: 4 },

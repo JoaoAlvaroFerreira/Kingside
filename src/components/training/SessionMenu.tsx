@@ -23,10 +23,10 @@ interface SessionMenuProps {
   isBlindfold: boolean;
 }
 
-const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string; hint: string }> = [
-  { value: 'none', label: 'Off', hint: 'No arrows, no comments' },
-  { value: 'semi-learn', label: 'Semi', hint: 'Arrow until you have played the move correctly once' },
-  { value: 'learn', label: 'Learn', hint: 'Arrow and comments always; nothing is recorded' },
+const GUIDANCE_OPTIONS: Array<{ value: Guidance; label: string }> = [
+  { value: 'none', label: 'Off' },
+  { value: 'semi-learn', label: 'Semi' },
+  { value: 'learn', label: 'Learn' },
 ];
 
 export function SessionMenu({
@@ -66,7 +66,6 @@ export function SessionMenu({
               </ProTouchable>
             ))}
           </View>
-          <Text style={styles.hint}>{GUIDANCE_OPTIONS.find(o => o.value === guidance)?.hint}</Text>
 
           {isBlindfold && voiceAvailable && (
             <View style={styles.switchRow}>
@@ -99,17 +98,11 @@ export function SessionMenu({
             <ProLabel feature="alternatives" locked={inAlternatives ? false : undefined} style={styles.actionText}>
               {inAlternatives ? 'Resume Line' : 'Alternatives'}
             </ProLabel>
-            <Text style={styles.hint}>
-              {inAlternatives
-                ? 'Go back to the line you were drilling'
-                : 'Drill the other replies to the move before this one'}
-            </Text>
           </ProTouchable>
 
           {!inAlternatives && (
             <TouchableOpacity style={styles.action} onPress={() => { onClose(); onDeleteLine(); }}>
-              <Text style={styles.actionText}>Delete Line</Text>
-              <Text style={styles.hint}>Remove this line’s training history</Text>
+              <Text style={styles.actionText}>Delete Line History</Text>
             </TouchableOpacity>
           )}
 
@@ -135,7 +128,6 @@ const useStyles = createStyles(colors => ({
   segment: { flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.surfaceRaised, alignItems: 'center' },
   segmentActive: { backgroundColor: colors.accentMuted },
   segmentText: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  hint: { color: colors.textSecondary, fontSize: 12, marginTop: 6 },
   action: { marginTop: 16, padding: 12, borderRadius: 8, backgroundColor: colors.control },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
   play: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 14, paddingVertical: 6 },

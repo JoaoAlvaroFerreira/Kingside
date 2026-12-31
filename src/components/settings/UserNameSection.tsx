@@ -24,10 +24,6 @@ export function UserNameSection() {
         autoCorrect={false}
         accessibilityLabel="User name for PGN imports"
       />
-      <Text style={styles.hint}>
-        Also used for games you add from the Analysis Board or after playing Maia. Names already in
-        a PGN are kept.
-      </Text>
     </View>
   );
 }
@@ -40,5 +36,4 @@ const useStyles = createStyles(colors => ({
     backgroundColor: colors.background, color: colors.text, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: 10, paddingVertical: 8, fontSize: 14,
   },
-  hint: { color: colors.textMuted, fontSize: 12, marginTop: 6 },
 }));

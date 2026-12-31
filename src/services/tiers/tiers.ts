@@ -6,6 +6,7 @@
  */
 
 import { RepertoireColor } from '@types';
+import { isStarterRepertoire } from '@services/starter/starterIds';
 
 export type Tier = 'free' | 'pro';
 
@@ -17,7 +18,7 @@ export const FREE_FIND_POSITION_PLIES = 4;
 export const PRO_FEATURES = {
   repertoires: {
     title: 'Unlimited repertoires',
-    description: `Free holds ${FREE_REPERTOIRES_PER_COLOR} for each colour.`,
+    description: `Free holds ${FREE_REPERTOIRES_PER_COLOR} of your own for each colour.`,
   },
   findPosition: {
     title: 'Find Position at any depth',
@@ -55,15 +56,18 @@ export function canUse(_feature: Feature, tier: Tier): boolean {
   return tier === 'pro';
 }
 
-/** Whether repertoires of these colours, one per entry, can be added to the existing ones. */
+/**
+ * Whether repertoires of these colours, one per entry, can be added to the existing ones.
+ * The starter repertoires the app comes with take no room.
+ */
 export function canAddRepertoires(
   tier: Tier,
-  existing: Array<{ color: RepertoireColor }>,
+  existing: Array<{ id: string; color: RepertoireColor }>,
   adding: RepertoireColor[],
 ): boolean {
   if (canUse('repertoires', tier)) return true;
   return adding.every(color => {
-    const held = existing.filter(r => r.color === color).length;
+    const held = existing.filter(r => r.color === color && !isStarterRepertoire(r)).length;
     const wanted = adding.filter(c => c === color).length;
     return held + wanted <= FREE_REPERTOIRES_PER_COLOR;
   });

@@ -2,7 +2,7 @@
  * GameReviewDashboardScreen - Dashboard for game review with status tracking
  */
 
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,11 +17,10 @@ import { useStore } from '@store';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { UserGame } from '@types';
 import { RecentGamesPanel } from '@components/gameReview/RecentGamesPanel';
-import { ACCOUNTS_SETTING, PlayerAccounts, playerColor } from '@services/gameReview/recentGames';
+import { playerColor } from '@services/gameReview/recentGames';
 import { savedGameColor } from '@services/games/myGame';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
-import { useFocusEffect } from '@react-navigation/native';
 import { Icon } from '@components/Icon';
 import { createStyles, useColors } from '@/theme';
 
@@ -37,6 +36,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
   const userGamesCount = useStore(s => s.userGamesCount);
   const gameReviewStatuses = useStore(s => s.gameReviewStatuses);
   const userName = useStore(s => s.userName);
+  const accounts = useStore(s => s.playerAccounts);
   const startGameReview = useStore(s => s.startGameReview);
   const isAnalyzing = useStore(s => s.isAnalyzing);
   const analysisProgress = useStore(s => s.analysisProgress);
@@ -88,16 +88,10 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
     }
   };
 
-  // Initial load + refresh on focus
+  // Only when games came or went, so the list is not rebuilt on every visit
   useEffect(() => {
     loadGames(0, true);
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadGames(0, true);
-    }, [])
-  );
+  }, [userGamesCount]);
 
   // Filter loaded games by review status
   const reviewedIds = useMemo(
@@ -156,8 +150,7 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
 
   const handleReviewGame = async (gameId: string) => {
     const game = games.find(g => g.id === gameId);
-    const accounts = await DatabaseService.getSetting<PlayerAccounts>(ACCOUNTS_SETTING);
-    const color = game && (playerColor(game, accounts ?? {}) ?? savedGameColor(game, userName));
+    const color = game && (playerColor(game, accounts) ?? savedGameColor(game, userName));
     if (color) await handleColorSelected(gameId, color);
     else setColorPromptGameId(gameId);
   };
@@ -168,41 +161,11 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Game Review</Text>
-        {view === 'games' && <TouchableOpacity
-          style={[styles.startButton, stats.unreviewed === 0 && styles.startButtonDisabled]}
-          onPress={handleStartReviewAll}
-          disabled={stats.unreviewed === 0 || startingReview || isAnalyzing}
-        >
-          {startingReview ? (
-            <ActivityIndicator size="small" color={colors.onAccent} />
-          ) : (
-            <Text style={styles.startButtonText}>Start Review ({stats.unreviewed})</Text>
-          )}
-        </TouchableOpacity>}
-      </View>
-
       {/* Analysis Loading Overlay */}
       {isAnalyzing && (
         <View style={styles.analysisOverlay}>
           <ActivityIndicator size="large" color={colors.accentText} />
-          {analysisProgress && (
-            <>
-              <Text style={styles.analysisPhase}>{analysisProgress.phase}</Text>
-              {analysisProgress.total > 0 && (
-                <>
-                  <Text style={styles.analysisCount}>
-                    {analysisProgress.current} / {analysisProgress.total}
-                  </Text>
-                  <Text style={styles.analysisPercent}>
-                    {Math.round((analysisProgress.current / analysisProgress.total) * 100)}%
-                  </Text>
-                </>
-              )}
-            </>
-          )}
+          {analysisProgress && <Text style={styles.analysisPhase}>{analysisProgress.phase}</Text>}
         </View>
       )}
 
@@ -222,27 +185,10 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
         </View>
       )}
 
-      {!isAnalyzing && view === 'recent' && (
+      {/* Hidden rather than removed, which would cut off an update and lose the place */}
+      <View style={!isAnalyzing && view === 'recent' ? styles.panel : styles.hidden}>
         <RecentGamesPanel navigation={navigation} onReviewGame={handleColorSelected} />
-      )}
-
-      {/* Stats */}
-      {!isAnalyzing && view === 'games' && (
-        <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>{stats.total}</Text>
-            <Text style={styles.statLabel}>Total</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, styles.reviewedColor]}>{stats.reviewed}</Text>
-            <Text style={styles.statLabel}>Reviewed</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, styles.unreviewedColor]}>{stats.unreviewed}</Text>
-            <Text style={styles.statLabel}>Unreviewed</Text>
-          </View>
-        </View>
-      )}
+      </View>
 
       {/* Filter Tabs */}
       {!isAnalyzing && view === 'games' && (
@@ -274,10 +220,24 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
         </View>
       )}
 
+      {!isAnalyzing && view === 'games' && <View style={styles.header}>
+        <TouchableOpacity
+          style={[styles.startButton, stats.unreviewed === 0 && styles.startButtonDisabled]}
+          onPress={handleStartReviewAll}
+          disabled={stats.unreviewed === 0 || startingReview || isAnalyzing}
+        >
+          {startingReview ? (
+            <ActivityIndicator size="small" color={colors.onAccent} />
+          ) : (
+            <Text style={styles.startButtonText}>Start Review ({stats.unreviewed})</Text>
+          )}
+        </TouchableOpacity>
+      </View>}
+
       {/* Game List */}
       {!isAnalyzing && view === 'games' && (
         <>
-          {isLoadingGames ? (
+          {isLoadingGames && allLoadedGames.length === 0 ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.accentText} />
               <Text style={styles.loadingText}>Loading games...</Text>
@@ -392,24 +352,21 @@ export default function GameReviewDashboardScreen({ navigation }: GameReviewDash
 }
 
 const useStyles = createStyles(colors => ({
+  panel: { flex: 1 },
+  hidden: { display: 'none' },
   container: {
     flex: 1,
     backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 8,
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
   },
   startButton: {
     backgroundColor: colors.accent,
@@ -439,43 +396,6 @@ const useStyles = createStyles(colors => ({
     fontWeight: '600',
     marginTop: 16,
     textAlign: 'center',
-  },
-  analysisCount: {
-    color: colors.text,
-    fontSize: 14,
-    marginTop: 8,
-  },
-  analysisPercent: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 10,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  reviewedColor: {
-    color: colors.successText,
-  },
-  unreviewedColor: {
-    color: colors.warningText,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: colors.textSecondary,
-    marginTop: 2,
   },
   tabs: {
     flexDirection: 'row',

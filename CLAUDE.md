@@ -303,6 +303,17 @@ src/
     └── index.ts                # Type exports
 ```
 
+## UI check
+
+`npm run ui-check` (`scripts/ui-check/`) walks the main screens on an emulator in four layouts (phone, small phone, large
+text, landscape) and reports overlaps, cut-off text, anything under the status bar and errors in the app log, with screenshots in
+`ui-check-report/index.html`. It needs a running emulator and, for a debug build, `npm start`.
+
+- Run it after changing a layout; `-- --layout small --screen settings` narrows it down. A full run takes about 12 minutes,
+  because reading one screen takes Android two seconds.
+- **A new screen is a line in `screens.js`.** Steps only navigate: they never save, import or delete.
+- It cannot run while mobile-mcp is connected to the emulator, since both read the screen the same way.
+
 ## Development Commands
 
 ```bash
@@ -425,12 +436,22 @@ opened. `repertoireDeviation.ts` decides the outcome:
 - Only a `missed` outcome (a prepared move not played, landing outside the repertoire) makes
   lines due, at most 5 per miss and once per game. Gaps and lines that ran out are listed only.
 - A position where a line ends has nothing to deviate from, in the engine review too.
-- Usernames are stored in the `playerAccounts` setting, on the device.
+- Usernames are stored in the `playerAccounts` setting, on the device. The store holds them with the latest games,
+  so neither screen reads them again on each visit.
+- **Update** (`updateGames.ts`, here and in the Game List) fetches from where each account's last update stopped
+  (`gamesUpdatedAt`), or the latest 20 games the first time. Bullet is left out.
 - **Lead with what went right.** Lines run 20-30 moves deep, so no game finishes one: success is counted in
   book moves played (`checkGame`), and any miss is shown below that. `highlights.ts` finds personal bests per
   opening (`bookMoveRecords` setting, named by `openings/ecoFamilies.ts`) and remembered moves.
 - A due line played from start to end, in a game after its last review, is rated Good (`creditRows`). Lines not
   due are left alone, so checking the same games again changes nothing.
+
+## Starter repertoires
+
+`services/starter` gives every install a Starter Repertoire for each colour, once
+(`starterInstalled` setting), so a deleted one stays deleted. Edit the text in `starterPgn.ts`; changing it
+does not reach installs that already have it. Their fixed ids (`starterIds.ts`) keep them out of the Free
+limit. They arrive inactive when the user already has repertoires, so they do not change what is "in book".
 
 ## Prepare Against
 
@@ -587,12 +608,13 @@ apply to it too (own process, never `System.loadLibrary`, never behind Pro).
 
 - `cpp/maia/maia.cpp` is a dependency-free C++ port of Maia-3 5M, built by the app's own CMake into
   `libmaia.so`. It knows no chess rules: JS sends the last 8 FENs and the legal moves, it answers
-  with odds, and `maia.ts` draws a move by them (always taking the best would not play like a person).
+  with odds, and `maia.ts` draws a move by them (always taking the best would not play like a person). Moves less than
+  a tenth as likely as the favourite are never drawn: Maia does not calculate, and that tail is where it gave pieces away.
 - The weights are `assets/maia3-5m.bin`, piped into the program's stdin at start. Remake them with
   `scripts/convert-maia.py`; the order there and in `Model::load` must match.
 - `MaiaEngine.kt` starts it on the first move, retries once if Android killed it, and `PlayScreen`
   stops it on leaving.
-- With *Follow master games* the reply comes from `gameCandidates('master')` while that has moves.
+- With *Follow master games* the reply comes from `gameCandidates('master')` while that has moves played at least twice.
 - Rating and that toggle are the `computerOpponent` setting. Ratings are Lichess ratings.
 
 ## Adding a game by hand
@@ -604,7 +626,7 @@ as White and "Opponent" as Black (`nameImported`). Game Review reads the side fr
 (`savedGameColor`), but asks for Analysis Board games and imports that had no names.
 Long-pressing a move on the Analysis Board takes the whole line through it (`getLineThrough`) and
 asks for side, opponent and result (`AddGameModal`). A finished game against Maia needs no
-questions: its button replaces Switch sides once there is a result.
+questions: its button appears once there is a result.
 
 ## Settings tabs
 
@@ -630,8 +652,8 @@ rest. Used by blindfold training and play, and tried out in Settings > Voice.
 
 `BlindfoldBoard` replaces the board while the pieces are hidden (`ChessWorkspace`'s `blindfold`
 prop, which also turns the engine off). **It must react the same to every square**: a dot, a
-highlight or a refused tap that depends on the position tells where the pieces are. Holding a button
-swaps the normal board in, read-only.
+highlight or a refused tap that depends on the position tells where the pieces are. *Show pieces*
+swaps the normal board in, read-only, until it is hidden again.
 
 - `useBlindfold` holds speech, the microphone and peeking for both screens. An impossible move is
   only reported, never counted as a mistake, so it must not reach `processUserMove`. A move the
@@ -643,6 +665,8 @@ swaps the normal board in, read-only.
   `TrainingConfig` and only reads the lines. `readLines` is the loop, `spokenComment` turns moves and
   evaluation signs inside comments into words.
 - **Play** has a Blindfold switch. It is free, like everything on Maia.
+- The microphone stays on from move to move until switched off (`toggleMic`). It waits for the app to finish
+  speaking, drops anything heard while the app spoke, and waits while the app is hidden.
 - Voice, move list, comments and pause are the `blindfold` setting. Speed belongs to `voice`, and is
   offered wherever the pieces are hidden: Play's gear, training's ••• menu and the Listen screen.
 
@@ -861,11 +885,11 @@ Things worth knowing about the individual values:
 - **`recommended` scores by mistake rate**, with a never-drilled line pinned at
   `UNSEEN_LINE_SCORE` (0.5) so new material ranks above lines you mostly get right and below
   ones you are actively failing. Ties break on how overdue. The dashboard surfaces the same
-  signal as "Struggling With" / "Never Drilled".
+  signal as "Struggling" and the count beside "New lines".
 - **`from-position` trims each line** to start at the given FEN (`trimLineToPosition`) and
   drops lines that never reach it. The line keeps its id, so the scheduler still treats the
-  drill as evidence about that same line. Seeded from the Analysis Board's "Drill from this
-  position", which hands the FEN to the dashboard — the repertoire is still chosen there,
+  drill as evidence about that same line. Seeded from the Analysis Board's "Drill from
+  here" (Find Position tab), which hands the FEN to the dashboard — the repertoire is still chosen there,
   because a position usually sits in several.
 - **`semi-learn` reads and writes `seen_moves`.** A move is marked seen on the first
   *correct* answer and the row is deleted on a mistake, so the arrow comes back. Full `learn`
@@ -1156,6 +1180,7 @@ still avoid adding them to touch handlers, which is where they measurably lag th
 ```bash
 npm test                          # Run all tests once
 npm run test:watch                # Run tests in watch mode
+CORPUS_PART=1/5 npm test -- corpus  # A fifth of the sample books; run 1/5 to 5/5 side by side
 npm test -- <filename>            # Run specific test file
 npm test -- --coverage            # Generate coverage report
 ```

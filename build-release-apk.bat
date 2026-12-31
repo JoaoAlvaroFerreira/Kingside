@@ -33,11 +33,11 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
-echo [3/3] Building release APK...
+echo [3/3] Building release APK and Play bundle...
 cd android
 REM Explicit .\ prefix — bare "gradlew" fails to resolve under some
 REM shells/sandboxes that hand off to cmd.exe (see release.bat note).
-call .\gradlew assembleRelease
+call .\gradlew assembleRelease bundleRelease
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR: Build failed. Check the output above.
     cd ..
@@ -50,6 +50,7 @@ echo.
 echo ========================================
 echo Build complete!
 echo APK: android\app\build\outputs\apk\release\app-release.apk
+echo Play bundle: android\app\build\outputs\bundle\release\app-release.aab
 echo ========================================
 
 if %INTERACTIVE%==0 exit /b 0

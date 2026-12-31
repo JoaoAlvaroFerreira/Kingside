@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, Alert, Platform, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -603,6 +603,10 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     }
   };
 
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: getTitle() });
+  }, [navigation, target]);
+
   /**
    * Import a prebuilt opening book (.kbook).
    *
@@ -669,8 +673,6 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
 
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.title}>{getTitle()}</Text>
-
       {(isImporting || fileSelected) && (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accentText} />
@@ -757,10 +759,6 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
               {/* A book is a prebuilt frequency index, not games to parse — a corpus far
                   too large to import as PGN arrives this way instead. */}
               <Text style={styles.sectionTitle} onLongPress={() => setShowBookFile(true)}>Opening Book</Text>
-              <Text style={styles.bookHint}>
-                A book is a move-frequency index over a whole account — far more games than
-                can be imported one by one. Its moves join the Master arrows on the board.
-              </Text>
               <ProTouchable
                 feature="openingBooks"
                 style={styles.lichessButton}
@@ -913,8 +911,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
                       {bothColors && <Icon name="check" color={colors.onAccent} size={14} strokeWidth={3} />}
                     </View>
                     <Text style={styles.optionLabel}>
-                      Both colors (split by chapter orientation; untagged chapters use &quot;Playing as&quot;)
-                    </Text>
+                      Both colours</Text>
                   </TouchableOpacity>
                 </>
               )}
@@ -1014,12 +1011,6 @@ const useStyles = createStyles(colors => ({
     flex: 1,
     padding: 10,
     backgroundColor: colors.surface,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: colors.text,
-    marginBottom: 12,
   },
   input: {
     backgroundColor: colors.surfaceRaised,
@@ -1162,12 +1153,6 @@ const useStyles = createStyles(colors => ({
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
-  },
-  bookHint: {
-    color: colors.textMuted,
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 10,
   },
   inlineRow: {
     flexDirection: 'row',

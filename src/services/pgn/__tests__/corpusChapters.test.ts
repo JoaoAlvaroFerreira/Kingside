@@ -4,14 +4,14 @@ import * as path from 'path';
 import { PGNService } from '../PGNService';
 import { buildChapters } from '../buildChapters';
 import { LineExtractor } from '@services/training/LineExtractor';
-import { pgnFiles, readPgn, corpusRoot } from './corpus';
+import { corpusFiles, readPgn, corpusRoot } from './corpus';
 
 (fs.existsSync(corpusRoot) ? describe : describe.skip)('sample PGN corpus chapters', () => {
   it('builds every file', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     jest.spyOn(console, 'log').mockImplementation(() => {});
     const report: string[] = [];
-    for (const file of pgnFiles(corpusRoot)) {
+    for (const file of corpusFiles()) {
       const { games } = PGNService.parsePgn(readPgn(file));
       const started = Date.now();
       // The side is the user's choice at import; here, whichever finds more to drill

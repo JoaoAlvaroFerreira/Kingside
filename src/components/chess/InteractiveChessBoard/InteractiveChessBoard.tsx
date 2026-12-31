@@ -43,6 +43,9 @@ interface InteractiveChessBoardProps {
   nagBadge?: { square: string; symbol: string };
 }
 
+/** Drawn inside the board's size, so the squares share what is left of it. */
+const BORDER = 2;
+
 const squareToCenterPixel = (square: string, squareSize: number, orientation: 'white' | 'black') => {
   const file = square.charCodeAt(0) - 97;
   const rank = parseInt(square[1]) - 1;
@@ -202,7 +205,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
   const { width, height } = useWindowDimensions();
 
   const boardSize = boardSizePixels || Math.min(Math.min(width, height) - 40, 480);
-  const squareSize = boardSize / 8;
+  const squareSize = (boardSize - 2 * BORDER) / 8;
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [validMoves, setValidMoves] = useState<string[]>([]);
@@ -312,7 +315,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
 
   const handleLayout = useCallback(() => {
     boardRef.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
-      boardOrigin.current = { x: pageX, y: pageY };
+      boardOrigin.current = { x: pageX + BORDER, y: pageY + BORDER };
     });
   }, []);
 
@@ -395,7 +398,7 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
     const board = boardRef.current;
     if (!board) return;
     board.measure((_x, _y, _w, _h, pageX, pageY) => {
-      boardOrigin.current = { x: pageX, y: pageY };
+      boardOrigin.current = { x: pageX + BORDER, y: pageY + BORDER };
       action();
     });
   }, []);
@@ -718,8 +721,8 @@ export const InteractiveChessBoard: React.FC<InteractiveChessBoardProps> = ({
                   styles.nagBadge,
                   {
                     position: 'absolute',
-                    left: badgeX - 10,
-                    top: badgeY - 10,
+                    left: badgeX - 10 + BORDER,
+                    top: badgeY - 10 + BORDER,
                   },
                 ]}
               >
@@ -754,7 +757,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   board: {
-    borderWidth: 2,
+    borderWidth: BORDER,
     borderColor: '#000',
     overflow: 'hidden',
     position: 'relative',
@@ -805,8 +808,8 @@ const styles = StyleSheet.create({
   },
   arrowOverlay: {
     position: 'absolute',
-    top: 0,
-    left: 0,
+    top: BORDER,
+    left: BORDER,
     zIndex: 50,
   },
   draggingPiece: {

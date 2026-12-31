@@ -155,13 +155,13 @@ export default function GameReviewScreen({ navigation, route: _route }: GameRevi
         return colors.warningText;
       case 'repertoire-deviation':
       case 'opponent-novelty':
-        return '#8e24aa';
+        return colors.deviationText;
       case 'transposition':
         return colors.successText;
       case 'brilliant':
         return colors.successText;
       default:
-        return '#fff';
+        return colors.text;
     }
   };
 
@@ -610,7 +610,7 @@ const useStyles = createStyles(colors => ({
     justifyContent: 'center',
   },
   keyMoveBadgeText: {
-    color: colors.text,
+    color: colors.background,
     fontSize: 8,
     fontWeight: '700',
   },
@@ -700,7 +700,7 @@ const useStyles = createStyles(colors => ({
     borderTopColor: colors.border,
   },
   deviationTitle: {
-    color: '#8e24aa',
+    color: colors.deviationText,
     fontSize: 10,
     fontWeight: '600',
     marginBottom: 2,
@@ -738,7 +738,7 @@ const useStyles = createStyles(colors => ({
     borderRadius: 6,
   },
   keyMoveReasonText: {
-    color: colors.text,
+    color: colors.background,
     fontSize: 8,
     fontWeight: '600',
     textTransform: 'capitalize',

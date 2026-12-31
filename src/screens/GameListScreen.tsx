@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, FlatList, Alert, Platform, ActivityIndicator } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useStore } from '@store';
 import { UserGame, MasterGame } from '@types';
 import { DatabaseService } from '@services/database/DatabaseService';
 import { useFocusEffect } from '@react-navigation/native';
+import { runInBackground } from '@services/background/backgroundWork';
+import { updateMyGames } from '@services/gameReview/updateGames';
 import { createStyles, useColors } from '@/theme';
 
 interface GameListScreenProps {
@@ -13,16 +15,25 @@ interface GameListScreenProps {
 
 type TabType = 'my-games' | 'master-games';
 
+interface LoadedGames {
+  items: (UserGame | MasterGame)[];
+  page: number;
+  hasMore: boolean;
+}
+
 export default function GameListScreen({ navigation }: GameListScreenProps) {
   const styles = useStyles();
   const colors = useColors();
   const [activeTab, setActiveTab] = useState<TabType>('my-games');
-  const [games, setGames] = useState<(UserGame | MasterGame)[]>([]);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [isLoadingGames, setIsLoadingGames] = useState(false);
+  const [lists, setLists] = useState<Partial<Record<TabType, LoadedGames>>>({});
+  const loading = useRef(new Set<TabType>());
   const [isRefreshing, setIsRefreshing] = useState(false);
+  /** What the last update brought, until the screen is left. */
+  const [updated, setUpdated] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
 
+  const accounts = useStore(s => s.playerAccounts);
+  const updating = useStore(s => s.updatingGames);
   const userGamesCount = useStore(s => s.userGamesCount);
   const masterGamesCount = useStore(s => s.masterGamesCount);
   const deleteUserGame = useStore(s => s.deleteUserGame);
@@ -34,51 +45,62 @@ export default function GameListScreen({ navigation }: GameListScreenProps) {
 
   const totalCount = activeTab === 'my-games' ? userGamesCount : masterGamesCount;
 
-  // Load initial page when tab changes
-  useEffect(() => {
-    loadGames(0, true);
-  }, [activeTab]);
+  const list = lists[activeTab];
+  const games = list?.items ?? [];
 
-  // Refresh when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      refreshGames();
-    }, [activeTab])
-  );
-
-  const loadGames = async (page: number, replace: boolean = false) => {
-    if (isLoadingGames) return;
-
-    setIsLoadingGames(true);
+  const loadGames = async (tab: TabType, page: number) => {
+    if (loading.current.has(tab)) return;
+    loading.current.add(tab);
     try {
-      const result = activeTab === 'my-games'
+      const { items, hasMore } = tab === 'my-games'
         ? await DatabaseService.getUserGames(page)
         : await DatabaseService.getMasterGames(page);
-
-      setGames(prev => replace ? result.items : [...prev, ...result.items]);
-      setHasMore(result.hasMore);
-      setCurrentPage(page);
+      setLists(prev => ({
+        ...prev,
+        [tab]: { items: page === 0 ? items : [...(prev[tab]?.items ?? []), ...items], page, hasMore },
+      }));
     } catch (error) {
       console.error('Failed to load games:', error);
     } finally {
-      setIsLoadingGames(false);
+      loading.current.delete(tab);
     }
   };
 
+  // Only when games came or went: each tab keeps its list, so coming back shows it at once
+  useEffect(() => { void loadGames('my-games', 0); }, [userGamesCount]);
+  useEffect(() => { void loadGames('master-games', 0); }, [masterGamesCount]);
+
+  useFocusEffect(useCallback(() => () => setUpdated(null), []));
+  useEffect(() => () => abort.current?.abort(), []);
+
   const refreshGames = async () => {
     setIsRefreshing(true);
-    if (activeTab === 'my-games') {
-      await refreshUserGamesCount();
-    } else {
-      await refreshMasterGamesCount();
-    }
-    await loadGames(0, true);
+    await (activeTab === 'my-games' ? refreshUserGamesCount() : refreshMasterGamesCount());
+    await loadGames(activeTab, 0);
     setIsRefreshing(false);
   };
 
   const loadMoreGames = () => {
-    if (hasMore && !isLoadingGames) {
-      loadGames(currentPage + 1, false);
+    if (list?.hasMore) void loadGames(activeTab, list.page + 1);
+  };
+
+  const handleUpdate = async () => {
+    if (!Object.values(accounts).some(name => name?.trim())) {
+      Alert.alert('Add your account', 'Enter your username in Game Review first.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open', onPress: () => navigation.navigate('GameReviewDashboard') },
+      ]);
+      return;
+    }
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      const added = await runInBackground('Updating games', () => updateMyGames(accounts, controller.signal));
+      setUpdated(added > 0 ? `${added} new` : 'Up to date');
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        Alert.alert('Could not update', error instanceof Error ? error.message : String(error));
+      }
     }
   };
 
@@ -198,28 +220,30 @@ export default function GameListScreen({ navigation }: GameListScreenProps) {
 
       {/* Header with import and delete all buttons */}
       <View style={styles.header}>
-        <Text style={styles.count}>{totalCount} game{totalCount !== 1 ? 's' : ''}</Text>
+        <Text style={styles.count}>{totalCount} game{totalCount !== 1 ? 's' : ''}{activeTab === 'my-games' && updated && ` · ${updated}`}</Text>
         <View style={styles.headerButtons}>
           {games.length > 0 && (
             <TouchableOpacity style={styles.deleteAllButton} onPress={handleDeleteAll}>
               <Text style={styles.deleteAllButtonText}>Delete All</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.importButton} onPress={handleImport}>
-            <Text style={styles.importButtonText}>+ Import</Text>
+          <TouchableOpacity style={styles.updateButton} onPress={handleImport}>
+            <Text style={styles.updateButtonText}>+ Import</Text>
           </TouchableOpacity>
+          {activeTab === 'my-games' && (
+            <TouchableOpacity style={styles.importButton} onPress={handleUpdate} disabled={updating}>
+              {updating
+                ? <ActivityIndicator size="small" color={colors.onAccent} />
+                : <Text style={styles.importButtonText}>Update</Text>}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
       {/* Game list */}
-      {games.length === 0 ? (
+      {!list ? null : games.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>No Games Yet</Text>
-          <Text style={styles.emptySubtitle}>
-            {activeTab === 'my-games'
-              ? 'Import your own games to track positions and learn from mistakes'
-              : 'Import master games to see how the best players handle key positions'}
-          </Text>
           <TouchableOpacity style={styles.emptyButton} onPress={handleImport}>
             <Text style={styles.emptyButtonText}>Import Games</Text>
           </TouchableOpacity>
@@ -233,7 +257,7 @@ export default function GameListScreen({ navigation }: GameListScreenProps) {
           refreshing={isRefreshing}
           onRefresh={refreshGames}
           ListFooterComponent={
-            isLoadingGames ? (
+            list.hasMore ? (
               <View style={styles.loadingFooter}>
                 <ActivityIndicator size="small" color={colors.accentText} />
                 <Text style={styles.loadingFooterText}>Loading more games...</Text>
@@ -332,18 +356,13 @@ const useStyles = createStyles(colors => ({
     fontSize: 11,
     fontWeight: '600',
   },
-  lichessButton: {
+  updateButton: {
     backgroundColor: colors.control,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
-    minWidth: 64,
-    alignItems: 'center',
   },
-  lichessButtonDisabled: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  lichessButtonText: {
+  updateButtonText: {
     color: colors.text,
     fontSize: 11,
     fontWeight: '600',
@@ -370,12 +389,6 @@ const useStyles = createStyles(colors => ({
     fontWeight: 'bold',
     color: colors.text,
     marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: 10,
   },
   emptyButton: {
     backgroundColor: colors.accent,

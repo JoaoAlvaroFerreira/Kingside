@@ -38,6 +38,8 @@ export function MoveNavBar({
 
   return (
     <View style={styles.navigation}>
+      {/* Takes what room is left, so the arrows are centred where there is enough of it */}
+      <View style={styles.side} />
       <View style={styles.navButtons}>
         {buttons.map(({ icon, label, onPress, enabled }) => (
           <TouchableOpacity
@@ -51,11 +53,13 @@ export function MoveNavBar({
           </TouchableOpacity>
         ))}
       </View>
-      {onSettingsPress && (
-        <TouchableOpacity style={styles.settingsButton} onPress={onSettingsPress} accessibilityLabel="Board options">
-          <Icon name="settings" color={colors.text} size={22} />
-        </TouchableOpacity>
-      )}
+      <View style={[styles.side, onSettingsPress && styles.settings]}>
+        {onSettingsPress && (
+          <TouchableOpacity style={styles.settingsButton} onPress={onSettingsPress} accessibilityLabel="Board options">
+            <Icon name="settings" color={colors.text} size={22} />
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -81,9 +85,13 @@ const useStyles = createStyles(colors => ({
   navButtonDisabled: {
     opacity: 0.4,
   },
+  side: { flex: 1 },
+  settings: {
+    // The gear and a gap: without a minimum it would shrink under the arrows
+    minWidth: 58,
+    alignItems: 'flex-end',
+  },
   settingsButton: {
-    position: 'absolute',
-    right: 0,
     backgroundColor: colors.control,
     paddingHorizontal: 16,
     paddingVertical: 8,

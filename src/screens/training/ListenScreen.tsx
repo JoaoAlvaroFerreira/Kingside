@@ -117,7 +117,7 @@ export default function ListenScreen({ navigation, route }: ListenScreenProps) {
         <Control icon="last" name="Next line" disabled={place.line === lines.length - 1} onPress={() => goToLine(place.line + 1)} />
       </View>
       <View style={styles.row}>
-        <PeekButton onPeek={setPeeking} />
+        <PeekButton peeking={peeking} onPeek={setPeeking} />
       </View>
       <View style={styles.chips}>
         <Toggle

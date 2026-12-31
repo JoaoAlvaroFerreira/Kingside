@@ -92,10 +92,10 @@ export default function PlayScreen({ navigation, route }: PlayScreenProps) {
     } catch { /* not a legal move */ }
   };
 
-  const blind = useBlindfold(fen, handleMove);
-  const { say } = blind;
   // The game is over, so there is nothing left to give away
   const isBlindfold = hidden && !result;
+  const blind = useBlindfold(fen, handleMove, { active: isBlindfold, canMove: yourTurn });
+  const { say } = blind;
   useKeepAwakeWhile(isBlindfold);
   // Read when the reply arrives, so switching meanwhile does not make the computer start over
   const hiddenRef = useRef(hidden);
@@ -127,16 +127,19 @@ export default function PlayScreen({ navigation, route }: PlayScreenProps) {
   // The engine holds tens of megabytes; it starts again by itself when next needed
   useFocusEffect(useCallback(() => stopMaia, []));
 
-  const newGame = () => {
+  const startGame = (side: RepertoireColor) => {
     setMoveTree(buildTree(params));
+    setPlayAs(side);
     setLastSource(null);
     setFailed(false);
   };
 
-  const switchSides = () => {
-    setPlayAs(side => (side === 'white' ? 'black' : 'white'));
-    setFailed(false);
-  };
+  // From a position the side came with it, so there is nothing to ask
+  const newGame = () => (params ? startGame(playAs) : Alert.alert('New game', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'White', onPress: () => startGame('white') },
+    { text: 'Black', onPress: () => startGame('black') },
+  ]));
 
   const analyse = () => navigation?.dispatch(StackActions.push('LineAnalysis', {
     line: { moves: moveTree.getCurrentPath().map(n => n.san), startFen: moveTree.getStartFen() },
@@ -189,16 +192,15 @@ export default function PlayScreen({ navigation, route }: PlayScreenProps) {
       </View>
       <View style={styles.actions}>
         <Action label={params ? 'Restart' : 'New game'} onPress={newGame} />
-        {!result ? <Action label="Switch sides" onPress={switchSides} />
-          : savedAt === nodeId ? <Action label="Added ✓" onPress={addToMyGames} disabled />
-          : <Action label="Add to My Games" onPress={addToMyGames} />}
+        {Boolean(result) && (savedAt === nodeId
+          ? <Action label="Added ✓" onPress={addToMyGames} disabled />
+          : <Action label="Add to My Games" onPress={addToMyGames} />)}
         <Action label="Analyse" onPress={analyse} disabled={flatMoves.length === 0} />
       </View>
       {isBlindfold ? <>
         <BlindfoldPanel
           blindfold={blind}
           announcement={lastMove ? announceMoves([lastMove]) : { text: 'Starting position', speech: '' }}
-          canMove={yourTurn}
           soFar={announceMoves(moveTree.getCurrentPath()).speech}
         />
         {showMoveList && (

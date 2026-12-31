@@ -52,3 +52,6 @@ example_pgns/
 
 # Copyrighted sample files, never committed
 Phone PGNs/
+
+# npm run ui-check
+ui-check-report/
