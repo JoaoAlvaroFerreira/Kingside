@@ -84,6 +84,7 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 ## App content answers
 
 - **Privacy policy:** https://joaoalvaroferreira.github.io/Kingside/privacy.html
+- **Terms of service** (asked of traders): https://joaoalvaroferreira.github.io/Kingside/terms.html. Add payments when Pro goes on sale.
 - **App access:** everything is available without a login. **Ads:** none. **Target age:** 13 and over.
 - **Content rating:** no violence, gambling, user chat or shared content.
 - **Data safety:** collects data, yes, because Google counts anything that leaves the device. Encrypted in transit, yes. No
