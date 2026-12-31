@@ -26,6 +26,7 @@ class MainApplication : Application(), ReactApplication {
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
               add(BackgroundWorkPackage())
+              add(FileCopyPackage())
               add(LineCompleteSoundPackage())
               add(MaiaPackage())
               add(TrainingReminderPackage())

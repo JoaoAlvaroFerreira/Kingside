@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
-import { saveToFolder } from './saveToFolder';
+import { copyToFolder } from './saveToFolder';
 import { DatabaseService } from '@services/database/DatabaseService';
 
 export interface BackupResult {
@@ -33,11 +33,7 @@ class BackupServiceClass {
       }
 
       const name = backupFileName();
-      const encoding = FileSystem.EncodingType.Base64;
-      const saved = await saveToFolder(
-        name, () => FileSystem.readAsStringAsync(dbPath, { encoding }), encoding
-      );
-      if (!saved) return { status: 'cancelled', message: 'Export cancelled.' };
+      if (!(await copyToFolder(name, dbPath))) return { status: 'cancelled', message: 'Export cancelled.' };
 
       const sizeMb = ((info as { size?: number }).size ?? 0) / (1024 * 1024);
       return { status: 'ok', message: `Saved ${name} (${sizeMb.toFixed(1)} MB).` };
@@ -50,7 +46,7 @@ class BackupServiceClass {
   /**
    * Replace the live database with a previously exported file.
    *
-   * The connection is closed and the sidecars deleted before the copy, because
+   * The connection is closed and the sidecars deleted before the swap, because
    * a stale -wal alongside a swapped-in .db would corrupt the result. The
    * caller is responsible for re-running store initialization afterwards.
    */
@@ -81,7 +77,9 @@ class BackupServiceClass {
       await DatabaseService.close();
       await DatabaseService.deleteDatabase();
 
-      await FileSystem.copyAsync({ from: source.uri, to: DatabaseService.databaseFilePath });
+      // The picker already made a copy, so it is moved: that is instant, while a second copy of a
+      // large file can be cut short by Android closing the app, with the old data already gone.
+      await FileSystem.moveAsync({ from: source.uri, to: DatabaseService.databaseFilePath });
 
       return { status: 'ok', message: `Restored from ${source.name ?? 'backup'}.` };
     } catch (e) {

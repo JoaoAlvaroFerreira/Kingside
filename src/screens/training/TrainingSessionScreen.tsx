@@ -679,6 +679,81 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
     ? Math.min(width * 0.45, height - HEADER_HEIGHT - 16)
     : undefined;
 
+  const notes = (
+    <>
+      {/* Comment Boxes (learn and semi-learn) */}
+      {showsComments && (opponentComment || currentComment) && (
+        <View>
+          {opponentComment && (
+            <ScrollView
+              style={[styles.commentBox, styles.commentBoxOpponent]}
+              contentContainerStyle={{ paddingBottom: 10 }}
+              nestedScrollEnabled
+            >
+              {(opponentComment && currentComment) && (
+                <Text style={styles.commentLabel}>{"Opponent's move:"}</Text>
+              )}
+              <Text style={styles.commentText}>{opponentComment}</Text>
+            </ScrollView>
+          )}
+          {currentComment && (
+            <ScrollView
+              style={styles.commentBox}
+              contentContainerStyle={{ paddingBottom: 10 }}
+              nestedScrollEnabled
+            >
+              {(opponentComment && currentComment) && (
+                <Text style={styles.commentLabel}>Your move:</Text>
+              )}
+              <Text style={styles.commentText}>{currentComment}</Text>
+            </ScrollView>
+          )}
+        </View>
+      )}
+
+      {/* Feedback */}
+      {feedback && (
+        <View style={[
+          styles.feedbackContainer,
+          feedback === 'incorrect' && styles.feedbackIncorrect,
+          feedback === 'alternative' && styles.feedbackAlternative,
+        ]}>
+          <Text style={styles.feedbackText}>
+            {feedback === 'correct' ? 'Correct!' : feedback === 'alternative' ? 'Alternative!' : 'Try Again'}
+          </Text>
+          {(feedback === 'incorrect' || feedback === 'alternative') && expectedMove && (
+            <Text style={styles.suggestionText}>
+              {feedback === 'alternative' ? 'This line expects:' : 'Correct move:'} {expectedMove}
+            </Text>
+          )}
+        </View>
+      )}
+
+      {/* A passed line advances by itself; only Learn and a failed line stop here */}
+      {session.awaitingRating && !inAlternatives && (guidance === 'learn' || lineFailed) && (
+        <View style={styles.lineEndContainer}>
+          <View style={styles.lineEndButtons}>
+            <TouchableOpacity
+              style={[styles.lineEndButton, styles.lineEndRetry]}
+              onPress={lineFailed ? handleRetry : handleRepeatVariation}
+            >
+              <Text style={styles.lineEndButtonText}>{lineFailed ? 'Retry' : 'Repeat'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.lineEndButton, styles.lineEndNext]}
+              onPress={finishLine}
+            >
+              <Text style={styles.lineEndButtonText}>Next</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity style={styles.analyseLineButton} onPress={handleAnalyseLine}>
+            <Text style={styles.analyseLineText}>Analyse on Board</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <SessionMenu
@@ -759,7 +834,7 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
 
           {/* Variation Selector */}
           {isWideScreen && (
-            <View style={{ flex: 1, maxHeight: maxBoardSize || undefined }}>
+            <View style={{ flex: 1, height: maxBoardSize }}>
               {blindfoldPanel}
               {showsLines &&
               <VariationSelector
@@ -773,82 +848,15 @@ export default function TrainingSessionScreen({ navigation, route }: TrainingSes
                 holdbackCount={session.holdbackLines.length}
                 onLoadMore={handleLoadMore}
               />}
+              {/* Under the board they would be off the screen */}
+              <ScrollView style={styles.notesWide} nestedScrollEnabled>{notes}</ScrollView>
             </View>
           )}
         </View>
 
         {!isWideScreen && blindfoldPanel}
 
-        {/* Comment Boxes (learn and semi-learn) */}
-        {showsComments && (opponentComment || currentComment) && (
-          <View>
-            {opponentComment && (
-              <ScrollView
-                style={[styles.commentBox, styles.commentBoxOpponent]}
-                contentContainerStyle={{ paddingBottom: 10 }}
-                nestedScrollEnabled
-              >
-                {(opponentComment && currentComment) && (
-                  <Text style={styles.commentLabel}>{"Opponent's move:"}</Text>
-                )}
-                <Text style={styles.commentText}>{opponentComment}</Text>
-              </ScrollView>
-            )}
-            {currentComment && (
-              <ScrollView
-                style={styles.commentBox}
-                contentContainerStyle={{ paddingBottom: 10 }}
-                nestedScrollEnabled
-              >
-                {(opponentComment && currentComment) && (
-                  <Text style={styles.commentLabel}>Your move:</Text>
-                )}
-                <Text style={styles.commentText}>{currentComment}</Text>
-              </ScrollView>
-            )}
-          </View>
-        )}
-
-        {/* Feedback — directly below board so it's always visible */}
-        {feedback && (
-          <View style={[
-            styles.feedbackContainer,
-            feedback === 'incorrect' && styles.feedbackIncorrect,
-            feedback === 'alternative' && styles.feedbackAlternative,
-          ]}>
-            <Text style={styles.feedbackText}>
-              {feedback === 'correct' ? 'Correct!' : feedback === 'alternative' ? 'Alternative!' : 'Try Again'}
-            </Text>
-            {(feedback === 'incorrect' || feedback === 'alternative') && expectedMove && (
-              <Text style={styles.suggestionText}>
-                {feedback === 'alternative' ? 'This line expects:' : 'Correct move:'} {expectedMove}
-              </Text>
-            )}
-          </View>
-        )}
-
-        {/* A passed line advances by itself; only Learn and a failed line stop here */}
-        {session.awaitingRating && !inAlternatives && (guidance === 'learn' || lineFailed) && (
-          <View style={styles.lineEndContainer}>
-            <View style={styles.lineEndButtons}>
-              <TouchableOpacity
-                style={[styles.lineEndButton, styles.lineEndRetry]}
-                onPress={lineFailed ? handleRetry : handleRepeatVariation}
-              >
-                <Text style={styles.lineEndButtonText}>{lineFailed ? 'Retry' : 'Repeat'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.lineEndButton, styles.lineEndNext]}
-                onPress={finishLine}
-              >
-                <Text style={styles.lineEndButtonText}>Next</Text>
-              </TouchableOpacity>
-            </View>
-            <TouchableOpacity style={styles.analyseLineButton} onPress={handleAnalyseLine}>
-              <Text style={styles.analyseLineText}>Analyse on Board</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {!isWideScreen && <View style={styles.notesNarrow}>{notes}</View>}
 
         {/* Variation Selector (narrow screens) */}
         {!isWideScreen && showsLines && (
@@ -988,8 +996,14 @@ const useStyles = createStyles(colors => ({
     marginTop: 8,
     height: 300,
   },
-  commentBox: {
+  notesNarrow: {
     marginHorizontal: 12,
+  },
+  notesWide: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  commentBox: {
     marginTop: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1017,7 +1031,6 @@ const useStyles = createStyles(colors => ({
     letterSpacing: 0.5,
   },
   feedbackContainer: {
-    marginHorizontal: 12,
     marginTop: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1043,7 +1056,6 @@ const useStyles = createStyles(colors => ({
     opacity: 0.9,
   },
   lineEndContainer: {
-    marginHorizontal: 12,
     marginTop: 8,
     padding: 12,
     backgroundColor: colors.surface,

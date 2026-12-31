@@ -1,16 +1,20 @@
-jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+const mockCopyToDocument = jest.fn();
+jest.mock('react-native', () => ({
+  Platform: { OS: 'android' },
+  NativeModules: { FileCopy: { copyToDocument: (...args: unknown[]) => mockCopyToDocument(...args) } },
+}));
 
 const mockFs = {
   documentDirectory: 'file:///mock-documents/',
   EncodingType: { Base64: 'base64' },
   getInfoAsync: jest.fn(),
   readAsStringAsync: jest.fn(),
-  writeAsStringAsync: jest.fn().mockResolvedValue(undefined),
-  copyAsync: jest.fn().mockResolvedValue(undefined),
+  moveAsync: jest.fn().mockResolvedValue(undefined),
   deleteAsync: jest.fn().mockResolvedValue(undefined),
   StorageAccessFramework: {
     requestDirectoryPermissionsAsync: jest.fn(),
     createFileAsync: jest.fn().mockResolvedValue('content://target/kingside.db'),
+    deleteAsync: jest.fn().mockResolvedValue(undefined),
   },
 };
 jest.mock('expo-file-system/legacy', () => mockFs);
@@ -40,7 +44,7 @@ beforeEach(() => {
 describe('exportDatabase', () => {
   beforeEach(() => {
     mockFs.getInfoAsync.mockResolvedValue({ exists: true, size: 2 * 1024 * 1024 });
-    mockFs.readAsStringAsync.mockResolvedValue('ZGF0YQ==');
+    mockCopyToDocument.mockResolvedValue(null);
     mockFs.StorageAccessFramework.requestDirectoryPermissionsAsync.mockResolvedValue({
       granted: true,
       directoryUri: 'content://picked-dir',
@@ -49,14 +53,14 @@ describe('exportDatabase', () => {
 
   // With WAL enabled the newest commits live in the -wal sidecar; copying the
   // .db without checkpointing first silently drops them.
-  it('checkpoints the WAL before reading the database file', async () => {
+  it('checkpoints the WAL before copying the database file', async () => {
     const result = await BackupService.exportDatabase();
 
     expect(result.status).toBe('ok');
     expect(mockDb.checkpoint).toHaveBeenCalled();
     const checkpointOrder = mockDb.checkpoint.mock.invocationCallOrder[0];
-    const readOrder = mockFs.readAsStringAsync.mock.invocationCallOrder[0];
-    expect(checkpointOrder).toBeLessThan(readOrder);
+    const copyOrder = mockCopyToDocument.mock.invocationCallOrder[0];
+    expect(checkpointOrder).toBeLessThan(copyOrder);
   });
 
   it('writes nothing when the user declines the folder picker', async () => {
@@ -67,7 +71,26 @@ describe('exportDatabase', () => {
     const result = await BackupService.exportDatabase();
 
     expect(result.status).toBe('cancelled');
-    expect(mockFs.writeAsStringAsync).not.toHaveBeenCalled();
+    expect(mockCopyToDocument).not.toHaveBeenCalled();
+  });
+
+  // A large database does not fit in memory as a string
+  it('copies the file without reading it into memory', async () => {
+    await BackupService.exportDatabase();
+
+    expect(mockCopyToDocument).toHaveBeenCalledWith(
+      mockDb.databaseFilePath, 'content://target/kingside.db'
+    );
+    expect(mockFs.readAsStringAsync).not.toHaveBeenCalled();
+  });
+
+  it('removes the unfinished file when the copy fails', async () => {
+    mockCopyToDocument.mockRejectedValue(new Error('No space left'));
+
+    const result = await BackupService.exportDatabase();
+
+    expect(result).toEqual({ status: 'error', message: 'Export failed: No space left' });
+    expect(mockFs.StorageAccessFramework.deleteAsync).toHaveBeenCalledWith('content://target/kingside.db');
   });
 
   it('reports an error rather than writing an empty file when no database exists', async () => {
@@ -96,16 +119,16 @@ describe('importDatabase', () => {
     const result = await BackupService.importDatabase();
 
     expect(result.status).toBe('ok');
-    expect(mockFs.copyAsync).toHaveBeenCalledWith({
+    expect(mockFs.moveAsync).toHaveBeenCalledWith({
       from: 'file:///cache/backup.db',
       to: mockDb.databaseFilePath,
     });
     // Replacing the file under a live connection, or leaving a stale -wal
     // sidecar next to a swapped-in .db, corrupts the database.
     expect(mockDb.close.mock.invocationCallOrder[0])
-      .toBeLessThan(mockFs.copyAsync.mock.invocationCallOrder[0]);
+      .toBeLessThan(mockFs.moveAsync.mock.invocationCallOrder[0]);
     expect(mockDb.deleteDatabase.mock.invocationCallOrder[0])
-      .toBeLessThan(mockFs.copyAsync.mock.invocationCallOrder[0]);
+      .toBeLessThan(mockFs.moveAsync.mock.invocationCallOrder[0]);
   });
 
   // The destructive-mistake guard: picking the wrong file must not wipe the DB.
@@ -117,7 +140,7 @@ describe('importDatabase', () => {
 
     expect(result.status).toBe('error');
     expect(mockDb.deleteDatabase).not.toHaveBeenCalled();
-    expect(mockFs.copyAsync).not.toHaveBeenCalled();
+    expect(mockFs.moveAsync).not.toHaveBeenCalled();
   });
 
   it('does nothing when the picker is cancelled', async () => {
@@ -127,7 +150,7 @@ describe('importDatabase', () => {
 
     expect(result.status).toBe('cancelled');
     expect(mockDb.deleteDatabase).not.toHaveBeenCalled();
-    expect(mockFs.copyAsync).not.toHaveBeenCalled();
+    expect(mockFs.moveAsync).not.toHaveBeenCalled();
   });
 
   // Without atob the header cannot be checked; refusing a genuine backup then
@@ -140,6 +163,6 @@ describe('importDatabase', () => {
     const result = await BackupService.importDatabase();
 
     expect(result.status).toBe('ok');
-    expect(mockFs.copyAsync).toHaveBeenCalled();
+    expect(mockFs.moveAsync).toHaveBeenCalled();
   });
 });

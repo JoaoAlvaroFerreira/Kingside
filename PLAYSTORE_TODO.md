@@ -12,8 +12,8 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 - [ ] With accounts (1.1): in-app and web account deletion
 - [ ] Declare the `dataSync` foreground service in the Play Console
 - [x] Pro subscription: local limits and paywall screen
-- [ ] Play Billing through RevenueCat (`AUTH_DESIGN.md`), then set `RELEASE_TIER` to follow it
-- [ ] Show the RevenueCat app user ID in Settings, and grant Pro to friends from the dashboard
+- [ ] Google Play Billing directly, not RevenueCat (decided 2026-12-31; look again for iOS), then set `RELEASE_TIER` to follow it
+- [ ] Free Pro for friends: promo codes for a one-time "Pro forever" product (check the rules first)
 
 ## Before launch
 - [x] Credits in Settings > About (cburnett pieces are CC BY-SA)
@@ -42,21 +42,21 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 ## Launch steps
 
 1. Release beta.25, which also builds the App Bundle, and publish `docs/privacy.html` with GitHub Pages (branch `release`, folder `/docs`).
-2. Play Console > Create app: Chessfolio: Repertoire Trainer, English, app, free. Category: Education.
+2. Play Console > Create app: Chessfolio: Chess Preparation, English, app, free. Category: Education.
 3. Play app signing > Change key: give Play a copy of the existing release key, **before any open testing or production
    release**. Then an installed APK updates to the Play version without being uninstalled.
 4. App content: the answers below. Store listing: the text below, the icon, a banner and at least two phone screenshots.
 5. Closed testing: upload the bundle, add the testers' Google e-mails, send the opt-in link. 12 testers opted in for 14 days
    in a row; invite 15 to 20.
-6. During the test: RevenueCat, prices, and Pro locked. Before selling anything, add purchases to the privacy policy and Data
+6. During the test: Play Billing, prices, and Pro locked. Before selling anything, add purchases to the privacy policy and Data
    safety, declare trader status, and settle the piece sets' licences (Classic, Merida and MP Chess are GPL).
 7. Apply for production access.
 
 ## Store listing
 
-**Title** (30 at most): Chessfolio: Repertoire Trainer
+**Title** (30 at most): Chessfolio: Chess Preparation
 
-**Short description** (80 at most): Train your own repertoire, test it on your games and prepare for opponents.
+**Short description** (80 at most): Advanced chess training: your repertoire, your games, your next opponent.
 
 **Full description:**
 
@@ -79,7 +79,9 @@ Assessed 2026-11-26 from a config check, not a full audit. Account and cloud sys
 > TRAIN WITHOUT A BOARD
 > Drill or play blindfold, say your moves out loud, or just listen to your repertoire.
 >
-> No account needed. No ads. Your repertoires and games stay on your device.
+> YOUR DATA STAYS WITH YOU
+> No account, no sign-up, no ads. Your repertoires, games and training history are stored only on your device, and training
+> works offline. You can back them up to a file whenever you like.
 
 ## App content answers
 

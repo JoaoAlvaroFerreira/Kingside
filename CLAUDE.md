@@ -385,6 +385,8 @@ In landscape, phone or tablet, `ChessAnalysisLayout` puts its tabs in `ChessWork
 (`useCompactLandscape`, `boardBudget`), never the window, which also counts headers and system
 bars. Game Review does the same only on a short screen (`isCompact`, height < 600).
 
+A training session on a wide screen likewise puts comments, feedback and Repeat/Next beside the board, under the lines.
+
 Turning Move History off removes the Moves tab, not the arrows: `MoveNavBar` then sits under
 the tabs, so it is also where the settings gear stays reachable.
 
@@ -556,6 +558,12 @@ inside `runInBackground`** (`services/background`) and report with `reportBackgr
   holds `Alert.alert` until the app is back.
 - A JS reload destroys the work, so the module's `invalidate` stops the service with it.
 - The Play Console needs a foreground service (`dataSync`) declaration before release.
+
+## Backup
+
+The database can be hundreds of MB, so it never passes through JS: `FileCopy.kt` copies it into the picked folder
+(Expo can only write there from a string), and a restore **moves** the picker's own copy into place. A second copy
+could be cut short by Android closing the app after the old data was deleted.
 
 ## Training reminder (Android)
 
