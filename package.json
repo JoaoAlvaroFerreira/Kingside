@@ -1,6 +1,6 @@
 {
   "name": "kingside",
-  "version": "1.0.0-beta.23",
+  "version": "1.0.0-beta.24",
   "description": "Chess opening trainer with spaced repetition",
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
