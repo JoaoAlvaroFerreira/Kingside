@@ -1,4 +1,4 @@
-import { HeroColor, TrainingConfig } from '@types';
+import { BookKind, HeroColor, TrainingConfig } from '@types';
 import { createDrawerNavigator, useDrawerStatus } from '@react-navigation/drawer';
 import { createStackNavigator } from '@react-navigation/stack';
 import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -49,7 +49,7 @@ export type RootStackParamList = {
   Paywall: { feature?: Feature } | undefined;
   Home?: undefined;
   ImportPGN: { target: 'repertoire' | 'my-games' | 'master-games' };
-  BuildBook: { refreshBookId?: string } | undefined;
+  BuildBook: { refreshBookId?: string; kind?: BookKind; resume?: boolean } | undefined;
   OpponentSummary: { bookId: string; name: string };
   RepertoireStudy: { repertoireId: string; chapterId: string; atFen?: string };
   TrainingSession: TrainingConfig & { resume?: boolean };

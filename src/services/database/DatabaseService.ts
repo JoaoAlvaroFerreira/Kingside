@@ -5,6 +5,7 @@
 
 import { Platform } from 'react-native';
 import { UserGame, MasterGame, Repertoire, normalizeFen, EngineEvaluation, LineStats, GameReviewStatus, BookRecord } from '@types';
+import { yieldToUi } from '@utils/yieldToUi';
 import { Chess } from 'chess.js';
 import * as SQLite from 'expo-sqlite';
 import { extractChapterMoves, extractChapterPositions, mergePositionMaps, PositionMap, PositionMove } from '@utils/extractRepertoirePositions';
@@ -530,7 +531,7 @@ class DatabaseServiceClass {
           console.warn('[DatabaseService] Failed to backfill repertoire:', e);
         }
         // Yield to the JS event loop between repertoires so the rest of the app stays responsive
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await yieldToUi();
       }
       console.log('[DatabaseService] Repertoire position backfill complete');
     } catch (error) {
@@ -583,7 +584,7 @@ class DatabaseServiceClass {
       onProgress?.(i + batch.length, rows.length);
       // Yield to the JS event loop between batches
       if (i + batch.length < rows.length) {
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await yieldToUi();
       }
     }
 
@@ -660,12 +661,7 @@ class DatabaseServiceClass {
   ): Promise<void> {
     await this.db!.withTransactionAsync(async () => {
       for (const game of games) {
-        for (const { fen, move } of this.extractPositionMovesFromPgn(game.pgn)) {
-          await this.db!.runAsync(
-            'INSERT INTO game_positions (game_id, game_type, normalized_fen, next_move) VALUES (?, ?, ?, ?)',
-            [game.id, gameType, fen, move]
-          );
-        }
+        await this.insertGamePositions(game, gameType);
       }
     });
   }
@@ -696,7 +692,7 @@ class DatabaseServiceClass {
 
           // Yield to the JS event loop between batches
           if (offset + INDEX_BATCH_SIZE < total) {
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await yieldToUi();
           }
         }
       }
@@ -777,16 +773,25 @@ class DatabaseServiceClass {
   /**
    * Add multiple user games (bulk insert)
    */
-  async addUserGames(games: UserGame[]): Promise<void> {
+  async addUserGames(games: UserGame[], onProgress?: SaveProgress): Promise<void> {
+    await this.addGames('user', games, onProgress);
+  }
+
+  /** All or nothing: throwing from `onProgress` undoes the whole save. */
+  private async addGames(
+    gameType: 'user' | 'master',
+    games: Array<UserGame | MasterGame>,
+    onProgress?: SaveProgress
+  ): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
 
-    console.log(`[DatabaseService] Adding ${games.length} user games...`);
+    console.log(`[DatabaseService] Adding ${games.length} ${gameType} games...`);
 
     try {
       await this.db.withTransactionAsync(async () => {
-        for (const game of games) {
+        for (const [index, game] of games.entries()) {
           await this.db!.runAsync(
-            `INSERT OR REPLACE INTO user_games
+            `INSERT OR REPLACE INTO ${gameType}_games
              (id, white, black, result, date, event, site, eco, pgn, moves, evals, start_fen, imported_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
             [
@@ -810,26 +815,30 @@ class DatabaseServiceClass {
           );
 
           // Index FEN positions for this game
-          const positionMoves = this.extractPositionMovesFromPgn(game.pgn);
           // Clear old positions first (handles re-import)
           await this.db!.runAsync(
             'DELETE FROM game_positions WHERE game_id = ? AND game_type = ?',
-            [game.id, 'user']
+            [game.id, gameType]
           );
-          for (const { fen, move } of positionMoves) {
-            await this.db!.runAsync(
-              'INSERT INTO game_positions (game_id, game_type, normalized_fen, next_move) VALUES (?, ?, ?, ?)',
-              [game.id, 'user', fen, move]
-            );
-          }
+          await this.insertGamePositions(game, gameType);
+          onProgress?.(index + 1, games.length);
         }
       });
 
-      console.log(`[DatabaseService] Added ${games.length} user games successfully`);
+      console.log(`[DatabaseService] Added ${games.length} ${gameType} games successfully`);
     } catch (error) {
-      console.error('[DatabaseService] Failed to add user games:', error);
+      console.error('[DatabaseService] Failed to add games:', error);
       throw error;
     }
+  }
+
+  private async insertGamePositions(game: { id: string; pgn: string }, gameType: 'user' | 'master'): Promise<void> {
+    const positions = this.extractPositionMovesFromPgn(game.pgn);
+    await this.db!.runAsync(
+      `INSERT INTO game_positions (game_id, game_type, normalized_fen, next_move)
+       VALUES ${positions.map(() => '(?, ?, ?, ?)').join(', ')}`,
+      positions.flatMap(({ fen, move }) => [game.id, gameType, fen, move])
+    );
   }
 
   /**
@@ -918,58 +927,8 @@ class DatabaseServiceClass {
   /**
    * Add multiple master games (bulk insert)
    */
-  async addMasterGames(games: MasterGame[]): Promise<void> {
-    if (!this.db) throw new Error('Database not initialized');
-
-    console.log(`[DatabaseService] Adding ${games.length} master games...`);
-
-    try {
-      await this.db.withTransactionAsync(async () => {
-        for (const game of games) {
-          await this.db!.runAsync(
-            `INSERT OR REPLACE INTO master_games
-             (id, white, black, result, date, event, site, eco, pgn, moves, evals, start_fen, imported_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
-            [
-              game.id,
-              game.white,
-              game.black,
-              game.result || '',
-              game.date || '',
-              game.event || '',
-              game.site || '',
-              game.eco || '',
-              // The raw PGN is not stored: it is ~2/3 clock comments nothing reads, and
-              // the rest is the headers and SAN already in these columns. Written as ''
-              // rather than NULL because the column is declared NOT NULL on installs that
-              // predate this change; both read back as "rebuild it".
-              encodeMoves(game.moves),
-              encodeEvals(extractEvalsFromPgn(game.pgn || '')),
-              game.startFen || null,
-              game.importedAt.getTime(),
-            ]
-          );
-
-          // Index FEN positions for this game
-          const positionMoves = this.extractPositionMovesFromPgn(game.pgn);
-          await this.db!.runAsync(
-            'DELETE FROM game_positions WHERE game_id = ? AND game_type = ?',
-            [game.id, 'master']
-          );
-          for (const { fen, move } of positionMoves) {
-            await this.db!.runAsync(
-              'INSERT INTO game_positions (game_id, game_type, normalized_fen, next_move) VALUES (?, ?, ?, ?)',
-              [game.id, 'master', fen, move]
-            );
-          }
-        }
-      });
-
-      console.log(`[DatabaseService] Added ${games.length} master games successfully`);
-    } catch (error) {
-      console.error('[DatabaseService] Failed to add master games:', error);
-      throw error;
-    }
+  async addMasterGames(games: MasterGame[], onProgress?: SaveProgress): Promise<void> {
+    await this.addGames('master', games, onProgress);
   }
 
   /**

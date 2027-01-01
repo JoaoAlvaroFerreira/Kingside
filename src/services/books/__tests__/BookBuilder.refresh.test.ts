@@ -1,4 +1,7 @@
-jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+jest.mock('react-native', () => ({
+  Platform: { OS: 'android' },
+  AppState: { currentState: 'background' },
+}));
 
 const mockFs = {
   documentDirectory: 'file:///mock-documents/',

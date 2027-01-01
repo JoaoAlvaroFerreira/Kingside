@@ -304,7 +304,7 @@ describe('useStore', () => {
       (DatabaseService.getUserGamesCount as jest.Mock).mockResolvedValue(2);
       const games = [makeUserGame(), makeUserGame()];
       await useStore.getState().addUserGames(games);
-      expect(DatabaseService.addUserGames).toHaveBeenCalledWith(games);
+      expect(DatabaseService.addUserGames).toHaveBeenCalledWith(games, undefined);
       expect(useStore.getState().userGamesCount).toBe(2);
     });
 

@@ -138,6 +138,12 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
     }
   };
 
+  // Runs inside the save's transaction, so a cancel here undoes all of it
+  const reportSaving = (current: number, total: number) => {
+    if (cancelRequestedRef.current) throw new ImportAbortedError('cancelled');
+    if (current % 10 === 0 || current === total) setProgress({ current, total, phase: 'Saving games...' });
+  };
+
   const readFileWithTimeout = async (uri: string, timeoutMs: number = 15000): Promise<string> => {
     const readNative = async () => {
       const text = await FileSystem.readAsStringAsync(uri);
@@ -536,8 +542,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
         }), 'Processing user games');
 
         throwIfAborted();
-        setProgress({ current: userGames.length, total: userGames.length, phase: 'Saving games...' });
-        await addUserGames(userGames);
+        await addUserGames(userGames, reportSaving);
 
         setIsImporting(false);
         setFileSelected(false);
@@ -555,8 +560,7 @@ export default function ImportPGNScreen({ route, navigation }: ImportPGNScreenPr
         }), 'Processing master games');
 
         throwIfAborted();
-        setProgress({ current: masterGames.length, total: masterGames.length, phase: 'Saving games...' });
-        await addMasterGames(masterGames);
+        await addMasterGames(masterGames, reportSaving);
 
         setIsImporting(false);
         setFileSelected(false);

@@ -47,6 +47,7 @@ function fakeBook(options: {
       if (sql.includes('book_games')) return options.games ?? [];
       return [];
     }),
+    execAsync: jest.fn().mockResolvedValue(undefined),
     getFirstAsync: jest.fn(async () => ({ n: options.positionCount ?? 500 })),
     closeAsync: jest.fn().mockResolvedValue(undefined),
   };
@@ -97,6 +98,7 @@ describe('importBook', () => {
 
   it('rejects a database that is not a book, and removes the copy', async () => {
     const notABook = {
+      execAsync: jest.fn().mockResolvedValue(undefined),
       getAllAsync: jest.fn().mockRejectedValue(new Error('no such table: book_meta')),
       closeAsync: jest.fn().mockResolvedValue(undefined),
     };

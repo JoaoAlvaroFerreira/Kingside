@@ -36,12 +36,9 @@ import {
 import { getGameSource } from '@services/gameSources';
 import { scanGame, splitGames } from '@services/gameSources/pgnScan';
 import { BookService, PendingBuild } from './BookService';
+import { openBook } from './openBook';
+import { yieldToUi } from '@utils/yieldToUi';
 import * as FileSystem from 'expo-file-system/legacy';
-
-let SQLite: any = null;
-if (Platform.OS !== 'web') {
-  SQLite = require('expo-sqlite');
-}
 
 /** Depth the book indexes. Past this, repetition is too rare to rank. */
 const MAX_PLY = 30;
@@ -93,6 +90,8 @@ const BUILD_BUDGET_MS = 120_000;
 
 const RESULT_CODE: Record<string, number> = { '1-0': 1, '1/2-1/2': 0, '0-1': -1 };
 const UNKNOWN_RESULT = 2;
+/** book_meta key present while games are in the scratch table but not yet counted. */
+const SCRATCH_FROM = 'scratch_from';
 
 export interface BuildProgress {
   phase: string;
@@ -155,9 +154,9 @@ class BookBuilderClass {
       intermediates: true,
     }).catch(() => {});
 
-    const db = await SQLite.openDatabaseAsync(fileName);
-    await db.execAsync('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
+    const db = await this.openForWriting(fileName);
     await this.createSchema(db);
+    if (!resumeFileName) await BookService.discardPendingBuild();
     await BookService.setPendingBuild({ fileName, displayName, kind, spec: serialiseSpec(spec) });
 
     let games = 0;
@@ -165,9 +164,20 @@ class BookBuilderClass {
     let unparsed = 0;
     let gameId = 0;
     let remaining = 0;
+    let resumable = false;
 
     try {
       if (resumeFileName) {
+        resumable = true;
+        const meta = await this.readMetaMap(db);
+        // Stopped while compacting, when the scratch rows to count again may be gone already
+        if (meta.created_at) {
+          const { record, positions } = await this.finishBuild(db, fileName, displayName, kind);
+          return {
+            record, games: Number(meta.game_count) || 0, positions, unparsed, remaining,
+            seconds: (Date.now() - started) / 1000,
+          };
+        }
         gameId = await this.rollBackToLastMonth(db);
         games = gameId;
       }
@@ -231,6 +241,7 @@ class BookBuilderClass {
         }
         await this.flushStaging(db, staging);
         await this.markPeriodDone(db, account, period, gameId);
+        resumable = true;
         await yieldToUi();
 
         if (Date.now() - started >= BUILD_BUDGET_MS && i < work.length - 1) {
@@ -243,9 +254,7 @@ class BookBuilderClass {
       // never plays, a year before they joined). Registering an empty book would put a
       // useless entry in the library and tell the user nothing about why.
       if (games === 0) {
-        await db.closeAsync();
-        await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
-        await BookService.clearPendingBuild();
+        resumable = false;
         throw new FetchError(
           'unsupported',
           'No games matched those filters. Check the time controls, colour and year.'
@@ -258,33 +267,36 @@ class BookBuilderClass {
       });
       await this.aggregate(db);
 
-      const positionRow = await db.getFirstAsync('SELECT COUNT(*) AS n FROM book_moves') as any;
-      const positions = positionRow?.n ?? 0;
       await this.writeMeta(db, spec, displayName, games);
 
       onProgress({
         phase: 'Compacting…',
         periodsDone: work.length, periodsTotal: work.length, games, plies,
       });
-      await db.execAsync('DROP TABLE IF EXISTS staging');
-      await db.execAsync('VACUUM');
-      await db.closeAsync();
-
-      const record = await BookService.registerBuiltBook(fileName, displayName, kind);
+      const { record, positions } = await this.finishBuild(db, fileName, displayName, kind);
       return {
         record, games, positions, unparsed, remaining,
         seconds: (Date.now() - started) / 1000,
       };
     } catch (error) {
       try { await db.closeAsync(); } catch { /* already closed */ }
-      // A cancelled build keeps its file: the resume markers inside it are the whole point.
-      // Anything else is a genuine failure and leaves nothing behind.
-      if (!(error instanceof FetchCancelled)) {
+      // Finished months are worth resuming whatever stopped the build: a lost connection or a
+      // rate limit is the usual reason, and starting over would fetch them all again.
+      if (!resumable && !(error instanceof FetchCancelled)) {
         await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
         await BookService.clearPendingBuild();
       }
       throw error;
     }
+  }
+
+  private async finishBuild(
+    db: any, fileName: string, displayName: string, kind: BookKind
+  ): Promise<{ record: BookRecord; positions: number }> {
+    await db.execAsync('DROP TABLE IF EXISTS staging; VACUUM');
+    await db.closeAsync();
+    const record = await BookService.registerBuiltBook(fileName, displayName, kind);
+    return { record, positions: record.positionCount };
   }
 
   /** Carries on a build that stopped, as the kind of book it was started as. */
@@ -316,14 +328,7 @@ class BookBuilderClass {
     if (Platform.OS === 'web') throw new Error('Refreshing books is not supported on web.');
 
     const started = Date.now();
-    // expo-sqlite caches connections by database name, so opening this book here can hand
-    // back the very object BookService holds for board queries — and closing it at the end
-    // would leave that cache pointing at a closed connection. Release it first; the board
-    // reopens lazily, and by then the file has changed anyway.
-    await BookService.closeAll();
-
-    const db = await SQLite.openDatabaseAsync(record.fileName);
-    await db.execAsync('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
+    const db = await this.openForWriting(record.fileName);
 
     try {
       const meta = await this.readMetaMap(db);
@@ -334,6 +339,7 @@ class BookBuilderClass {
           'This book predates refresh support and has no record of how it was built. Rebuild it to enable refreshing.'
         );
       }
+      const recovered = await this.recoverScratch(db, meta);
       // A refresh means "bring up to date", so the original end date no longer applies.
       spec.until = undefined;
       const names = heroNames(spec);
@@ -355,21 +361,13 @@ class BookBuilderClass {
       if (work.length === 0) {
         await db.closeAsync();
         return {
-          record, newGames: 0, newPositions: 0, months: 0, remaining: 0,
+          record: recovered ? await BookService.reregisterBook(record) : record,
+          newGames: 0, newPositions: 0, months: 0, remaining: 0,
           seconds: 0, upToDate: true,
         };
       }
 
-      await db.execAsync(`
-        DROP TABLE IF EXISTS staging;
-        CREATE TABLE staging (
-          fen TEXT NOT NULL, move TEXT NOT NULL, ply INTEGER NOT NULL,
-          hero INTEGER NOT NULL, result INTEGER NOT NULL, game_id INTEGER NOT NULL
-        );
-      `);
-
-      const maxRow = await db.getFirstAsync('SELECT COALESCE(MAX(id), 0) AS id FROM book_games') as any;
-      const startId: number = maxRow?.id ?? 0;
+      const startId = await this.startScratch(db);
       let committed = startId;
       let gameId = startId;
       let games = 0;
@@ -412,7 +410,7 @@ class BookBuilderClass {
         }
       } catch (error) {
         // Finished months are never fetched again, so a pause has to merge their positions now
-        await this.mergeRefresh(db, meta, committed, committed - startId);
+        await this.mergeScratch(db, meta, committed, committed - startId);
         if (committed > startId) {
           await db.closeAsync();
           await BookService.reregisterBook(record);
@@ -421,8 +419,7 @@ class BookBuilderClass {
       }
 
       onProgress({ phase: 'Merging positions…', periodsDone: work.length, periodsTotal: work.length, games, plies });
-      const newPositions = await this.mergeRefresh(db, meta, committed, games);
-      await db.execAsync('DROP TABLE IF EXISTS staging');
+      const newPositions = await this.mergeScratch(db, meta, committed, games);
       await db.execAsync('VACUUM');
       await db.closeAsync();
 
@@ -433,9 +430,9 @@ class BookBuilderClass {
         seconds: (Date.now() - started) / 1000, upToDate: false,
       };
     } catch (error) {
-      // The book keeps whatever months it finished; staging is scratch and goes.
+      // The book keeps whatever months it finished
       try {
-        await db.execAsync('DROP TABLE IF EXISTS staging');
+        await this.recoverScratch(db, await this.readMetaMap(db));
         await db.closeAsync();
       } catch { /* already closed */ }
       throw error;
@@ -463,12 +460,11 @@ class BookBuilderClass {
     if (Platform.OS === 'web') throw new Error('Adding games is not supported on web.');
 
     const started = Date.now();
-    await BookService.closeAll();
-    const db = await SQLite.openDatabaseAsync(record.fileName);
-    await db.execAsync('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
+    const db = await this.openForWriting(record.fileName);
 
     try {
       const meta = await this.readMetaMap(db);
+      await this.recoverScratch(db, meta);
       const marker = `pgn:${hashText(pgnText)}`;
       if (meta[marker]) {
         throw new FetchError(
@@ -484,16 +480,7 @@ class BookBuilderClass {
         ? heroNames(spec)
         : new Set((meta.player ?? '').split(',').map(n => n.trim().toLowerCase()).filter(Boolean));
 
-      await db.execAsync(`
-        DROP TABLE IF EXISTS staging;
-        CREATE TABLE staging (
-          fen TEXT NOT NULL, move TEXT NOT NULL, ply INTEGER NOT NULL,
-          hero INTEGER NOT NULL, result INTEGER NOT NULL, game_id INTEGER NOT NULL
-        );
-      `);
-
-      const maxRow = await db.getFirstAsync('SELECT COALESCE(MAX(id), 0) AS id FROM book_games') as any;
-      let gameId = maxRow?.id ?? 0;
+      let gameId = await this.startScratch(db);
       let games = 0;
       let plies = 0;
 
@@ -517,20 +504,11 @@ class BookBuilderClass {
       await this.flushStaging(db, staging);
 
       if (games === 0) {
-        await db.execAsync('DROP TABLE IF EXISTS staging');
-        await db.closeAsync();
         throw new FetchError('unsupported', 'No games were found in that file.');
       }
 
       onProgress({ phase: 'Merging positions…', periodsDone: 1, periodsTotal: 1, games, plies });
-      const newPositions = await this.mergeStaging(db, Number(meta.full_ply) || FULL_PLY);
-
-      await db.runAsync('INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)', [marker, '1']);
-      await db.runAsync(
-        'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)',
-        ['game_count', String((Number(meta.game_count) || 0) + games)]
-      );
-      await db.execAsync('DROP TABLE IF EXISTS staging');
+      const newPositions = await this.mergeScratch(db, meta, gameId, games, marker);
       await db.execAsync('VACUUM');
       await db.closeAsync();
 
@@ -541,7 +519,7 @@ class BookBuilderClass {
       };
     } catch (error) {
       try {
-        await db.execAsync('DROP TABLE IF EXISTS staging');
+        await this.recoverScratch(db, await this.readMetaMap(db));
         await db.closeAsync();
       } catch { /* already closed */ }
       throw error;
@@ -569,12 +547,11 @@ class BookBuilderClass {
     if (Platform.OS === 'web') throw new Error('Rebuilding is not supported on web.');
 
     const started = Date.now();
-    await BookService.closeAll();
-    const db = await SQLite.openDatabaseAsync(record.fileName);
-    await db.execAsync('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;');
+    const db = await this.openForWriting(record.fileName);
 
     try {
       const meta = await this.readMetaMap(db);
+      await this.recoverScratch(db, meta);
       const spec = meta.spec ? reviveSpec(JSON.parse(meta.spec)) : null;
       const names = spec
         ? heroNames(spec)
@@ -703,19 +680,17 @@ class BookBuilderClass {
     ) as Array<{ fen: string; move: string; fresh: string | null; existing: string | null }>;
 
     for (let i = 0; i < rows.length; i += 200) {
-      await db.withTransactionAsync(async () => {
-        for (const row of rows.slice(i, i + 200)) {
-          const fresh = (row.fresh ?? '').split(',').filter(Boolean);
-          const existing = (row.existing ?? '').split(',').filter(Boolean);
-          const merged = [...fresh, ...existing.filter(id => !fresh.includes(id))]
-            .slice(0, SAMPLE_GAMES)
-            .join(',');
-          await db.runAsync(
-            'UPDATE book_moves SET sample_games = ? WHERE fen = ? AND move = ?',
-            [merged, row.fen, row.move]
-          );
-        }
-      });
+      for (const row of rows.slice(i, i + 200)) {
+        const fresh = (row.fresh ?? '').split(',').filter(Boolean);
+        const existing = (row.existing ?? '').split(',').filter(Boolean);
+        const merged = [...fresh, ...existing.filter(id => !fresh.includes(id))]
+          .slice(0, SAMPLE_GAMES)
+          .join(',');
+        await db.runAsync(
+          'UPDATE book_moves SET sample_games = ? WHERE fen = ? AND move = ?',
+          [merged, row.fen, row.move]
+        );
+      }
       await yieldToUi();
     }
   }
@@ -880,16 +855,62 @@ class BookBuilderClass {
     return lastGameId;
   }
 
-  private async mergeRefresh(
-    db: any, meta: Record<string, string>, lastGameId: number, added: number
-  ): Promise<number> {
-    await this.discardGamesAfter(db, lastGameId);
-    const newPositions = await this.mergeStaging(db, Number(meta.full_ply) || FULL_PLY);
+  /**
+   * Journalled, because Android can kill the app in the middle of a write and a book has to
+   * survive that. WAL also lets the board read the book during a long merge. Syncing is for
+   * power cuts, and costs far more.
+   */
+  private async openForWriting(fileName: string): Promise<any> {
+    const db = await openBook(fileName);
+    await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = OFF;');
+    return db;
+  }
+
+  /** Empties the scratch table and notes the last game already counted, which is returned. */
+  private async startScratch(db: any): Promise<number> {
+    const maxRow = await db.getFirstAsync('SELECT COALESCE(MAX(id), 0) AS id FROM book_games') as any;
+    const lastCounted: number = maxRow?.id ?? 0;
+    await db.execAsync(`
+      DROP TABLE IF EXISTS staging;
+      CREATE TABLE staging (
+        fen TEXT NOT NULL, move TEXT NOT NULL, ply INTEGER NOT NULL,
+        hero INTEGER NOT NULL, result INTEGER NOT NULL, game_id INTEGER NOT NULL
+      );
+    `);
     await db.runAsync(
-      'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)',
-      ['game_count', String((Number(meta.game_count) || 0) + added)]
+      'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)', [SCRATCH_FROM, String(lastCounted)]
     );
+    return lastCounted;
+  }
+
+  /** All or nothing, so an interrupted merge is never counted twice. */
+  private async mergeScratch(
+    db: any, meta: Record<string, string>, lastGameId: number, added: number, pgnMarker?: string
+  ): Promise<number> {
+    let newPositions = 0;
+    await db.withTransactionAsync(async () => {
+      await this.discardGamesAfter(db, lastGameId);
+      newPositions = await this.mergeStaging(db, Number(meta.full_ply) || FULL_PLY);
+      const setMeta = 'INSERT OR REPLACE INTO book_meta (key, value) VALUES (?, ?)';
+      await db.runAsync(setMeta, ['game_count', String((Number(meta.game_count) || 0) + added)]);
+      if (pgnMarker) await db.runAsync(setMeta, [pgnMarker, '1']);
+      await db.runAsync('DELETE FROM book_meta WHERE key = ?', [SCRATCH_FROM]);
+      await db.execAsync('DROP TABLE staging');
+    });
     return newPositions;
+  }
+
+  /**
+   * Finishes what a killed refresh left. Its whole months are marked as done and will not be
+   * fetched again, so their positions have to be counted now.
+   */
+  private async recoverScratch(db: any, meta: Record<string, string>): Promise<boolean> {
+    if (meta[SCRATCH_FROM] === undefined) return false;
+    const from = Number(meta[SCRATCH_FROM]);
+    const lastGameId = Math.max(from, Number(meta.last_game_id) || 0);
+    await this.mergeScratch(db, meta, lastGameId, lastGameId - from);
+    meta.game_count = String((Number(meta.game_count) || 0) + lastGameId - from);
+    return true;
   }
 
   /**
@@ -917,59 +938,61 @@ class BookBuilderClass {
 
   /** Collapse staging into one row per surviving (position, move). */
   private async aggregate(db: any): Promise<void> {
-    await db.execAsync(`
-      DROP TABLE IF EXISTS book_moves;
-      CREATE TABLE book_moves (
-        fen          TEXT NOT NULL,
-        move         TEXT NOT NULL,
-        n            INTEGER NOT NULL,
-        hero_n       INTEGER NOT NULL,
-        white_n      INTEGER NOT NULL,
-        draw_n       INTEGER NOT NULL,
-        black_n      INTEGER NOT NULL,
-        sample_games TEXT,
-        PRIMARY KEY (fen, move)
-      ) WITHOUT ROWID;
-    `);
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        DROP TABLE IF EXISTS book_moves;
+        CREATE TABLE book_moves (
+          fen          TEXT NOT NULL,
+          move         TEXT NOT NULL,
+          n            INTEGER NOT NULL,
+          hero_n       INTEGER NOT NULL,
+          white_n      INTEGER NOT NULL,
+          draw_n       INTEGER NOT NULL,
+          black_n      INTEGER NOT NULL,
+          sample_games TEXT,
+          PRIMARY KEY (fen, move)
+        ) WITHOUT ROWID;
+      `);
 
-    // The prune is a HAVING, not a WHERE: whether a pair repeats is only known once every
-    // instance has been counted, so it cannot be decided while scanning.
-    await db.runAsync(
-      `INSERT INTO book_moves (fen, move, n, hero_n, white_n, draw_n, black_n, sample_games)
-       SELECT fen, move,
-              COUNT(*), SUM(hero),
-              SUM(result = 1), SUM(result = 0), SUM(result = -1),
-              NULL
-       FROM staging
-       GROUP BY fen, move
-       HAVING MIN(ply) <= ? OR COUNT(*) >= ?`,
-      [FULL_PLY, MIN_COUNT_DEEP]
-    );
-
-    // Samples ranked by the game's own date, never its id: id order is fetch order, which
-    // runs oldest-first here and newest-first in a chess.com file, so ranking on it would
-    // silently pick the oldest games from one source and the newest from another.
-    await db.runAsync(
-      `WITH ranked AS (
-         SELECT s.fen, s.move, s.game_id,
-                ROW_NUMBER() OVER (
-                  PARTITION BY s.fen, s.move ORDER BY g.date DESC, g.id DESC
-                ) AS rn
-         FROM staging s
-         JOIN book_moves b ON b.fen = s.fen AND b.move = s.move
-         JOIN book_games g ON g.id = s.game_id
-       ),
-       picked AS (
-         SELECT fen, move, GROUP_CONCAT(game_id) AS ids
-         FROM ranked WHERE rn <= ?
+      // The prune is a HAVING, not a WHERE: whether a pair repeats is only known once every
+      // instance has been counted, so it cannot be decided while scanning.
+      await db.runAsync(
+        `INSERT INTO book_moves (fen, move, n, hero_n, white_n, draw_n, black_n, sample_games)
+         SELECT fen, move,
+                COUNT(*), SUM(hero),
+                SUM(result = 1), SUM(result = 0), SUM(result = -1),
+                NULL
+         FROM staging
          GROUP BY fen, move
-       )
-       UPDATE book_moves
-          SET sample_games = (SELECT ids FROM picked
-                               WHERE picked.fen = book_moves.fen
-                                 AND picked.move = book_moves.move)`,
-      [SAMPLE_GAMES]
-    );
+         HAVING MIN(ply) <= ? OR COUNT(*) >= ?`,
+        [FULL_PLY, MIN_COUNT_DEEP]
+      );
+
+      // Samples ranked by the game's own date, never its id: id order is fetch order, which
+      // runs oldest-first here and newest-first in a chess.com file, so ranking on it would
+      // silently pick the oldest games from one source and the newest from another.
+      await db.runAsync(
+        `WITH ranked AS (
+           SELECT s.fen, s.move, s.game_id,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY s.fen, s.move ORDER BY g.date DESC, g.id DESC
+                  ) AS rn
+           FROM staging s
+           JOIN book_moves b ON b.fen = s.fen AND b.move = s.move
+           JOIN book_games g ON g.id = s.game_id
+         ),
+         picked AS (
+           SELECT fen, move, GROUP_CONCAT(game_id) AS ids
+           FROM ranked WHERE rn <= ?
+           GROUP BY fen, move
+         )
+         UPDATE book_moves
+            SET sample_games = (SELECT ids FROM picked
+                                 WHERE picked.fen = book_moves.fen
+                                   AND picked.move = book_moves.move)`,
+        [SAMPLE_GAMES]
+      );
+    });
   }
 
   private async writeMeta(
@@ -1069,11 +1092,6 @@ function hashText(text: string): string {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return `${hash.toString(16)}-${text.length}`;
-}
-
-/** Hand the thread back so React can paint and the cancel button can be pressed. */
-function yieldToUi(): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, 0));
 }
 
 export const BookBuilder = new BookBuilderClass();

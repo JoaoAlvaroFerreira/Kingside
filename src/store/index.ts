@@ -99,12 +99,12 @@ interface AppState {
   deleteRepertoire: (id: string) => Promise<void>;
 
   // Game actions (use database, not in-memory arrays)
-  addUserGames: (games: UserGame[]) => Promise<void>;
+  addUserGames: (games: UserGame[], onProgress?: SaveProgress) => Promise<void>;
   deleteUserGame: (id: string) => Promise<void>;
   deleteAllUserGames: () => Promise<void>;
   getUserGameById: (id: string) => Promise<UserGame | null>;
   refreshUserGamesCount: () => Promise<void>;
-  addMasterGames: (games: MasterGame[]) => Promise<void>;
+  addMasterGames: (games: MasterGame[], onProgress?: SaveProgress) => Promise<void>;
   deleteMasterGame: (id: string) => Promise<void>;
   deleteAllMasterGames: () => Promise<void>;
   getMasterGameById: (id: string) => Promise<MasterGame | null>;
@@ -353,9 +353,9 @@ export const useStore = create<AppState>((set, get) => ({
     console.log('Store: Repertoire deleted successfully');
   },
 
-  addUserGames: async (newGames) => {
+  addUserGames: async (newGames, onProgress) => {
     console.log('Store: Adding user games:', newGames.length);
-    await DatabaseService.addUserGames(newGames);
+    await DatabaseService.addUserGames(newGames, onProgress);
     const userGamesCount = await DatabaseService.getUserGamesCount();
     set({ userGamesCount });
     console.log('Store: User games added, total:', userGamesCount);
@@ -383,9 +383,9 @@ export const useStore = create<AppState>((set, get) => ({
     set({ userGamesCount });
   },
 
-  addMasterGames: async (newGames) => {
+  addMasterGames: async (newGames, onProgress) => {
     console.log('Store: Adding master games:', newGames.length);
-    await DatabaseService.addMasterGames(newGames);
+    await DatabaseService.addMasterGames(newGames, onProgress);
     const masterGamesCount = await DatabaseService.getMasterGamesCount();
     set({ masterGamesCount });
     console.log('Store: Master games added, total:', masterGamesCount);

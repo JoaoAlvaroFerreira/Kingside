@@ -467,6 +467,7 @@ preparation rather than just another book, and both are load-bearing:
 - **They are always read hero-only.** For preparation you want what *they* chose, not the
   blend with whatever their opponents replied. This is inherent to the query, not the
   global Player Moves Only toggle, which still governs the Master source.
+- **An opponent's games are always downloaded for both colours**; only a master book can be limited to one.
 - **A colour is picked when the board opens, not inferred.** A player's book holds both of
   their colours, and hero-only alone alternates every ply — their openings as White, then
   their answers as Black — which is preparation against two different opponents at once.
@@ -536,6 +537,12 @@ A month is also the unit of recovery: `last_game_id` in `book_meta` marks where 
 whole month ended. Resuming a build, or a refresh that stops early, discards the games past
 it, and a stopped refresh still merges the months before it.
 
+- **Any failure keeps the finished months**, not just Pause. The running download lives in `bookJob.ts`, outside the
+  screen, so leaving and returning shows it instead of offering to resume it twice.
+- **Books are written in WAL mode and merged in one transaction.** With the journal off, as it was until beta.26, a
+  killed app left malformed files. `scratch_from` in `book_meta` marks months fetched but not yet counted, which the
+  next refresh counts first.
+
 Two consequences:
 
 - **Months are walked newest-first.** A budgeted run has to leave behind the months a
@@ -557,6 +564,9 @@ inside `runInBackground`** (`services/background`) and report with `reportBackgr
 - **An alert raised while the app is hidden is lost** by React Native, so `backgroundWork.ts`
   holds `Alert.alert` until the app is back.
 - A JS reload destroys the work, so the module's `invalidate` stops the service with it.
+- **Phones can end the service**, and then timers stop and Android cuts the hidden app's network. So long loops
+  pause with `yieldToUi` (`utils/yieldToUi.ts`), never their own `setTimeout`, and a book download that fails while
+  hidden continues by itself when the app is opened (`whenVisible`).
 - The Play Console needs a foreground service (`dataSync`) declaration before release.
 
 ## Backup
@@ -962,6 +972,8 @@ Things that are load-bearing:
   merged into `kingside.db`. Nothing needs a cross-database join: candidates come from
   `book_moves` alone, games from `book_games` alone. Separate files are also what make a
   book deletable as one `unlink` and keep 100MB+ out of every backup copy.
+- **Open a book only with `openBook`**, which gives each opener its own connection. expo-sqlite otherwise shares one
+  native handle, and garbage collecting one opener closes it for the others: a NullPointerException on the next query.
 - **The file is copied, never read.** `BookService.importBook` does `copyAsync` and opens
   the result. Reading a book into a JS string is the exact failure the format exists to
   avoid, so the `.kbook` path must never reach `readFileWithTimeout`.
@@ -1157,6 +1169,8 @@ still avoid adding them to touch handlers, which is where they measurably lag th
 - **SQLite via DatabaseService**: Repertoires, games, settings, FEN indexes, line stats, review statuses. Always use this for new data.
 - **AsyncStorage via StorageService**: migration source only — no app code writes to it any more
 - **Automatic save**: Store mutations write to DB immediately
+- **Saving many games** is one transaction, with a game's positions in one statement: a call per row took three times
+  as long. Cancelling an import during it undoes all of it
 - **Store initialization**: `App.tsx` calls `initialize()`, which runs migrations then loads everything from SQLite
 - **Migration**: `MigrationService` runs once on first launch to move AsyncStorage data to SQLite
 

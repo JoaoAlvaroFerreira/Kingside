@@ -15,9 +15,11 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { BookRecord, FetchError, HeroColor } from '@types';
-import { BookService } from '@services/books/BookService';
+import { BookRecord, HeroColor } from '@types';
+import { bookErrorText } from '@services/books/bookErrors';
+import { BookService, PendingBuild } from '@services/books/BookService';
 import { BookBuilder } from '@services/books/BookBuilder';
+import { useBookJob } from '@services/books/bookJob';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
 import { ProLabel, ProTouchable } from '@components/tiers/ProLock';
 import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
@@ -34,12 +36,17 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   useKeepAwakeWhile(busy !== null);
 
+  const job = useBookJob();
+  const downloading = job?.kind === 'opponent';
+  const [pending, setPending] = useState<PendingBuild | null>(null);
+
   const load = useCallback(() => {
     BookService.listBooks('opponent').then(setOpponents);
+    BookService.getPendingBuild().then(build => setPending(build?.kind === 'opponent' ? build : null));
   }, []);
 
   // Refresh on focus: an opponent added on the build screen must appear on the way back.
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); }, [load, downloading]));
 
   const addOpponent = () => {
     navigation.navigate('BuildBook', { kind: 'opponent' });
@@ -94,7 +101,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
       setBusy(null);
       Alert.alert(
         'Could Not Add Games',
-        error instanceof FetchError ? error.message : `${error?.message ?? error}`
+        bookErrorText(error, 'opponent')
       );
     }
   };
@@ -129,7 +136,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
               setBusy(null);
               Alert.alert(
                 'Rebuild Failed',
-                error instanceof FetchError ? error.message : `${error?.message ?? error}`
+                bookErrorText(error, 'opponent')
               );
             }
           },
@@ -154,6 +161,21 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {(downloading || pending) && (
+        <TouchableOpacity
+          style={styles.download}
+          onPress={() => navigation.navigate('BuildBook', { kind: 'opponent', resume: true })}
+        >
+          <View style={styles.downloadText}>
+            <Text style={styles.cardName}>{downloading ? 'Downloading games' : 'Unfinished download'}</Text>
+            <Text style={styles.cardMeta}>{downloading ? job.progress.phase : pending?.displayName}</Text>
+          </View>
+          {downloading
+            ? <ActivityIndicator size="small" color={colors.accentText} />
+            : <Text style={styles.actionText}>Resume</Text>}
+        </TouchableOpacity>
+      )}
+
       {opponents.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No opponents yet</Text>
@@ -183,7 +205,7 @@ export default function PrepareAgainstScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
             <View style={styles.cardActions}>
-              {busy === book.id ? (
+              {busy === book.id || job?.bookId === book.id ? (
                 <ActivityIndicator size="small" color={colors.accentText} />
               ) : (
                 <>
@@ -235,6 +257,11 @@ const useStyles = createStyles(colors => ({
     backgroundColor: colors.surface, borderRadius: 12, padding: 16, marginBottom: 10,
     borderLeftWidth: 3, borderLeftColor: colors.warningText,
   },
+  download: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface,
+    borderRadius: 12, padding: 16, marginBottom: 10,
+  },
+  downloadText: { flex: 1 },
   cardMain: { marginBottom: 12 },
   prepRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   prep: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },

@@ -1,6 +1,7 @@
 // Mock react-native Platform and expo-sqlite before module load
 jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
+  AppState: { currentState: 'background' },
 }));
 
 const mockDb = {
@@ -310,6 +311,16 @@ describe('DatabaseService', () => {
         ([sql]: [string]) => sql.includes('INSERT OR REPLACE INTO user_games')
       );
       expect(insertCalls).toHaveLength(games.length);
+    });
+
+    it('reports each game saved, and lets a cancel undo the save', async () => {
+      const games = [makeGame(), makeGame()];
+      const onProgress = jest.fn();
+      await DatabaseService.addUserGames(games, onProgress);
+      expect(onProgress.mock.calls).toEqual([[1, 2], [2, 2]]);
+
+      const cancel = () => { throw new Error('cancelled'); };
+      await expect(DatabaseService.addUserGames(games, cancel)).rejects.toThrow('cancelled');
     });
 
     it('stores moves as space-separated SAN and does not store the raw PGN', async () => {
@@ -829,10 +840,7 @@ describe('DatabaseService', () => {
         .map(([, args]: [string, any[]]) => args);
 
       expect(inserts.length).toBeGreaterThan(0);
-      for (const args of inserts) {
-        expect(args).toHaveLength(4);
-      }
-      const moves = inserts.map((args: any[]) => args[3]);
+      const moves = inserts.flat().filter((_: any, i: number) => i % 4 === 3);
       expect(moves).toEqual(['e4', 'e5', 'Nf3', null]);
     });
   });
@@ -924,8 +932,9 @@ describe('DatabaseService', () => {
       );
       // 40 indexed plies plus the final position row; a game averages ~94 plies, and
       // indexing all of them made this table 81% of what a stored game costs.
-      expect(inserts.length).toBeLessThanOrEqual(41);
-      expect(inserts.length).toBeGreaterThan(30);
+      const rows = inserts.flatMap(([, args]: [string, any[]]) => args).length / 4;
+      expect(rows).toBeLessThanOrEqual(41);
+      expect(rows).toBeGreaterThan(30);
     });
   });
 

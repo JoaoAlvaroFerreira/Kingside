@@ -23,12 +23,8 @@ import {
   MasterGame,
 } from '@types';
 import { openingCountsQuery, OpeningSummary, summarizeOpenings } from './openingSummary';
+import { openBook } from './openBook';
 import { DatabaseService } from '@services/database/DatabaseService';
-
-let SQLite: any = null;
-if (Platform.OS !== 'web') {
-  SQLite = require('expo-sqlite');
-}
 
 /** Matches the board's arrow cap — see CANDIDATE_MOVE_LIMIT in DatabaseService. */
 const CANDIDATE_MOVE_LIMIT = 4;
@@ -161,9 +157,7 @@ class BookServiceClass {
   }
 
   /**
-   * One open per book, however many queries ask at once. expo-sqlite shares the native
-   * database between opens of a file, so a second handle that is opened and then dropped
-   * takes the one in use down with it, and every later query fails.
+   * One open per book, however many queries ask at once.
    */
   private connect(book: BookRecord): Promise<any | null> {
     const existing = this.connections.get(book.id);
@@ -180,7 +174,7 @@ class BookServiceClass {
     try {
       // Opened by bare name: expo-sqlite resolves it inside the SQLite directory, which
       // is where importBook put the file.
-      const db = await SQLite.openDatabaseAsync(book.fileName);
+      const db = await openBook(book.fileName);
       this.connections.set(book.id, db);
       return db;
     } catch (e) {
@@ -234,7 +228,7 @@ class BookServiceClass {
 
     let db: any = null;
     try {
-      db = await SQLite.openDatabaseAsync(fileName);
+      db = await openBook(fileName);
       const meta = await this.readMeta(db);
       const info = await FileSystem.getInfoAsync(destination);
 
@@ -354,7 +348,7 @@ class BookServiceClass {
     fileName: string, displayName: string, kind: BookKind = 'master'
   ): Promise<BookRecord> {
     const destination = this.bookPath(fileName);
-    const db = await SQLite.openDatabaseAsync(fileName);
+    const db = await openBook(fileName);
     try {
       const meta = await this.readMeta(db);
       const info = await FileSystem.getInfoAsync(destination);
@@ -388,25 +382,20 @@ class BookServiceClass {
    * The id and display name are kept: the user's library entry is the same book.
    */
   async reregisterBook(record: BookRecord): Promise<BookRecord> {
-    await this.disconnect(record.id);
-    const db = await SQLite.openDatabaseAsync(record.fileName);
-    try {
-      const meta = await this.readMeta(db);
-      const info = await FileSystem.getInfoAsync(this.bookPath(record.fileName));
-      const updated: BookRecord = {
-        ...record,
-        gameCount: Number(meta.game_count) || record.gameCount,
-        positionCount: await this.countPositions(db),
-        sizeBytes: (info as any).size ?? record.sizeBytes,
-      };
-      await DatabaseService.addBookRecord(updated);
-      this.connections.set(record.id, db);
-      this.invalidate();
-      return updated;
-    } catch (e) {
-      try { await db.closeAsync(); } catch { /* ignore */ }
-      throw e;
-    }
+    // The open connection sees the new data, and closing it would fail a query the board has running
+    const db = await this.connect(record);
+    if (!db) throw new Error(`"${record.name}" could not be opened.`);
+    const meta = await this.readMeta(db);
+    const info = await FileSystem.getInfoAsync(this.bookPath(record.fileName));
+    const updated: BookRecord = {
+      ...record,
+      gameCount: Number(meta.game_count) || record.gameCount,
+      positionCount: await this.countPositions(db),
+      sizeBytes: (info as any).size ?? record.sizeBytes,
+    };
+    await DatabaseService.addBookRecord(updated);
+    this.invalidate();
+    return updated;
   }
 
   /**

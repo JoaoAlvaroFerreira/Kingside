@@ -6,17 +6,19 @@
  * interrupted one offers to continue rather than start over.
  */
 
-import React, { useLayoutEffect, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
-  Alert, ActivityIndicator, Switch,
+  Alert, ActivityIndicator, AppState, Switch,
 } from 'react-native';
 import { FetchSpec, FetchAccount, GameSourceId, Speed, SPEEDS, FetchError, FetchCancelled } from '@types';
 import { BookBuilder, BuildProgress, BuildResult } from '@services/books/BookBuilder';
+import { getBookJob, pauseBookJob, runBookJob, useBookJob } from '@services/books/bookJob';
+import { bookErrorText } from '@services/books/bookErrors';
 import { BookService, PendingBuild } from '@services/books/BookService';
-import { BookRecord } from '@types';
+import { BookKind, BookRecord } from '@types';
+import { whenVisible } from '@services/background/backgroundWork';
 import { useKeepAwakeWhile } from '@hooks/useKeepAwakeWhile';
-import { reportBackgroundProgress, runInBackground } from '@services/background/backgroundWork';
 import { createStyles, useColors } from '@/theme';
 
 const SOURCE_LABEL: Record<GameSourceId, string> = {
@@ -34,9 +36,13 @@ const SPEED_LABEL: Record<Speed, string> = {
   correspondence: 'Daily',
 };
 
+/** Android takes the network from a hidden app whose background service it has ended. */
+const lostWhileHidden = (error: unknown) =>
+  AppState.currentState === 'background' && error instanceof FetchError && error.reason === 'network';
+
 interface Props {
   navigation: any;
-  route?: { params?: { refreshBookId?: string; kind?: 'master' | 'opponent' } };
+  route?: { params?: { refreshBookId?: string; kind?: 'master' | 'opponent'; resume?: boolean } };
 }
 
 export default function BuildBookScreen({ navigation, route }: Props) {
@@ -55,24 +61,30 @@ export default function BuildBookScreen({ navigation, route }: Props) {
   const [color, setColor] = useState<'white' | 'black' | undefined>(undefined);
   const [sinceYear, setSinceYear] = useState('');
 
-  const [building, setBuilding] = useState(false);
+  const progress = useBookJob()?.progress;
+  const building = progress !== undefined;
   useKeepAwakeWhile(building);
-  const [progress, setProgress] = useState<BuildProgress | null>(null);
   const [pending, setPending] = useState<PendingBuild | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  const showProgress = useCallback((next: BuildProgress) => {
-    setProgress(next);
-    reportBackgroundProgress(next.phase, next.periodsDone, next.periodsTotal);
-  }, []);
+  const shouldResume = useRef(route?.params?.resume ?? false);
 
   useEffect(() => {
-    BookService.getPendingBuild().then(setPending);
-  }, []);
+    if (building) return;
+    BookService.getPendingBuild().then(found => {
+      setPending(found);
+      if (found && shouldResume.current) resume(found);
+      shouldResume.current = false;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [building]);
+
+  // The work outlives the screen, which may be gone by the time it ends
+  const leave = () => {
+    if (navigation.isFocused()) navigation.goBack();
+  };
 
   // Arriving with a book id means "top this one up", not "build a new one".
   useEffect(() => {
-    if (!refreshBookId) return;
+    if (!refreshBookId || getBookJob()) return;
     let cancelled = false;
     BookService.listBooks().then(books => {
       const book = books.find(b => b.id === refreshBookId);
@@ -83,17 +95,13 @@ export default function BuildBookScreen({ navigation, route }: Props) {
   }, [refreshBookId]);
 
   const runRefresh = async (book: BookRecord) => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBuilding(true);
-    setProgress({ phase: 'Starting…', periodsDone: 0, periodsTotal: 0, games: 0, plies: 0 });
-
     try {
-      const result = await runInBackground('Refreshing opening book', () =>
-        BookBuilder.refresh(book, showProgress, controller.signal));
-      setBuilding(false);
+      const result = await runBookJob(
+        book.kind === 'opponent' ? 'Downloading games' : 'Refreshing opening book', { kind: book.kind, bookId: book.id },
+        (onProgress, signal) => BookBuilder.refresh(book, onProgress, signal)
+      );
       Alert.alert(
-        result.upToDate ? 'Already Up To Date' : 'Book Refreshed',
+        result.upToDate ? 'Already Up To Date' : book.kind === 'opponent' ? 'Opponent Updated' : 'Book Refreshed',
         result.upToDate
           ? `${book.name} already covers every month available.`
           : [
@@ -107,21 +115,21 @@ export default function BuildBookScreen({ navigation, route }: Props) {
                 ? ['', `${result.remaining} months still missing — Refresh again to continue.`]
                 : []),
             ].join('\n'),
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
+        [{ text: 'OK', onPress: leave }]
       );
     } catch (error: any) {
-      setBuilding(false);
       if (error instanceof FetchCancelled) {
         // Finished months were marked as they completed, so the next refresh resumes here.
-        Alert.alert('Refresh Paused', 'The months already fetched are kept in the book.');
-        navigation.goBack();
+        Alert.alert('Refresh Paused', 'The months already fetched are kept.');
+        leave();
         return;
       }
+      if (lostWhileHidden(error)) return whenVisible(() => runRefresh(book));
       Alert.alert(
         'Refresh Failed',
-        error instanceof FetchError ? error.message : `${error?.message ?? error}`
+        bookErrorText(error, book.kind)
       );
-      navigation.goBack();
+      leave();
     }
   };
 
@@ -176,18 +184,15 @@ export default function BuildBookScreen({ navigation, route }: Props) {
     };
   };
 
-  const run = useCallback(async (build: (signal: AbortSignal) => Promise<BuildResult>) => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBuilding(true);
-    setProgress({ phase: 'Starting…', periodsDone: 0, periodsTotal: 0, games: 0, plies: 0 });
-
+  const run = async (
+    bookKind: BookKind,
+    build: (onProgress: (p: BuildProgress) => void, signal: AbortSignal) => Promise<BuildResult>
+  ) => {
+    const isOpponent = bookKind === 'opponent';
     try {
-      const result = await runInBackground('Building opening book', () => build(controller.signal));
-      setBuilding(false);
-      setPending(null);
+      const result = await runBookJob(isOpponent ? 'Downloading games' : 'Building opening book', { kind: bookKind }, build);
       Alert.alert(
-        result.remaining > 0 ? 'Book Built (recent months)' : 'Book Built',
+        (isOpponent ? 'Opponent Added' : 'Book Built') + (result.remaining > 0 ? ' (recent months)' : ''),
         [
           result.record.name,
           '',
@@ -196,45 +201,47 @@ export default function BuildBookScreen({ navigation, route }: Props) {
           `${(result.record.sizeBytes / 1048576).toFixed(0)} MB`,
           `${Math.round(result.seconds)}s`,
           ...(result.remaining > 0
-            ? ['', `${result.remaining} older months not fetched yet. Use Refresh in ${result.record.kind === 'opponent' ? 'Prepare Against' : 'Settings'} to continue.`]
+            ? ['', `${result.remaining} older months not fetched yet. Use Refresh in ${isOpponent ? 'Prepare Against' : 'Settings'} to continue.`]
             : []),
         ].join('\n'),
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
+        [{ text: 'OK', onPress: leave }]
       );
     } catch (error: any) {
-      setBuilding(false);
       if (error instanceof FetchCancelled) {
         // The file and its finished months survive, so this is a pause, not a loss.
-        setPending(await BookService.getPendingBuild());
-        Alert.alert('Build Paused', 'The months already finished are kept — you can resume.');
+        Alert.alert(isOpponent ? 'Download Paused' : 'Build Paused', 'The months already finished are kept — you can resume.');
         return;
       }
-      const message = error instanceof FetchError
-        ? error.message
-        : `The build failed: ${error?.message ?? error}`;
-      Alert.alert('Build Failed', message);
-      setPending(await BookService.getPendingBuild());
+      const message = bookErrorText(error, bookKind);
+      const work = isOpponent ? 'Download' : 'Build';
+      const interrupted = lostWhileHidden(error);
+      const kept = await BookService.getPendingBuild();
+      if (kept && interrupted) return whenVisible(() => resume(kept));
+      if (kept) {
+        Alert.alert(`${work} Interrupted`, `${message}\n\nThe months already finished are kept — you can resume.`);
+      } else {
+        Alert.alert(`${work} Failed`, message);
+      }
     }
-  }, [navigation]);
+  };
 
   const handleBuild = () => {
     const spec = buildSpec();
     if (!spec) return;
     const displayName = spec.accounts.map(a => a.username).join(', ');
-    run(signal => BookBuilder.build(spec, displayName, showProgress, signal, undefined, kind));
+    run(kind, (onProgress, signal) =>
+      BookBuilder.build(spec, displayName, onProgress, signal, undefined, kind));
   };
 
   useLayoutEffect(() => {
     if (preparing) navigation.setOptions({ title: 'Add Opponent' });
   }, [navigation, preparing]);
 
-  const handleResume = () => {
-    if (!pending) return;
-    run(signal => BookBuilder.resume(pending, showProgress, signal));
-  };
+  const resume = (build: PendingBuild) =>
+    run(build.kind ?? 'master', (onProgress, signal) => BookBuilder.resume(build, onProgress, signal));
 
   const handleDiscard = () => {
-    Alert.alert('Discard Build?', 'The partially built book is deleted.', [
+    Alert.alert(pending?.kind === 'opponent' ? 'Discard Download?' : 'Discard Build?', 'The months already downloaded are deleted.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Discard',
@@ -265,7 +272,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
         </Text>
         <TouchableOpacity
           style={styles.cancelButton}
-          onPress={() => abortRef.current?.abort()}
+          onPress={pauseBookJob}
         >
           <Text style={styles.buttonText}>Pause</Text>
         </TouchableOpacity>
@@ -280,12 +287,12 @@ export default function BuildBookScreen({ navigation, route }: Props) {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {!!pending && (
         <View style={styles.resumeCard}>
-          <Text style={styles.resumeTitle}>Unfinished build</Text>
+          <Text style={styles.resumeTitle}>{pending.kind === 'opponent' ? 'Unfinished download' : 'Unfinished build'}</Text>
           <Text style={styles.resumeMeta}>
             {pending.displayName} — the months already done are kept.
           </Text>
           <View style={styles.row}>
-            <TouchableOpacity style={styles.resumeButton} onPress={handleResume}>
+            <TouchableOpacity style={styles.resumeButton} onPress={() => resume(pending)}>
               <Text style={[styles.buttonText, styles.resumeText]}>Resume</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.discardButton} onPress={handleDiscard}>
@@ -352,20 +359,25 @@ export default function BuildBookScreen({ navigation, route }: Props) {
         ))}
       </View>
 
-      <Text style={styles.label}>Colour</Text>
-      <View style={styles.row}>
-        {([undefined, 'white', 'black'] as const).map(option => (
-          <TouchableOpacity
-            key={option ?? 'both'}
-            style={[styles.chip, color === option && styles.chipActive]}
-            onPress={() => setColor(option)}
-          >
-            <Text style={[styles.chipText, color === option && styles.chipTextActive]}>
-              {option ? option[0].toUpperCase() + option.slice(1) : 'Both'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* An opponent's colour is picked when preparing, so their profile always has both */}
+      {!preparing && (
+        <>
+          <Text style={styles.label}>Colour</Text>
+          <View style={styles.row}>
+            {([undefined, 'white', 'black'] as const).map(option => (
+              <TouchableOpacity
+                key={option ?? 'both'}
+                style={[styles.chip, color === option && styles.chipActive]}
+                onPress={() => setColor(option)}
+              >
+                <Text style={[styles.chipText, color === option && styles.chipTextActive]}>
+                  {option ? option[0].toUpperCase() + option.slice(1) : 'Both'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
 
       <View style={styles.switchRow}>
         <View style={styles.switchLabel}>
@@ -394,7 +406,7 @@ export default function BuildBookScreen({ navigation, route }: Props) {
       />
 
       <TouchableOpacity style={styles.buildButton} onPress={handleBuild}>
-        <Text style={[styles.buttonText, styles.primaryText]}>Build Book</Text>
+        <Text style={[styles.buttonText, styles.primaryText]}>{preparing ? 'Add Opponent' : 'Build Book'}</Text>
       </TouchableOpacity>
 
       <Text style={styles.hint}>

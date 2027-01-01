@@ -26,6 +26,16 @@ let failed = false;
 let lastUpdate = 0;
 const waiting: Array<() => void> = [];
 
+/** Runs at once, or as soon as a hidden app is opened again. */
+export function whenVisible(action: () => void): void {
+  if (AppState.currentState !== 'background') return action();
+  const subscription = AppState.addEventListener('change', state => {
+    if (state !== 'active') return;
+    subscription.remove();
+    action();
+  });
+}
+
 /**
  * React Native loses an alert raised while the app is hidden: it parks the dialog on a
  * throwaway object and looks for it on another one on resume. Work that now finishes in the
@@ -33,14 +43,7 @@ const waiting: Array<() => void> = [];
  */
 function holdAlertsWhileHidden(): void {
   const show = Alert.alert;
-  Alert.alert = (...args) => {
-    if (AppState.currentState !== 'background') return show(...args);
-    const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') return;
-      subscription.remove();
-      show(...args);
-    });
-  };
+  Alert.alert = (...args) => whenVisible(() => show(...args));
 }
 
 if (native) {
